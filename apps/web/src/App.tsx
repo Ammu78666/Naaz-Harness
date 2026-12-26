@@ -134,7 +134,7 @@ export default function App() {
       <button className={`nav ${page === 'runs' ? 'active' : ''}`} onClick={() => setPage('runs')}><Activity size={17}/> <span>Runs & events</span></button>
       <button className={`nav ${page === 'settings' ? 'active' : ''}`} onClick={() => setPage('settings')}><Settings size={17}/> <span>Rules & API key</span></button>
       <div className="side-bottom">
-        <div className="secure"><ShieldCheck size={17}/><span><b>Safety mode</b><small>Read-only web actions</small></span><i/></div>
+        <div className="secure"><ShieldCheck size={17}/><span><b>Safety mode</b><small>Project tools + public web</small></span><i/></div>
         <div className="user"><div className="avatar">N</div><span><b>Naaz Harness</b><small>Local workspace</small></span></div>
       </div>
     </aside>
@@ -146,7 +146,7 @@ export default function App() {
             <div className="hero-icon"><Bot size={34}/></div>
             <div className="eyebrow">YOUR LOCAL AI ENGINEERING PARTNER</div>
             <h1>Build something<br/><em>remarkable.</em></h1>
-            <p>Naaz can inspect your codebase, implement project changes, run safe checks, and work through engineering tasks.</p>
+            <p>Naaz can inspect and change your project, run safe checks, and research public websites with its Moli headless browser.</p>
             <div className="suggestions">
               <button onClick={() => setValue('Inspect this project and explain its architecture.')}><FolderOpen size={16}/> Explore my codebase</button>
               <button onClick={() => setValue('Find bugs and suggest the highest-priority fixes.')}><ShieldCheck size={16}/> Review for issues</button>
@@ -164,7 +164,7 @@ export default function App() {
             if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(); }
           }} placeholder="Ask Naaz to inspect, explain, or build…" rows={2}/>
           <button aria-label="Send message" title="Send message" disabled={!value.trim() || busy} onClick={() => void send()}><Send size={17}/></button>
-        </div><div className="hint"><span>↵ to send · Shift + ↵ for new line</span><span><ShieldCheck size={13}/> Project-scoped writes and safe validation commands are agent-enabled</span></div></footer>
+        </div><div className="hint"><span>↵ to send · Shift + ↵ for new line</span><span><ShieldCheck size={13}/> Project-scoped writes, safe checks, and Moli web research are agent-enabled</span></div></footer>
       </>}
       {page === 'tools' && <section className="panel-page">
         <div className="panel-heading"><div><div className="eyebrow">PROJECT CAPABILITIES</div><h1>Tools & terminal</h1><p>These are the project tools currently available to the Naaz agent.</p></div></div>
@@ -174,6 +174,7 @@ export default function App() {
           <article className="tool-card"><Activity/><h3>Search text</h3><p>Find matching text across project files.</p><small>Available to web chat</small></article>
           <article className="tool-card"><TerminalSquare/><h3>Validation commands</h3><p>Naaz can run a fixed set of safe validation commands; unrestricted shell access is disabled.</p><small>Restricted allowlist</small></article>
           <article className="tool-card"><ShieldCheck/><h3>File editing</h3><p>Naaz can create and edit files inside the configured project folder.</p><small>Agent-enabled · project-scoped</small></article>
+          <article className="tool-card"><Activity/><h3>Moli web browser</h3><p>Open public websites, read rendered page text, follow links, fill search inputs without submitting forms, and scroll.</p><small>Local headless browser · private networks blocked</small></article>
         </div>
       </section>}
       {page === 'settings' && <section className="panel-page settings-page">
