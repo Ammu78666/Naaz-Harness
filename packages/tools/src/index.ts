@@ -1,0 +1,25 @@
+import fs from "node:fs/promises";
+import { randomUUID } from 'node:crypto';
+import path from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { z } from "zod";
+import { safePath, maskSecrets } from "@naaz/safety";
+const execFileAsync=promisify(execFile);
+const cap=(s:string)=>maskSecrets(s).slice(0,20000);
+export const ToolSchemas = {
+ read_file:z.object({path:z.string()}),
+ list_files:z.object({path:z.string().default("."),max:z.number().int().min(1).max(500).default(150)}),
+ search_text:z.object({query:z.string().min(1),max:z.number().int().min(1).max(100).default(40)}),
+ write_file:z.object({path:z.string().min(1),content:z.string().max(1000000)}),
+ edit_file:z.object({path:z.string().min(1),oldText:z.string().min(1),newText:z.string().max(1000000)}),
+};
+export class ProjectTools {
+ constructor(readonly root:string){}
+ async read_file(input:{path:string}) {const p=await safePath(this.root,input.path); return cap(await fs.readFile(p,"utf8"));}
+ async list_files(input:{path?:string,max?:number}={}) {const base=await safePath(this.root,input.path??"."); const out:string[]=[]; const walk=async(d:string)=>{if(out.length>=(input.max??150))return; for(const e of await fs.readdir(d,{withFileTypes:true})){if(["node_modules",".git","dist"].includes(e.name))continue; const p=path.join(d,e.name); if(e.isDirectory())await walk(p); else if(e.isFile())out.push(path.relative(this.root,p)); if(out.length>=(input.max??150))break;}}; await walk(base); return out;}
+ async search_text(input:{query:string,max?:number}) {const files=await this.list_files({max:500}); const hits:string[]=[]; for(const file of files){if(hits.length>=(input.max??40))break; try{const lines=(await this.read_file({path:file})).split("\n"); lines.forEach((line,i)=>{if(line.toLowerCase().includes(input.query.toLowerCase())&&hits.length<(input.max??40))hits.push(`${file}:${i+1}: ${line.slice(0,300)}`);});}catch{}} return hits;}
+ async write_file(input:{path:string;content:string}) {const p=await safePath(this.root,input.path);await fs.mkdir(path.dirname(p),{recursive:true});const temp=`${p}.naaz-${randomUUID()}.tmp`;try{await fs.writeFile(temp,input.content,{encoding:'utf8',flag:'wx'});await fs.rename(temp,p);}catch(error){await fs.rm(temp,{force:true});throw error;}return {path:input.path,bytes:Buffer.byteLength(input.content),written:true};}
+ async edit_file(input:{path:string;oldText:string;newText:string}) {const p=await safePath(this.root,input.path);const original=await fs.readFile(p,'utf8');const first=original.indexOf(input.oldText);if(first<0)throw new Error('Target text was not found.');if(original.indexOf(input.oldText,first+input.oldText.length)>=0)throw new Error('Target text is ambiguous; provide a unique match.');const updated=original.slice(0,first)+input.newText+original.slice(first+input.oldText.length);await this.write_file({path:input.path,content:updated});return {path:input.path,edited:true};}
+ async run_command(command:string,approved:boolean) {if(!approved)throw new Error("Command requires explicit approval."); const allowed=["pnpm","npm","node","git"]; const [bin,...args]=command.split(/\s+/); if(!allowed.includes(bin)||/[;&|\x60$<>]/.test(command))throw new Error("Command is not in the safe command allowlist."); const {stdout,stderr}=await execFileAsync(bin,args,{cwd:this.root,timeout:30000,maxBuffer:1024*1024,env:{...process.env,CI:"1"}}); return cap(stdout+"\n"+stderr);}
+}

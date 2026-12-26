@@ -1,0 +1,3 @@
+import {describe,it,expect} from 'vitest';import {buildServer} from './index.js';
+const config={provider:'openai-compatible',baseUrl:'http://127.0.0.1:1/v1',model:'test'};
+describe('HTTP server',()=>{it('exposes health endpoint',async()=>{const app=await buildServer({root:process.cwd(),databasePath:':memory:',modelConfig:config});const response=await app.inject({method:'GET',url:'/health'});expect(response.statusCode).toBe(200);expect(response.json().ok).toBe(true);await app.close();});});

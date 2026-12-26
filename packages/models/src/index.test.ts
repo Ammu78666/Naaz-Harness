@@ -1,0 +1,3 @@
+import {describe,it,expect} from 'vitest';
+import {ModelConfigSchema,createModelAdapter} from './index.js';
+describe('model adapter configuration',()=>{it('validates OpenAI-compatible configuration',()=>{expect(ModelConfigSchema.parse({provider:'ollama',baseUrl:'http://localhost:11434/v1',model:'qwen2.5-coder'}).model).toBe('qwen2.5-coder');});it('rejects invalid URLs',()=>{expect(()=>createModelAdapter({provider:'openai-compatible',baseUrl:'not-a-url',model:'x'} as never)).toThrow();});});

@@ -1,0 +1,4 @@
+import {describe,it,expect} from 'vitest';
+import {AgentRuntime} from './index.js';
+const model={complete:async()=>({content:'Done.',toolCalls:[],finishReason:'stop'})};
+describe('AgentRuntime',()=>{it('completes a text-only run and emits lifecycle events',async()=>{const runtime=new AgentRuntime(model as never,{root:process.cwd(),permissionMode:'read-only',maxSteps:2});const seen:string[]=[];runtime.on('event',e=>seen.push(e.type));const result=await runtime.run('Say hello');expect(result.status).toBe('completed');expect(seen).toEqual(['run.started','assistant.message','run.completed']);});});
