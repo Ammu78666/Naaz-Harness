@@ -104,12 +104,12 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       const skillResponse = await fetch(rawUrl, { headers: { 'user-agent': 'Naaz-Harness-Skill-Installer' }, signal: AbortSignal.timeout(15000) });
       if (!skillResponse.ok) throw new Error(`Could not download skill file "${selectedPath}" (${skillResponse.status}).`);
       const content = await skillResponse.text();
-      if (content.length < 20 || content.length > 20000 || content.includes('\u0000')) throw new Error('Skill file "' + selectedPath + '" is empty, binary, or exceeds the 20,000-character limit.');
+      if (content.length < 20 || content.length > 20000 || content.includes(String.fromCharCode(0))) throw new Error('Skill file "' + selectedPath + '" is empty, binary, or exceeds the 20,000-character limit.');
       const folder = selectedPath.split('/').at(-2);
       const rawName = (folder && folder.toLowerCase() !== 'skills' ? folder : selectedPath.split('/').at(-1)?.replace(/\.md$/i, '') || repository) ?? 'github-skill';
       const name = rawName.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/^-+|-+$/g, '').slice(0, 49);
       if (!/^[a-z0-9][a-z0-9-]{1,48}$/.test(name)) throw new Error(`Could not derive a valid local skill name for "${selectedPath}".`);
-      const source = '<!-- Installed from https://github.com/' + owner + '/' + repository + '/blob/' + branch + '/' + selectedPath + ' -->\n\n';
+      const source = '<!-- Installed from https://github.com/' + owner + '/' + repository + '/blob/' + branch + '/' + selectedPath + ' -->' + String.fromCharCode(10, 10);
       writeFileSync(resolve(skillsPath, name + '.md'), source + content, { encoding: 'utf8', mode: 0o600 });
       installed.push({ name, path: selectedPath, source: rawUrl });
     }
