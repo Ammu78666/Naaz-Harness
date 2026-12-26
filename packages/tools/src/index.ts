@@ -5,6 +5,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { z } from "zod";
 import { safePath, maskSecrets } from "@naaz/safety";
+import { MoliBrowser } from './moli.js';
 const execFileAsync=promisify(execFile);
 const cap=(s:string)=>maskSecrets(s).slice(0,20000);
 export const ToolSchemas = {
@@ -14,6 +15,12 @@ export const ToolSchemas = {
  write_file:z.object({path:z.string().min(1),content:z.string().max(1000000)}),
  edit_file:z.object({path:z.string().min(1),oldText:z.string().min(1),newText:z.string().max(1000000)}),
  run_command:z.object({command:z.string().min(1).max(300)}),
+ browser_open:z.object({url:z.string().url()}),
+ browser_read:z.object({}),
+ browser_click_link:z.object({selector:z.string().min(1).max(500)}),
+ browser_type_search:z.object({selector:z.string().min(1).max(500),text:z.string().max(1000)}),
+ browser_scroll:z.object({direction:z.enum(['up','down']),pixels:z.number().int().min(1).max(2000)}),
+ browser_close:z.object({}),
 };
 export class ProjectTools {
  constructor(readonly root:string){}
