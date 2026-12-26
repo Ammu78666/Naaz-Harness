@@ -6,7 +6,8 @@ import { Bot, PanelLeft, Plus, Send, ShieldCheck, TerminalSquare, ChevronRight, 
 type Message = { role: 'user' | 'assistant'; content: string };
 type Page = 'chat' | 'tools' | 'runs' | 'settings' | 'skills' | 'plugins';
 type Session = { id: string; title: string; created_at: string; updated_at: string };
-type RunEvent = { id: string; type: string; payload: string; created_at: string };\ntype Skill = {name:string;content:string}; type Plugin = {id:string;name:string;category:string;description:string;website:string;integration:string};
+type RunEvent = { id: string; type: string; payload: string; created_at: string };
+type Skill = {name:string;content:string}; type Plugin = {id:string;name:string;category:string;description:string;website:string;integration:string};
 
 async function readJson<T>(response: Response): Promise<T> {
   if (!response.ok) throw new Error(`Request failed (${response.status})`);
@@ -29,7 +30,8 @@ export default function App() {
   const [apiKey, setApiKey] = useState('');
   const [hasApiKey, setHasApiKey] = useState(false);
   const [settingsStatus, setSettingsStatus] = useState('');
-  const [savingSettings, setSavingSettings] = useState(false);\n  const [skills,setSkills]=useState<Skill[]>([]); const [skillName,setSkillName]=useState(''); const [skillContent,setSkillContent]=useState(''); const [skillStatus,setSkillStatus]=useState(''); const [plugins,setPlugins]=useState<Plugin[]>([]);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [skills,setSkills]=useState<Skill[]>([]); const [skillName,setSkillName]=useState(''); const [skillContent,setSkillContent]=useState(''); const [skillStatus,setSkillStatus]=useState(''); const [plugins,setPlugins]=useState<Plugin[]>([]);
 
   async function checkHealth() {
     try {
@@ -56,7 +58,11 @@ export default function App() {
     finally { setSavingSettings(false); }
   }
 
-  async function loadSkills(){try{setSkills(await readJson<Skill[]>(await fetch('/api/skills')));}catch{setSkillStatus('Could not load skills.');}}\n  async function saveSkill(){const name=skillName.trim().toLowerCase().replace(/[^a-z0-9-]/g,'-');try{const r=await fetch('/api/skills/'+encodeURIComponent(name),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({content:skillContent})});const d=await r.json() as {error?:string};if(!r.ok)throw new Error(d.error??'Could not install skill.');setSkillName('');setSkillContent('');setSkillStatus('Skill installed.');await loadSkills();}catch(e){setSkillStatus(e instanceof Error?e.message:'Could not install skill.');}}\n  async function deleteSkill(name:string){const r=await fetch('/api/skills/'+encodeURIComponent(name),{method:'DELETE'});if(r.ok)await loadSkills();}\n  async function loadPlugins(){const d=await readJson<{catalog:Plugin[]}>(await fetch('/api/plugins'));setPlugins(d.catalog);}\n  async function loadSessions() {
+  async function loadSkills(){try{setSkills(await readJson<Skill[]>(await fetch('/api/skills')));}catch{setSkillStatus('Could not load skills.');}}
+  async function saveSkill(){const name=skillName.trim().toLowerCase().replace(/[^a-z0-9-]/g,'-');try{const r=await fetch('/api/skills/'+encodeURIComponent(name),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({content:skillContent})});const d=await r.json() as {error?:string};if(!r.ok)throw new Error(d.error??'Could not install skill.');setSkillName('');setSkillContent('');setSkillStatus('Skill installed.');await loadSkills();}catch(e){setSkillStatus(e instanceof Error?e.message:'Could not install skill.');}}
+  async function deleteSkill(name:string){const r=await fetch('/api/skills/'+encodeURIComponent(name),{method:'DELETE'});if(r.ok)await loadSkills();}
+  async function loadPlugins(){const d=await readJson<{catalog:Plugin[]}>(await fetch('/api/plugins'));setPlugins(d.catalog);}
+  async function loadSessions() {
     setPanelError('');
     try {
       const data = await readJson<Session[]>(await fetch('/api/sessions'));
@@ -134,7 +140,9 @@ export default function App() {
       <button className={`nav ${page === 'chat' ? 'active' : ''}`} onClick={() => setPage('chat')}><FolderOpen size={17}/> <span>Project chat</span></button>
       <button className={`nav ${page === 'tools' ? 'active' : ''}`} onClick={() => setPage('tools')}><TerminalSquare size={17}/> <span>Tools & terminal</span></button>
       <button className={`nav ${page === 'runs' ? 'active' : ''}`} onClick={() => setPage('runs')}><Activity size={17}/> <span>Runs & events</span></button>
-      <button className={`nav ${page === 'settings' ? 'active' : ''}`} onClick={() => setPage('settings')}><Settings size={17}/> <span>Rules & API key</span></button>\n      <button className={`nav ${page === 'skills' ? 'active' : ''}`} onClick={() => setPage('skills')}><Bot size={17}/> <span>Skills library</span></button>\n      <button className={`nav ${page === 'plugins' ? 'active' : ''}`} onClick={() => setPage('plugins')}><Activity size={17}/> <span>Plugin directory</span></button>
+      <button className={`nav ${page === 'settings' ? 'active' : ''}`} onClick={() => setPage('settings')}><Settings size={17}/> <span>Rules & API key</span></button>
+      <button className={`nav ${page === 'skills' ? 'active' : ''}`} onClick={() => setPage('skills')}><Bot size={17}/> <span>Skills library</span></button>
+      <button className={`nav ${page === 'plugins' ? 'active' : ''}`} onClick={() => setPage('plugins')}><Activity size={17}/> <span>Plugin directory</span></button>
       <div className="side-bottom">
         <div className="secure"><ShieldCheck size={17}/><span><b>Safety mode</b><small>Project tools + public web</small></span><i/></div>
         <div className="user"><div className="avatar">N</div><span><b>Naaz Harness</b><small>Local workspace</small></span></div>
