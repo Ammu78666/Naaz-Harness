@@ -54,6 +54,17 @@ describe('HTTP server',()=>{
     }
   });
 
+
+  it('returns JSON diagnostics for malformed HTTP request bodies',async()=>{
+    const app=await buildServer({root:process.cwd(),databasePath:':memory:',modelConfig:config});
+    const response=await app.inject({method:'POST',url:'/api/chat',headers:{'content-type':'application/json'},payload:'{invalid'});
+    expect(response.statusCode).toBe(400);
+    expect(response.headers['content-type']).toContain('application/json');
+    expect(response.json()).toMatchObject({statusCode:400});
+    expect(response.json().requestId).toBeTruthy();
+    await app.close();
+  });
+
   it('returns a structured JSON error when chat has no model API key',async()=>{
     const root=mkdtempSync(join(tmpdir(),'naaz-chat-no-key-'));
     try {
