@@ -38,8 +38,12 @@ export class OpenAICompatibleAdapter implements ModelAdapter {
         signal:controller.signal
       });
       if(!response.ok) throw new Error(`Model request failed (${response.status}): ${(await response.text()).slice(0,500)}`);
-      const data = await response.json() as {choices?:Array<{message?:{content?:string|null;tool_calls?:Array<{id:string;function:{name:string;arguments:string}}>};finish_reason?:string}>};
-      const choice=data.choices?.[0]; if(!choice?.message) throw new Error('Model returned no message.');
+      const responseBody = await response.text();
+      if (!responseBody.trim()) throw new Error(`Model returned an empty response (HTTP ${response.status}). Check the model provider endpoint and API key.`);
+      let data: {choices?:Array<{message?:{content?:string|null;tool_calls?:Array<{id:string;function:{name:string;arguments:string}}>};finish_reason?:string}>};
+      try { data = JSON.parse(responseBody) as typeof data; }
+      catch { throw new Error(`Model returned invalid JSON (HTTP ${response.status}): ${responseBody.slice(0,300)}`); }
+      const choice=data.choices?.[0]; if(!choice?.message) throw new Error('Model response contained no chat message.');
       return {content:choice.message.content??'',toolCalls:(choice.message.tool_calls??[]).map(c=>({id:c.id,name:c.function.name,arguments:c.function.arguments})),finishReason:choice.finish_reason??'stop'};
     } finally {clearTimeout(timer);input.signal?.removeEventListener('abort',abort);}
   }
