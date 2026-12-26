@@ -5,8 +5,20 @@ export type ToolSpec = { name: string; description: string; parameters: Record<s
 export type ToolCall = { id: string; name: string; arguments: string };
 export type ModelReply = { content: string; toolCalls: ToolCall[]; finishReason: string };
 export interface ModelAdapter { complete(input: { messages: ChatMessage[]; tools?: ToolSpec[]; signal?: AbortSignal }): Promise<ModelReply>; }
-export const ModelConfigSchema = z.object({ provider:z.enum(['openai-compatible','ollama']), baseUrl:z.string().url(), model:z.string().min(1), apiKey:z.string().optional(), timeoutMs:z.number().int().positive().default(120000) });
+export const ModelConfigSchema = z.object({
+  provider:z.enum(['openai-compatible','ollama']),
+  baseUrl:z.string().url(),
+  model:z.string().min(1),
+  fallbackModels:z.array(z.string().trim().min(1)).default([]),
+  apiKey:z.string().optional(),
+  timeoutMs:z.number().int().positive().default(120000)
+});
 export type ModelConfig = z.infer<typeof ModelConfigSchema>;
+
+/** Parse comma-separated OpenRouter model IDs from NAAZ_FALLBACK_MODELS. */
+export function parseFallbackModels(value?: string): string[] {
+  return [...new Set((value ?? '').split(',').map(model => model.trim()).filter(Boolean))];
+}
 
 export class OpenAICompatibleAdapter implements ModelAdapter {
   constructor(readonly config: ModelConfig) {}
@@ -15,7 +27,15 @@ export class OpenAICompatibleAdapter implements ModelAdapter {
     const timer = setTimeout(()=>controller.abort(), this.config.timeoutMs);
     const abort = () => controller.abort(); input.signal?.addEventListener('abort', abort, {once:true});
     try {
-      const response = await fetch(`${this.config.baseUrl.replace(/\/$/,'')}/chat/completions`, { method:'POST', headers:{'content-type':'application/json', ...(this.config.apiKey?{authorization:`Bearer ${this.config.apiKey}`}:{})}, body:JSON.stringify({model:this.config.model,messages:input.messages, ...(input.tools?.length?{tools:input.tools.map(t=>({type:'function',function:{name:t.name,description:t.description,parameters:t.parameters}}))}:{}),tool_choice:'auto'}), signal:controller.signal });
+      const routing = this.config.fallbackModels.length
+        ? {models:[this.config.model,...this.config.fallbackModels]}
+        : {model:this.config.model};
+      const response = await fetch(`${this.config.baseUrl.replace(/\/$/,'')}/chat/completions`, {
+        method:'POST',
+        headers:{'content-type':'application/json', ...(this.config.apiKey?{authorization:`Bearer ${this.config.apiKey}`}:{})},
+        body:JSON.stringify({...routing,messages:input.messages, ...(input.tools?.length?{tools:input.tools.map(t=>({type:'function',function:{name:t.name,description:t.description,parameters:t.parameters}}))}:{}),tool_choice:'auto'}),
+        signal:controller.signal
+      });
       if(!response.ok) throw new Error(`Model request failed (${response.status}): ${(await response.text()).slice(0,500)}`);
       const data = await response.json() as {choices?:Array<{message?:{content?:string|null;tool_calls?:Array<{id:string;function:{name:string;arguments:string}}>};finish_reason?:string}>};
       const choice=data.choices?.[0]; if(!choice?.message) throw new Error('Model returned no message.');
