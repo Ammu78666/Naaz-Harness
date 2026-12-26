@@ -27,17 +27,38 @@ type StoredSettings = { rules: string; apiKey?: string };
 export async function buildServer(opts: { root?: string; databasePath?: string; modelConfig?: unknown } = {}): Promise<FastifyInstance> {
   const app = Fastify({ logger: true, bodyLimit: 1024 * 1024 });
   app.setErrorHandler((error, request, reply) => {
-    request.log.error({ err: error }, 'Unhandled HTTP request error');
     const details = error && typeof error === 'object'
       ? error as { statusCode?: unknown; message?: unknown }
       : {};
-    const statusCode = typeof details.statusCode === 'number' && details.statusCode >= 400
+    const statusCode = typeof details.statusCode === 'number' && details.statusCode >= 400 && details.statusCode <= 599
       ? details.statusCode
       : 500;
     const message = typeof details.message === 'string' && details.message
       ? details.message
       : 'Internal server error.';
-    return reply.code(statusCode).send({ error: maskSecrets(message), statusCode });
+    let safeMessage = message;
+    try { safeMessage = maskSecrets(message); } catch { /* Preserve a safe generic response if redaction itself fails. */ }
+    const payload = JSON.stringify({ error: safeMessage, statusCode, requestId: request.id });
+    try {
+      request.log.error({ err: error, requestId: request.id, method: request.method, url: request.url }, 'Unhandled HTTP request error');
+    } catch { /* Logging must never prevent an HTTP error response. */ }
+    if (reply.sent) return reply;
+    try {
+      return reply.code(statusCode).header('content-type', 'application/json; charset=utf-8').send(payload);
+    } catch (responseError) {
+      try { request.log.error({ err: responseError, requestId: request.id }, 'Could not serialize HTTP error response'); } catch { /* no-op */ }
+      if (!reply.raw.headersSent) {
+        reply.raw.statusCode = statusCode;
+        reply.raw.setHeader('content-type', 'application/json; charset=utf-8');
+        reply.raw.end(payload);
+      }
+      return reply;
+    }
+  });
+  app.addHook('onError', async (request, _reply, error) => {
+    try {
+      request.log.error({ err: error, requestId: request.id, method: request.method, url: request.url }, 'HTTP request lifecycle error');
+    } catch { /* Request diagnostics must not affect the response. */ }
   });
   await app.register(websocket);
   const root = resolve(opts.root ?? process.cwd());
