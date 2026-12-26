@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Bot, PanelLeft, Plus, Send, ShieldCheck, TerminalSquare, ChevronRight, Activity, FolderOpen, RefreshCw } from 'lucide-react';
+import { Bot, PanelLeft, Plus, Send, ShieldCheck, TerminalSquare, ChevronRight, Activity, FolderOpen, RefreshCw, Settings, KeyRound, Save } from 'lucide-react';
 
 type Message = { role: 'user' | 'assistant'; content: string };
-type Page = 'chat' | 'tools' | 'runs';
+type Page = 'chat' | 'tools' | 'runs' | 'settings';
 type Session = { id: string; title: string; created_at: string; updated_at: string };
 type RunEvent = { id: string; type: string; payload: string; created_at: string };
 
@@ -23,6 +23,11 @@ export default function App() {
   const [selectedSession, setSelectedSession] = useState<string>();
   const [events, setEvents] = useState<RunEvent[]>([]);
   const [panelError, setPanelError] = useState('');
+  const [rules, setRules] = useState('');
+  const [apiKey, setApiKey] = useState('');
+  const [hasApiKey, setHasApiKey] = useState(false);
+  const [settingsStatus, setSettingsStatus] = useState('');
+  const [savingSettings, setSavingSettings] = useState(false);
 
   async function checkHealth() {
     try {
@@ -31,6 +36,22 @@ export default function App() {
     } catch {
       setStatus('Server offline');
     }
+  }
+
+  async function loadSettings() {
+    try { const data = await readJson<{rules:string;hasApiKey:boolean}>(await fetch('/api/settings')); setRules(data.rules); setHasApiKey(data.hasApiKey); }
+    catch { setSettingsStatus('Could not load settings.'); }
+  }
+
+  async function saveSettings() {
+    setSavingSettings(true); setSettingsStatus('');
+    try {
+      const response = await fetch('/api/settings', { method:'PUT', headers:{'content-type':'application/json'}, body:JSON.stringify({rules, ...(apiKey.trim() ? {apiKey:apiKey.trim()} : {})}) });
+      const data = await response.json() as {error?:string;hasApiKey?:boolean};
+      if (!response.ok) throw new Error(data.error ?? 'Could not save settings.');
+      setHasApiKey(Boolean(data.hasApiKey)); setApiKey(''); setSettingsStatus('Settings saved. New agent runs will follow these rules.');
+    } catch(error) { setSettingsStatus(error instanceof Error ? error.message : 'Could not save settings.'); }
+    finally { setSavingSettings(false); }
   }
 
   async function loadSessions() {
@@ -55,7 +76,7 @@ export default function App() {
     }
   }
 
-  useEffect(() => { void checkHealth(); }, []);
+  useEffect(() => { void checkHealth(); void loadSettings(); }, []);
   useEffect(() => {
     if (page === 'runs') void loadSessions();
   }, [page]);
@@ -97,7 +118,7 @@ export default function App() {
     }
   }
 
-  const title = page === 'chat' ? 'Project chat' : page === 'tools' ? 'Tools & terminal' : 'Runs & events';
+  const title = page === 'chat' ? 'Project chat' : page === 'tools' ? 'Tools & terminal' : page === 'runs' ? 'Runs & events' : 'Rules & API key';
 
   return <div className={`shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
     <aside className="sidebar">
@@ -111,6 +132,7 @@ export default function App() {
       <button className={`nav ${page === 'chat' ? 'active' : ''}`} onClick={() => setPage('chat')}><FolderOpen size={17}/> <span>Project chat</span></button>
       <button className={`nav ${page === 'tools' ? 'active' : ''}`} onClick={() => setPage('tools')}><TerminalSquare size={17}/> <span>Tools & terminal</span></button>
       <button className={`nav ${page === 'runs' ? 'active' : ''}`} onClick={() => setPage('runs')}><Activity size={17}/> <span>Runs & events</span></button>
+      <button className={`nav ${page === 'settings' ? 'active' : ''}`} onClick={() => setPage('settings')}><Settings size={17}/> <span>Rules & API key</span></button>
       <div className="side-bottom">
         <div className="secure"><ShieldCheck size={17}/><span><b>Safety mode</b><small>Read-only web actions</small></span><i/></div>
         <div className="user"><div className="avatar">N</div><span><b>Naaz Harness</b><small>Local workspace</small></span></div>
@@ -153,6 +175,25 @@ export default function App() {
           <article className="tool-card disabled-tool"><TerminalSquare/><h3>Interactive terminal</h3><p>A browser terminal is not implemented. Use the Naaz CLI in your system terminal for approved commands.</p><small>Not available in browser</small></article>
           <article className="tool-card disabled-tool"><ShieldCheck/><h3>File editing</h3><p>Web approval queue is not implemented, so write and edit actions are safely denied.</p><small>Not available in browser</small></article>
         </div>
+      </section>}
+      {page === 'settings' && <section className="panel-page settings-page">
+        <div className="panel-heading"><div><div className="eyebrow">PERSONALIZE YOUR AGENT</div><h1>Rules & API key</h1><p>Set instructions Naaz should follow and manage the model key for this local workspace.</p></div></div>
+        <div className="settings-grid">
+          <article className="settings-card">
+            <div className="settings-card-title"><ShieldCheck size={19}/><div><h2>Agent rules</h2><p>These instructions are added to Naaz's system prompt for every new run.</p></div></div>
+            <label htmlFor="agent-rules">Your rules</label>
+            <textarea id="agent-rules" className="settings-textarea" value={rules} onChange={event => setRules(event.target.value)} placeholder={"Example: Always inspect files before editing.\nKeep changes small and run tests after changes."} rows={9}/>
+            <small className="field-help">Saved locally in .naaz/settings.json. Do not add passwords or private information.</small>
+          </article>
+          <article className="settings-card">
+            <div className="settings-card-title"><KeyRound size={19}/><div><h2>Model API key</h2><p>Add or replace the OpenRouter key without editing .env or restarting the server.</p></div></div>
+            <div className="key-state"><span className={hasApiKey ? 'key-dot connected' : 'key-dot'}/>{hasApiKey ? 'API key configured' : 'API key not configured'}</div>
+            <label htmlFor="model-api-key">OpenRouter API key</label>
+            <input id="model-api-key" className="settings-input" type="password" autoComplete="new-password" value={apiKey} onChange={event => setApiKey(event.target.value)} placeholder={hasApiKey ? 'Enter a new key to replace the saved key' : 'Paste your OpenRouter API key'}/>
+            <small className="field-help">The key is stored only in your local .naaz/settings.json file and is never sent back to the browser.</small>
+          </article>
+        </div>
+        <div className="settings-actions"><button className="save-settings" onClick={() => void saveSettings()} disabled={savingSettings}><Save size={16}/>{savingSettings ? 'Saving...' : 'Save settings'}</button>{settingsStatus && <span className="settings-status" role="status">{settingsStatus}</span>}</div>
       </section>}
       {page === 'runs' && <section className="panel-page">
         <div className="panel-heading"><div><div className="eyebrow">ACTIVITY HISTORY</div><h1>Runs & events</h1><p>Review saved sessions and their agent lifecycle events.</p></div><button className="refresh-button" onClick={() => void loadSessions()}><RefreshCw size={15}/> Refresh</button></div>
