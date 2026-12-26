@@ -146,7 +146,7 @@ export default function App() {
             <div className="hero-icon"><Bot size={34}/></div>
             <div className="eyebrow">YOUR LOCAL AI ENGINEERING PARTNER</div>
             <h1>Build something<br/><em>remarkable.</em></h1>
-            <p>Naaz can inspect your project, explain code, and help you build safely — one step at a time.</p>
+            <p>Naaz can inspect your codebase, implement project changes, run safe checks, and work through engineering tasks.</p>
             <div className="suggestions">
               <button onClick={() => setValue('Inspect this project and explain its architecture.')}><FolderOpen size={16}/> Explore my codebase</button>
               <button onClick={() => setValue('Find bugs and suggest the highest-priority fixes.')}><ShieldCheck size={16}/> Review for issues</button>
@@ -164,7 +164,7 @@ export default function App() {
             if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(); }
           }} placeholder="Ask Naaz to inspect, explain, or build…" rows={2}/>
           <button aria-label="Send message" title="Send message" disabled={!value.trim() || busy} onClick={() => void send()}><Send size={17}/></button>
-        </div><div className="hint"><span>↵ to send · Shift + ↵ for new line</span><span><ShieldCheck size={13}/> Write actions are not enabled in the web UI</span></div></footer>
+        </div><div className="hint"><span>↵ to send · Shift + ↵ for new line</span><span><ShieldCheck size={13}/> Project-scoped writes and safe validation commands are agent-enabled</span></div></footer>
       </>}
       {page === 'tools' && <section className="panel-page">
         <div className="panel-heading"><div><div className="eyebrow">PROJECT CAPABILITIES</div><h1>Tools & terminal</h1><p>These are the project tools currently available to the Naaz agent.</p></div></div>
@@ -172,8 +172,8 @@ export default function App() {
           <article className="tool-card"><FolderOpen/><h3>Read files</h3><p>Read UTF-8 files inside the configured project root.</p><small>Available to web chat</small></article>
           <article className="tool-card"><FolderOpen/><h3>List files</h3><p>Browse project files while excluding dependency and build folders.</p><small>Available to web chat</small></article>
           <article className="tool-card"><Activity/><h3>Search text</h3><p>Find matching text across project files.</p><small>Available to web chat</small></article>
-          <article className="tool-card disabled-tool"><TerminalSquare/><h3>Interactive terminal</h3><p>A browser terminal is not implemented. Use the Naaz CLI in your system terminal for approved commands.</p><small>Not available in browser</small></article>
-          <article className="tool-card disabled-tool"><ShieldCheck/><h3>File editing</h3><p>Web approval queue is not implemented, so write and edit actions are safely denied.</p><small>Not available in browser</small></article>
+          <article className="tool-card disabled-tool"><TerminalSquare/><h3>Interactive terminal</h3><p>Naaz can run a fixed set of safe validation commands; unrestricted shell access is disabled.</p><small>Agent-enabled</small></article>
+          <article className="tool-card disabled-tool"><ShieldCheck/><h3>File editing</h3><p>Naaz can create and edit files inside the configured project folder.</p><small>Not available in browser</small></article>
         </div>
       </section>}
       {page === 'settings' && <section className="panel-page settings-page">
