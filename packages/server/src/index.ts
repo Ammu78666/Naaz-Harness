@@ -312,8 +312,9 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     return {ok:true,id,connected:false};
   });
   app.delete('/api/plugins/:id', async (req, reply) => {
-    const id=(req.params as {id:string}).id;if(!mcpCatalog.some(item=>item.id===id))return reply.code(404).send({error:'MCP server template not found.'});
-    const configs=readMcpConfigs();delete configs[id];writeMcpConfigs(configs);return {ok:true,id};
+    const id=(req.params as {id:string}).id;const index=mcpCatalog.findIndex(item=>item.id===id);if(index<0)return reply.code(404).send({error:'MCP server template not found.'});
+    const active=mcpConnections.get(id);if(active){mcpConnections.delete(id);await active.client.close().catch(()=>undefined);await runtime.dispose();runtime=createRuntime();attachEvents(runtime);attachMcpTools(runtime);}
+    const configs=readMcpConfigs();delete configs[id];writeMcpConfigs(configs);if(mcpCatalog[index]?.category==='Custom')mcpCatalog.splice(index,1);return {ok:true,id};
   });
   app.put('/api/settings', async (req, reply) => {
     const parsed = SettingsSchema.safeParse(req.body);
