@@ -58,8 +58,9 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     const tree = await treeResponse.json() as { truncated?: boolean; tree?: Array<{ path: string; type: string }> };
     if (tree.truncated) throw new Error('GitHub repository tree is too large to search completely; specify a direct SKILL.md path.');
     const candidates = (tree.tree ?? []).filter(item => item.type === 'blob' && /(^|\/)SKILL\.md$/i.test(item.path)).map(item => item.path).filter(path => !path.split('/').some(part => part === '.git' || part === 'node_modules'));
-    if (input.skill_path) {
-      const requestedPath = input.skill_path.replace(/^\/+/, '');
+    const requestedSkillPath = input.skill_path ?? urlSkillPath;
+    if (requestedSkillPath) {
+      const requestedPath = requestedSkillPath.replace(/^\/+/, '');
       if (!candidates.includes(requestedPath)) throw new Error(`No SKILL.md found at "${requestedPath}". Available skills: ${candidates.join(', ') || 'none'}`);
     } else if (candidates.length > 1) {
       return { installed: false, repository: `${owner}/${repository}`, message: 'Multiple skills found. Call install_github_skill again with the exact skill_path selected by the user.', skills: candidates };
