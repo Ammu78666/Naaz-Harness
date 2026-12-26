@@ -86,6 +86,9 @@ export default function App() {
 
   useEffect(() => { void checkHealth(); void loadSettings(); }, []);
   useEffect(() => {
+    if (page === 'plugins') void loadPlugins();
+  }, [page]);
+  useEffect(() => {
     if (page === 'runs') void loadSessions();
   }, [page]);
   useEffect(() => {
