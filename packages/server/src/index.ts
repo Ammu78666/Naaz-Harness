@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { AgentRuntime } from '@naaz/core';
-import { createModelAdapter, ModelConfigSchema } from '@naaz/models';
+import { createModelAdapter, ModelConfigSchema, parseFallbackModels } from '@naaz/models';
 import { maskSecrets } from '@naaz/safety';
 
 export function openDatabase(filename:string){if(filename!==':memory:')mkdirSync(dirname(resolve(filename)),{recursive:true});const db=new Database(filename);db.pragma('journal_mode = WAL');db.exec(`CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,title TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,session_id TEXT NOT NULL,type TEXT NOT NULL,payload TEXT NOT NULL,created_at TEXT NOT NULL,FOREIGN KEY(session_id) REFERENCES sessions(id));CREATE VIRTUAL TABLE IF NOT EXISTS memory_fts USING fts5(id UNINDEXED,content,created_at UNINDEXED);`);return db;}
@@ -14,7 +14,7 @@ const ChatSchema=z.object({message:z.string().min(1).max(20000),sessionId:z.stri
 const MemorySchema=z.object({content:z.string().min(1).max(10000)});
 export async function buildServer(opts:{root?:string;databasePath?:string;modelConfig?:unknown}={}):Promise<FastifyInstance>{
  const app=Fastify({logger:true,bodyLimit:1024*1024});await app.register(websocket);const db=openDatabase(opts.databasePath??'.naaz/naaz.sqlite');const root=resolve(opts.root??process.cwd());
- const cfg=ModelConfigSchema.parse(opts.modelConfig??{provider:process.env.NAAZ_PROVIDER??'openai-compatible',baseUrl:process.env.NAAZ_BASE_URL??'https://api.openai.com/v1',model:process.env.NAAZ_MODEL??'gpt-4o-mini',...(process.env.NAAZ_API_KEY?{apiKey:process.env.NAAZ_API_KEY}:{})});const runtime=new AgentRuntime(createModelAdapter(cfg),{root,permissionMode:'auto-inside-project',maxSteps:8});
+ const cfg=ModelConfigSchema.parse(opts.modelConfig??{provider:process.env.NAAZ_PROVIDER??'openai-compatible',baseUrl:process.env.NAAZ_BASE_URL??'https://openrouter.ai/api/v1',model:process.env.NAAZ_MODEL??'openai/gpt-4o-mini',fallbackModels:parseFallbackModels(process.env.NAAZ_FALLBACK_MODELS),...(process.env.NAAZ_API_KEY?{apiKey:process.env.NAAZ_API_KEY}:{})});const runtime=new AgentRuntime(createModelAdapter(cfg),{root,permissionMode:'auto-inside-project',maxSteps:8});
  runtime.on('event',event=>{db.prepare('INSERT INTO events(id,session_id,type,payload,created_at) VALUES(?,?,?,?,?)').run(event.id,event.sessionId,event.type,JSON.stringify(event.data),event.timestamp);});
  app.get('/health',async()=>({ok:true,name:'naaz-harness',version:'0.2.0'}));
  app.get('/api/sessions',async()=>db.prepare('SELECT id,title,created_at,updated_at FROM sessions ORDER BY updated_at DESC LIMIT 100').all());
