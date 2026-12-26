@@ -1,4 +1,6 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import websocket from '@fastify/websocket';
 import Database from 'better-sqlite3';
 import { z } from 'zod';
@@ -117,12 +119,27 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       .run(event.id, event.sessionId, event.type, JSON.stringify(event.data), event.timestamp);
   });
   attachEvents(runtime);
+  type McpClientConnection = { client: Client; tools: Array<{name:string;description?:string;inputSchema:Record<string,unknown>}> };
+  const mcpConnections = new Map<string, McpClientConnection>();
+  const attachMcpTools = (instance: AgentRuntime) => {
+    for (const [id, connection] of mcpConnections) {
+      for (const tool of connection.tools) {
+        const toolName = ('mcp_' + id + '_' + tool.name).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
+        instance.registerTool(toolName, `MCP server ${id}: ${tool.description ?? tool.name}`, tool.inputSchema, async args => {
+          const result = await connection.client.callTool({ name: tool.name, arguments: (args ?? {}) as Record<string, unknown> });
+          if (result.isError) throw new Error(JSON.stringify(result.content));
+          return result.structuredContent ?? result.content ?? result;
+        });
+      }
+    }
+  };
+  attachMcpTools(runtime);
 
   app.get('/health', async () => ({ ok: true, name: 'naaz-harness', version: '0.2.0' }));
   app.get('/api/settings', async () => ({ rules: settings.rules, hasApiKey: Boolean(effectiveApiKey()) }));
   app.get('/api/skills', async () => listSkills());
-  app.put('/api/skills/:name', async (req, reply) => { const parsed=SkillSchema.safeParse({...(req.body as object),name:(req.params as {name:string}).name}); if(!parsed.success)return reply.code(400).send({error:parsed.error.flatten()}); writeFileSync(resolve(skillsPath,parsed.data.name+'.md'),parsed.data.content,{encoding:'utf8',mode:0o600}); await runtime.dispose();runtime=createRuntime();attachEvents(runtime);return {ok:true,name:parsed.data.name}; });
-  app.delete('/api/skills/:name', async (req, reply) => { const name=(req.params as {name:string}).name;if(!/^[a-z0-9][a-z0-9-]{1,48}$/.test(name))return reply.code(400).send({error:'Invalid skill name.'});const file=resolve(skillsPath,name+'.md');if(!existsSync(file))return reply.code(404).send({error:'Skill not found.'});unlinkSync(file);await runtime.dispose();runtime=createRuntime();attachEvents(runtime);return {ok:true}; });
+  app.put('/api/skills/:name', async (req, reply) => { const parsed=SkillSchema.safeParse({...(req.body as object),name:(req.params as {name:string}).name}); if(!parsed.success)return reply.code(400).send({error:parsed.error.flatten()}); writeFileSync(resolve(skillsPath,parsed.data.name+'.md'),parsed.data.content,{encoding:'utf8',mode:0o600}); await runtime.dispose();runtime=createRuntime();attachEvents(runtime);attachMcpTools(runtime);return {ok:true,name:parsed.data.name}; });
+  app.delete('/api/skills/:name', async (req, reply) => { const name=(req.params as {name:string}).name;if(!/^[a-z0-9][a-z0-9-]{1,48}$/.test(name))return reply.code(400).send({error:'Invalid skill name.'});const file=resolve(skillsPath,name+'.md');if(!existsSync(file))return reply.code(404).send({error:'Skill not found.'});unlinkSync(file);await runtime.dispose();runtime=createRuntime();attachEvents(runtime);attachMcpTools(runtime);return {ok:true}; });
   const mcpPath = resolve(root, '.naaz/mcp-servers.json');
   type McpConfig = { enabled: boolean; transport: 'stdio' | 'http'; command: string; args: string[]; url: string; env: Record<string,string> };
   const mcpCatalog = [
@@ -181,6 +198,46 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     writeMcpConfigs(configs);
     return {ok:true,id,configured:true,status:'saved-awaiting-connection'};
   });
+  app.post('/api/plugins/:id/connect', async (req, reply) => {
+    const id=(req.params as {id:string}).id;
+    const item=mcpCatalog.find(entry=>entry.id===id);
+    if(!item)return reply.code(404).send({error:'MCP server template not found.'});
+    if(mcpConnections.has(id))return {ok:true,id,connected:true,tools:mcpConnections.get(id)?.tools.length??0};
+    const config=readMcpConfigs()[id];
+    if(!config)return reply.code(400).send({error:'Save the MCP server configuration first.'});
+    if(item.requiredEnv.some(key=>!config.env[key]?.trim()))return reply.code(400).send({error:'Missing credentials: '+item.requiredEnv.filter(key=>!config.env[key]?.trim()).join(', ')});
+    if(config.transport==='stdio'&&!config.command)return reply.code(400).send({error:'Configure a local MCP command before connecting.'});
+    if(config.transport==='http'&&!config.url)return reply.code(400).send({error:'Configure an MCP server URL before connecting.'});
+    const client=new Client({name:'naaz-harness',version:'0.2.0'});
+    try {
+      if(config.transport==='stdio') {
+        const processEnv=Object.fromEntries(Object.entries(process.env).filter((entry):entry is [string,string]=>typeof entry[1]==='string'));
+        const transport=new StdioClientTransport({command:config.command,args:config.args,env:{...processEnv,...config.env},cwd:root});
+        await client.connect(transport);
+      } else {
+        await client.connect(new StreamableHTTPClientTransport(new URL(config.url)));
+      }
+      const listed=await client.listTools();
+      const tools=listed.tools.map(tool=>({name:tool.name,description:tool.description,inputSchema:(tool.inputSchema??{type:'object',properties:{}}) as Record<string,unknown>}));
+      mcpConnections.set(id,{client,tools});
+      attachMcpTools(runtime);
+      return {ok:true,id,connected:true,tools:tools.length,toolNames:tools.map(tool=>tool.name)};
+    } catch(error) {
+      await client.close().catch(()=>undefined);
+      const message=maskSecrets(error instanceof Error?error.message:String(error));
+      req.log.error({err:error,server:id},'MCP connection failed');
+      return reply.code(502).send({error:'MCP connection failed: '+message});
+    }
+  });
+  app.post('/api/plugins/:id/disconnect', async (req, reply) => {
+    const id=(req.params as {id:string}).id;
+    const connection=mcpConnections.get(id);
+    if(!connection)return {ok:true,id,connected:false};
+    mcpConnections.delete(id);
+    await connection.client.close().catch(error=>req.log.warn({err:error,server:id},'MCP client close failed'));
+    await runtime.dispose();runtime=createRuntime();attachEvents(runtime);attachMcpTools(runtime);
+    return {ok:true,id,connected:false};
+  });
   app.delete('/api/plugins/:id', async (req, reply) => {
     const id=(req.params as {id:string}).id;if(!mcpCatalog.some(item=>item.id===id))return reply.code(404).send({error:'MCP server template not found.'});
     const configs=readMcpConfigs();delete configs[id];writeMcpConfigs(configs);return {ok:true,id};
@@ -198,6 +255,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     await runtime.dispose();
     runtime = createRuntime();
     attachEvents(runtime);
+    attachMcpTools(runtime);
     return { ok: true, rules: settings.rules, hasApiKey: Boolean(effectiveApiKey()) };
   });
 
