@@ -4,12 +4,14 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@9.15.4",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "pnpm -r --if-present build",
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",
-    "dev": "pnpm --parallel --filter @naaz/server --filter @naaz/web dev",
+    "dev": "node scripts/dev.mjs",
     "naaz": "pnpm --filter @naaz/cli naaz",
     "format:check": "prettier --check .",
     "start": "pnpm --filter @naaz/server start"
