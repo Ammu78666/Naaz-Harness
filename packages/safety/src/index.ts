@@ -11,7 +11,7 @@ export function decidePermission(tool: string, mode: PermissionMode, rules: Reco
   if (["write_file","edit_file","run_command"].includes(tool) && mode === "read-only") return "deny";
   if (rule === "allow") return "allow";
   if (mode === "auto-read" && ["read_file","list_files","search_text","git_status","git_diff"].includes(tool)) return "allow";
-  if (mode === "auto-inside-project" && ["read_file","list_files","search_text","write_file","edit_file","run_command","git_status","git_diff","browser_open","browser_read","browser_click_link","browser_type_search","browser_scroll","browser_close"].includes(tool)) return "allow";
+  if (mode === "auto-inside-project" && ["read_file","list_files","search_text","write_file","edit_file","run_command","git_status","git_diff","browser_open","browser_read","browser_click_link","browser_type_search","browser_scroll","browser_close","install_github_skill"].includes(tool)) return "allow";
   return "ask";
 }
 export async function safePath(root: string, requested: string): Promise<string> {
