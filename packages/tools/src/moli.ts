@@ -61,10 +61,13 @@ export class MoliBrowser {
     for (const executable of executableCandidates()) {
       const child = spawn(executable, ['serve', '--host', '127.0.0.1', '--port', String(port), '--block-private-networks'], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
       let stderr = '';
+      let spawnError = '';
+      child.on('error', error => { spawnError = error.message; });
       child.stderr?.on('data', chunk => { stderr = (stderr + String(chunk)).slice(-4000); });
       const readyUntil = Date.now() + 20000;
       let ready = false;
       while (Date.now() < readyUntil) {
+        if (spawnError) { lastError = spawnError; break; }
         if (child.exitCode !== null) { lastError = stderr || 'Moli exited with code ' + child.exitCode + '.'; break; }
         try {
           const response = await fetch('http://127.0.0.1:' + port + '/json/version', { signal: AbortSignal.timeout(1000) });
