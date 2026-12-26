@@ -2,7 +2,7 @@ import path from "node:path";
 import fs from "node:fs/promises";
 import { z } from "zod";
 
-export type PermissionMode = "read-only" | "ask" | "auto-inside-project";
+export type PermissionMode = "read-only" | "ask" | "auto-read" | "auto-inside-project";
 export type Decision = "allow" | "ask" | "deny";
 export const ToolPermissionSchema = z.object({ tool: z.string(), decision: z.enum(["allow","ask","deny"]) });
 export function decidePermission(tool: string, mode: PermissionMode, rules: Record<string, Decision> = {}): Decision {
@@ -10,6 +10,7 @@ export function decidePermission(tool: string, mode: PermissionMode, rules: Reco
   if (rule === "deny") return "deny";
   if (["write_file","edit_file","run_command"].includes(tool) && mode === "read-only") return "deny";
   if (rule === "allow") return "allow";
+  if (mode === "auto-read" && ["read_file","list_files","search_text","git_status","git_diff"].includes(tool)) return "allow";
   if (mode === "auto-inside-project" && ["read_file","list_files","search_text","write_file","edit_file","run_command","git_status","git_diff"].includes(tool)) return "allow";
   return "ask";
 }
