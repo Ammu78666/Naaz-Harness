@@ -26,6 +26,11 @@ type StoredSettings = { rules: string; apiKey?: string };
 
 export async function buildServer(opts: { root?: string; databasePath?: string; modelConfig?: unknown } = {}): Promise<FastifyInstance> {
   const app = Fastify({ logger: true, bodyLimit: 1024 * 1024 });
+  app.setErrorHandler((error, request, reply) => {
+    request.log.error({ err: error }, 'Unhandled HTTP request error');
+    const statusCode = typeof error.statusCode === 'number' && error.statusCode >= 400 ? error.statusCode : 500;
+    return reply.code(statusCode).send({ error: maskSecrets(error.message || 'Internal server error.'), statusCode });
+  });
   await app.register(websocket);
   const root = resolve(opts.root ?? process.cwd());
   const db = openDatabase(opts.databasePath ?? '.naaz/naaz.sqlite');
