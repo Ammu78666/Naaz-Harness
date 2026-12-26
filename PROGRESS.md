@@ -2,27 +2,28 @@
 
 Updated: 2026-12-26
 
-## Implemented in this repository
-
+## Implemented
 - pnpm workspace, strict TypeScript configuration and project documentation.
-- Safety primitives: permission decision policy, path containment with symlink checks, secret masking, and in-memory file checkpoints.
-- Project tools: file read/list/text search, atomic write, unique exact-match edit, and a restricted command runner requiring an explicit approval boolean.
-- OpenAI-compatible Chat Completions model adapter with request timeout and abort support.
-- Bounded agent loop with lifecycle events, tool-call parsing, permission checks and tool dispatch for read/list/search.
-- Fastify health/session/event/chat endpoints and WebSocket endpoint; SQLite session/event tables, basic FTS5 memory add/search endpoints.
-- CLI with doctor and chat, including per-tool interactive approval.
-- React/Vite dashboard with chat interface and server health indicator.
-- Unit/smoke tests for safety, tools, core lifecycle and server health.
+- Safety primitives: project path containment with symlink checks, secret masking, permission decisions, and in-memory checkpoints.
+- Project tools: bounded file read/list/search, atomic file writes, unique exact-match edits, and a restricted command runner.
+- OpenAI-compatible Chat Completions adapter with request timeout and model fallback support.
+- Bounded agent loop with lifecycle events, permission-aware tool dispatch, and project-scoped coding tools.
+- Web chat can now create/edit files inside the configured project root in `auto-inside-project` mode.
+- Web agent can run only fixed validation commands: typecheck, tests, build, Git diff checks, and version checks. Arbitrary shell commands are not exposed.
+- Fastify health/session/event/chat endpoints, SQLite event/session storage, and basic FTS5 memory endpoints.
+- Local rules and API-key settings, with the key excluded from settings responses and `.naaz/` ignored by Git.
+- React/Vite dashboard with chat, tools, runs, and settings pages.
+- CLI with doctor and chat, including interactive tool approval.
 
-## Not implemented yet (do not assume otherwise)
-
-- Anthropic-native and Google Gemini adapters; streaming token transport and model-specific retries.
-- Memory deletion/update, context compaction, skill discovery/execution, helper agents, MCP client, hooks and plugin lifecycle.
-- Durable checkpoint storage, diff/patch editing, write-file/edit-file tools and approval queue in the web UI.
-- Authenticated multi-user API, rate limiting, origin/CSRF policy and production deployment hardening.
-- Browser E2E tests, evaluation runner/datasets and comprehensive observability.
-- A full interactive terminal in the web app.
+## Not implemented
+- Anthropic-native and Google Gemini adapters; streaming token transport.
+- Durable memory retrieval/compaction, memory update/deletion UI, skill execution, helper agents, MCP client, hooks, and plugin lifecycle.
+- Durable file checkpoints, reviewable diff/patch approval UI, and rollback controls.
+- Authenticated multi-user API, rate limiting, origin/CSRF policy, and production deployment hardening.
+- Browser E2E tests, evaluation datasets/runner, comprehensive observability, and a full interactive browser terminal.
+- Browser automation/computer use and multi-agent orchestration.
+- Autonomous self-modification. Daily CI can detect regressions, but code changes remain task-driven and must pass verification.
 
 ## Verification
-
-Verification status must be updated only after running the relevant commands in an environment with dependencies installed. See the latest build/test output in the delivery report; no test is considered passed merely because a test file exists.
+- CI is the source of truth for typecheck, tests, and production builds.
+- Do not mark a check passed until the corresponding workflow completes successfully.
