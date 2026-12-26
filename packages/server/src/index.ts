@@ -44,7 +44,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     } catch { /* Logging must never prevent an HTTP error response. */ }
     if (reply.sent) return reply;
     try {
-      return reply.code(statusCode).header('content-type', 'application/json; charset=utf-8').send(payload);
+      return reply.code(statusCode).header('content-type', 'application/json; charset=utf-8').header('x-naaz-request-id', request.id).send(payload);
     } catch (responseError) {
       try { request.log.error({ err: responseError, requestId: request.id }, 'Could not serialize HTTP error response'); } catch { /* no-op */ }
       if (!reply.raw.headersSent) {
