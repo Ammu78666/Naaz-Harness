@@ -177,7 +177,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
   app.delete('/api/skills/:name', async (req, reply) => { const name=(req.params as {name:string}).name;if(!/^[a-z0-9][a-z0-9-]{1,48}$/.test(name))return reply.code(400).send({error:'Invalid skill name.'});const file=resolve(skillsPath,name+'.md');if(!existsSync(file))return reply.code(404).send({error:'Skill not found.'});unlinkSync(file);await runtime.dispose();runtime=createRuntime();attachEvents(runtime);attachMcpTools(runtime);return {ok:true}; });
   const mcpPath = resolve(root, '.naaz/mcp-servers.json');
   type McpConfig = { enabled: boolean; transport: 'stdio' | 'http'; command: string; args: string[]; url: string; env: Record<string,string> };
-  const mcpCatalog = [
+  const mcpCatalog: Array<{id:string;name:string;category:string;description:string;transport:'stdio'|'http';command:string;args:string[];url?:string;requiredEnv:string[]}> = [
     {id:'github',name:'GitHub',category:'Developer tools',description:'Repositories, issues, pull requests and code review.',transport:'stdio',command:'npx',args:['-y','@modelcontextprotocol/server-github'],requiredEnv:['GITHUB_PERSONAL_ACCESS_TOKEN']},
     {id:'gitlab',name:'GitLab',category:'Developer tools',description:'Projects, merge requests and CI pipelines.',transport:'stdio',command:'npx',args:['-y','@modelcontextprotocol/server-gitlab'],requiredEnv:['GITLAB_PERSONAL_ACCESS_TOKEN']},
     {id:'linear',name:'Linear',category:'Productivity',description:'Issues, projects and team workflows.',transport:'stdio',command:'npx',args:['-y','@linear/mcp-server'],requiredEnv:['LINEAR_API_KEY']},
@@ -198,7 +198,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     {id:'davinci',name:'DaVinci Resolve',category:'Video',description:'Resolve scripting bridge; requires a compatible third-party MCP server.',transport:'stdio',command:'',args:[],requiredEnv:[]},
     {id:'premiere',name:'Adobe Premiere Pro',category:'Video',description:'Premiere automation bridge; requires a compatible third-party MCP server.',transport:'stdio',command:'',args:[],requiredEnv:[]},
     {id:'after-effects',name:'After Effects',category:'Video',description:'After Effects automation bridge; requires a compatible third-party MCP server.',transport:'stdio',command:'',args:[],requiredEnv:[]}
-  ] as const;
+  ];
   type SavedMcpConfig = Record<string, McpConfig>;
   const readMcpConfigs = (): SavedMcpConfig => {
     if (!existsSync(mcpPath)) return {};
@@ -209,6 +209,28 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     writeFileSync(mcpPath, JSON.stringify(configs, null, 2), { encoding: 'utf8', mode: 0o600 });
     try { chmodSync(mcpPath, 0o600); } catch { /* Windows does not expose POSIX file modes. */ }
   };
+  app.post('/api/plugins', async (req, reply) => {
+    const parsed = z.object({
+      id:z.string().regex(/^[a-z0-9][a-z0-9-]{1,48}$/),
+      name:z.string().min(2).max(80),
+      description:z.string().max(300).default('Custom MCP server connection.'),
+      transport:z.enum(['stdio','http']),
+      command:z.string().max(300).default(''),
+      args:z.array(z.string().max(1000)).max(40).default([]),
+      url:z.string().max(2000).default(''),
+      requiredEnv:z.array(z.string().regex(/^[A-Z_][A-Z0-9_]*$/)).max(30).default([])
+    }).safeParse(req.body);
+    if(!parsed.success)return reply.code(400).send({error:parsed.error.flatten()});
+    if(mcpCatalog.some(item=>item.id===parsed.data.id))return reply.code(409).send({error:'An MCP server with this ID already exists.'});
+    if(parsed.data.transport==='stdio' && parsed.data.command && !/^(npx|node|docker|uvx|python|python3)$/.test(parsed.data.command))return reply.code(400).send({error:'Allowed MCP commands: npx, node, docker, uvx, python, python3.'});
+    if(parsed.data.transport==='http' && parsed.data.url){let target:URL;try{target=new URL(parsed.data.url);}catch{return reply.code(400).send({error:'MCP URL must be a valid URL.'});}if(target.protocol!=='https:' && target.hostname!=='localhost' && target.hostname!=='127.0.0.1')return reply.code(400).send({error:'Remote MCP endpoints must use HTTPS.'});}
+    const item={...parsed.data,category:'Custom'};
+    mcpCatalog.push(item);
+    const configs=readMcpConfigs();
+    configs[item.id]={enabled:false,transport:item.transport,command:item.command,args:item.args,url:item.url,env:{}};
+    writeMcpConfigs(configs);
+    return {ok:true,id:item.id,configured:true};
+  });
   app.get('/api/plugins', async () => {
     let saved = readMcpConfigs();
     if (Object.keys(saved).length === 0) {
