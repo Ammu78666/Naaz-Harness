@@ -70,6 +70,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     settings = next;
     writeFileSync(settingsPath, JSON.stringify(settings, null, 2), { encoding: 'utf8', mode: 0o600 });
     try { chmodSync(settingsPath, 0o600); } catch { /* Windows does not expose POSIX file modes. */ }
+    await runtime.dispose();
     runtime = createRuntime();
     attachEvents(runtime);
     return { ok: true, rules: settings.rules, hasApiKey: Boolean(effectiveApiKey()) };
@@ -123,6 +124,6 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       } catch { socket.send(JSON.stringify({ type: 'error', message: 'Invalid request or agent failure.' })); }
     });
   });
-  app.addHook('onClose', async () => { db.close(); });
+  app.addHook('onClose', async () => { await runtime.dispose(); db.close(); });
   return app;
 }
