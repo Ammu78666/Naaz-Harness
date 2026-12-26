@@ -70,6 +70,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       throw new Error('No SKILL.md files were found in this public GitHub repository.');
     }
     const selectedPath = requestedSkillPath || candidates[0];
+    if (!selectedPath) throw new Error('No skill path was selected.');
     const rawUrl = `https://raw.githubusercontent.com/${owner}/${repository}/${encodeURIComponent(branch)}/${selectedPath.split('/').map(encodeURIComponent).join('/')}`;
     const skillResponse = await fetch(rawUrl, { headers: { 'user-agent': 'Naaz-Harness-Skill-Installer' }, signal: AbortSignal.timeout(15000) });
     if (!skillResponse.ok) throw new Error(`Could not download skill file (${skillResponse.status}).`);
@@ -224,7 +225,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
         await client.connect(new StreamableHTTPClientTransport(new URL(config.url),{requestInit:{headers}}));
       }
       const listed=await client.listTools();
-      const tools=listed.tools.map(tool=>({name:tool.name,description:tool.description,inputSchema:(tool.inputSchema??{type:'object',properties:{}}) as Record<string,unknown>}));
+      const tools=listed.tools.map(tool=>({name:tool.name,description:tool.description??tool.name,inputSchema:(tool.inputSchema??{type:'object',properties:{}}) as Record<string,unknown>}));
       mcpConnections.set(id,{client,tools});
       attachMcpTools(runtime);
       return {ok:true,id,connected:true,tools:tools.length,toolNames:tools.map(tool=>tool.name)};
