@@ -172,8 +172,8 @@ export default function App() {
           <article className="tool-card"><FolderOpen/><h3>Read files</h3><p>Read UTF-8 files inside the configured project root.</p><small>Available to web chat</small></article>
           <article className="tool-card"><FolderOpen/><h3>List files</h3><p>Browse project files while excluding dependency and build folders.</p><small>Available to web chat</small></article>
           <article className="tool-card"><Activity/><h3>Search text</h3><p>Find matching text across project files.</p><small>Available to web chat</small></article>
-          <article className="tool-card disabled-tool"><TerminalSquare/><h3>Interactive terminal</h3><p>Naaz can run a fixed set of safe validation commands; unrestricted shell access is disabled.</p><small>Agent-enabled</small></article>
-          <article className="tool-card disabled-tool"><ShieldCheck/><h3>File editing</h3><p>Naaz can create and edit files inside the configured project folder.</p><small>Not available in browser</small></article>
+          <article className="tool-card"><TerminalSquare/><h3>Validation commands</h3><p>Naaz can run a fixed set of safe validation commands; unrestricted shell access is disabled.</p><small>Restricted allowlist</small></article>
+          <article className="tool-card"><ShieldCheck/><h3>File editing</h3><p>Naaz can create and edit files inside the configured project folder.</p><small>Agent-enabled · project-scoped</small></article>
         </div>
       </section>}
       {page === 'settings' && <section className="panel-page settings-page">
