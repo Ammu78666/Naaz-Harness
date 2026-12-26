@@ -158,7 +158,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     {id:'playwright',name:'Playwright',category:'Developer tools',description:'Browser automation and testing.',transport:'stdio',command:'npx',args:['-y','@playwright/mcp@latest'],requiredEnv:[]},
     {id:'vercel',name:'Vercel',category:'Developer tools',description:'Vercel projects and deployments.',transport:'stdio',command:'npx',args:['-y','@vercel/mcp-adapter'],requiredEnv:['VERCEL_TOKEN']},
     {id:'filesystem',name:'Project files',category:'Developer tools',description:'MCP filesystem access scoped to this workspace.',transport:'stdio',command:'npx',args:['-y','@modelcontextprotocol/server-filesystem',root],requiredEnv:[]},
-    {id:'git',name:'Git',category:'Developer tools',description:'Git history, diffs and repository operations.',transport:'stdio',command:'npx',args:['-y','@modelcontextprotocol/server-git',root],requiredEnv:[]},
+    {id:'git',name:'Git',category:'Developer tools',description:'Git history, diffs and repository operations.',transport:'stdio',command:'uvx',args:['mcp-server-git','--repository',root],requiredEnv:[]},
     {id:'discord',name:'Discord',category:'Communication',description:'Discord community and messaging. Supply a compatible MCP server command.',transport:'stdio',command:'',args:[],requiredEnv:['DISCORD_BOT_TOKEN']},
     {id:'canva',name:'Canva',category:'Design',description:'Canva design workflows. Configure a Canva-compatible MCP endpoint when available.',transport:'http',command:'',args:[],url:'',requiredEnv:['CANVA_ACCESS_TOKEN']},
     {id:'vscode',name:'Visual Studio Code',category:'Developer tools',description:'Editor integration. Configure a compatible local MCP server command.',transport:'stdio',command:'',args:[],requiredEnv:[]},
@@ -218,7 +218,9 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
         const transport=new StdioClientTransport({command:config.command,args:config.args,env:{...processEnv,...config.env},cwd:root});
         await client.connect(transport);
       } else {
-        await client.connect(new StreamableHTTPClientTransport(new URL(config.url)));
+        const tokenEntry=Object.entries(config.env).find(([key,value])=>/(ACCESS_TOKEN|API_KEY|TOKEN)$/.test(key)&&Boolean(value));
+        const headers=tokenEntry?{Authorization:`Bearer ${tokenEntry[1]}`}:{};
+        await client.connect(new StreamableHTTPClientTransport(new URL(config.url),{requestInit:{headers}}));
       }
       const listed=await client.listTools();
       const tools=listed.tools.map(tool=>({name:tool.name,description:tool.description,inputSchema:(tool.inputSchema??{type:'object',properties:{}}) as Record<string,unknown>}));
