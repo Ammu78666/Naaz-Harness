@@ -34,4 +34,24 @@ describe('HTTP server',()=>{
       rmSync(root,{recursive:true,force:true});
     }
   });
+  it('persists MCP server templates and never returns saved credentials',async()=>{
+    const root=mkdtempSync(join(tmpdir(),'naaz-mcp-'));
+    try {
+      const app=await buildServer({root,databasePath:':memory:',modelConfig:config});
+      const initial=await app.inject({method:'GET',url:'/api/plugins'});
+      expect(initial.statusCode).toBe(200);
+      expect(initial.json().catalog.length).toBeGreaterThanOrEqual(15);
+      expect(initial.json().catalog.find((item:{id:string})=>item.id==='github').configured).toBe(true);
+      const saved=await app.inject({method:'PUT',url:'/api/plugins/github',payload:{enabled:false,transport:'stdio',command:'npx',args:['-y','@modelcontextprotocol/server-github'],url:'',env:{GITHUB_PERSONAL_ACCESS_TOKEN:'mcp-secret-test'}}});
+      expect(saved.statusCode).toBe(200);
+      const loaded=await app.inject({method:'GET',url:'/api/plugins'});
+      expect(loaded.body).not.toContain('mcp-secret-test');
+      expect(loaded.json().catalog.find((item:{id:string})=>item.id==='github').configuredEnvKeys).toContain('GITHUB_PERSONAL_ACCESS_TOKEN');
+      expect(readFileSync(join(root,'.naaz','mcp-servers.json'),'utf8')).toContain('mcp-secret-test');
+      await app.close();
+    } finally {
+      rmSync(root,{recursive:true,force:true});
+    }
+  });
+
 });
