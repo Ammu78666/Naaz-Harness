@@ -123,7 +123,60 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
   app.get('/api/skills', async () => listSkills());
   app.put('/api/skills/:name', async (req, reply) => { const parsed=SkillSchema.safeParse({...(req.body as object),name:(req.params as {name:string}).name}); if(!parsed.success)return reply.code(400).send({error:parsed.error.flatten()}); writeFileSync(resolve(skillsPath,parsed.data.name+'.md'),parsed.data.content,{encoding:'utf8',mode:0o600}); await runtime.dispose();runtime=createRuntime();attachEvents(runtime);return {ok:true,name:parsed.data.name}; });
   app.delete('/api/skills/:name', async (req, reply) => { const name=(req.params as {name:string}).name;if(!/^[a-z0-9][a-z0-9-]{1,48}$/.test(name))return reply.code(400).send({error:'Invalid skill name.'});const file=resolve(skillsPath,name+'.md');if(!existsSync(file))return reply.code(404).send({error:'Skill not found.'});unlinkSync(file);await runtime.dispose();runtime=createRuntime();attachEvents(runtime);return {ok:true}; });
-  app.get('/api/plugins', async () => ({catalog:[{id:'github',name:'GitHub',category:'Developer tools',description:'Repositories, issues, pull requests and code review.',website:'https://github.com',integration:'MCP server'},{id:'vscode',name:'Visual Studio Code',category:'Developer tools',description:'Workspace files, diagnostics and editor workflows.',website:'https://code.visualstudio.com',integration:'Local extension / MCP server'},{id:'gitlab',name:'GitLab',category:'Developer tools',description:'Projects, merge requests and CI pipelines.',website:'https://gitlab.com',integration:'MCP server'},{id:'linear',name:'Linear',category:'Productivity',description:'Issues, projects and team workflows.',website:'https://linear.app',integration:'MCP server'},{id:'notion',name:'Notion',category:'Productivity',description:'Workspace pages and databases.',website:'https://notion.so',integration:'MCP server'},{id:'slack',name:'Slack',category:'Communication',description:'Search conversations and team collaboration.',website:'https://slack.com',integration:'MCP server'},{id:'discord',name:'Discord',category:'Communication',description:'Community and team messaging.',website:'https://discord.com',integration:'MCP server'},{id:'google-drive',name:'Google Drive',category:'Productivity',description:'Documents and file search.',website:'https://drive.google.com',integration:'MCP server'},{id:'figma',name:'Figma',category:'Design & video',description:'Design files and components.',website:'https://figma.com',integration:'MCP server'},{id:'canva',name:'Canva',category:'Design & video',description:'Design and marketing content.',website:'https://canva.com',integration:'API / MCP bridge'},{id:'davinci',name:'DaVinci Resolve',category:'Design & video',description:'Video editing and post-production.',website:'https://www.blackmagicdesign.com/products/davinciresolve',integration:'Local scripting bridge'},{id:'premiere',name:'Adobe Premiere Pro',category:'Design & video',description:'Video editing workflows.',website:'https://www.adobe.com/products/premiere.html',integration:'Adobe APIs / automation'},{id:'after-effects',name:'After Effects',category:'Design & video',description:'Motion graphics and compositing.',website:'https://www.adobe.com/products/aftereffects.html',integration:'Adobe APIs / automation'},{id:'blender',name:'Blender',category:'Design & video',description:'3D creation and rendering.',website:'https://blender.org',integration:'Python / MCP bridge'},{id:'docker',name:'Docker',category:'Developer tools',description:'Containers and development environments.',website:'https://docker.com',integration:'MCP server'},{id:'postgres',name:'PostgreSQL',category:'Developer tools',description:'Database inspection and queries.',website:'https://postgresql.org',integration:'MCP server'},{id:'playwright',name:'Playwright',category:'Developer tools',description:'Browser testing and automation.',website:'https://playwright.dev',integration:'MCP server'},{id:'vercel',name:'Vercel',category:'Developer tools',description:'Deployments and build status.',website:'https://vercel.com',integration:'MCP server'}],configured:[]}));
+  const mcpPath = resolve(root, '.naaz/mcp-servers.json');
+  type McpConfig = { enabled: boolean; transport: 'stdio' | 'http'; command: string; args: string[]; url: string; env: Record<string,string> };
+  const mcpCatalog = [
+    {id:'github',name:'GitHub',category:'Developer tools',description:'Repositories, issues, pull requests and code review.',transport:'stdio',command:'npx',args:['-y','@modelcontextprotocol/server-github'],requiredEnv:['GITHUB_PERSONAL_ACCESS_TOKEN']},
+    {id:'gitlab',name:'GitLab',category:'Developer tools',description:'Projects, merge requests and CI pipelines.',transport:'stdio',command:'npx',args:['-y','@modelcontextprotocol/server-gitlab'],requiredEnv:['GITLAB_PERSONAL_ACCESS_TOKEN']},
+    {id:'linear',name:'Linear',category:'Productivity',description:'Issues, projects and team workflows.',transport:'stdio',command:'npx',args:['-y','@linear/mcp-server'],requiredEnv:['LINEAR_API_KEY']},
+    {id:'notion',name:'Notion',category:'Productivity',description:'Workspace pages and databases.',transport:'stdio',command:'npx',args:['-y','@notionhq/notion-mcp-server'],requiredEnv:['NOTION_API_KEY']},
+    {id:'slack',name:'Slack',category:'Communication',description:'Search conversations and team collaboration.',transport:'stdio',command:'npx',args:['-y','@modelcontextprotocol/server-slack'],requiredEnv:['SLACK_BOT_TOKEN','SLACK_TEAM_ID']},
+    {id:'google-drive',name:'Google Drive',category:'Productivity',description:'Google Drive files and documents.',transport:'stdio',command:'npx',args:['-y','@modelcontextprotocol/server-gdrive'],requiredEnv:['GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','GOOGLE_REFRESH_TOKEN']},
+    {id:'figma',name:'Figma',category:'Design',description:'Figma files, components and design context.',transport:'http',command:'',args:[],url:'https://mcp.figma.com/mcp',requiredEnv:['FIGMA_ACCESS_TOKEN']},
+    {id:'docker',name:'Docker',category:'Developer tools',description:'Docker containers and images.',transport:'stdio',command:'npx',args:['-y','@modelcontextprotocol/server-docker'],requiredEnv:[]},
+    {id:'postgres',name:'PostgreSQL',category:'Developer tools',description:'Database schema and queries. Configure a database URL before connecting.',transport:'stdio',command:'npx',args:['-y','@modelcontextprotocol/server-postgres'],requiredEnv:['POSTGRES_CONNECTION_STRING']},
+    {id:'playwright',name:'Playwright',category:'Developer tools',description:'Browser automation and testing.',transport:'stdio',command:'npx',args:['-y','@playwright/mcp@latest'],requiredEnv:[]},
+    {id:'vercel',name:'Vercel',category:'Developer tools',description:'Vercel projects and deployments.',transport:'stdio',command:'npx',args:['-y','@vercel/mcp-adapter'],requiredEnv:['VERCEL_TOKEN']},
+    {id:'filesystem',name:'Project files',category:'Developer tools',description:'MCP filesystem access scoped to this workspace.',transport:'stdio',command:'npx',args:['-y','@modelcontextprotocol/server-filesystem',root],requiredEnv:[]},
+    {id:'git',name:'Git',category:'Developer tools',description:'Git history, diffs and repository operations.',transport:'stdio',command:'npx',args:['-y','@modelcontextprotocol/server-git',root],requiredEnv:[]},
+    {id:'discord',name:'Discord',category:'Communication',description:'Discord community and messaging. Supply a compatible MCP server command.',transport:'stdio',command:'',args:[],requiredEnv:['DISCORD_BOT_TOKEN']},
+    {id:'canva',name:'Canva',category:'Design',description:'Canva design workflows. Configure a Canva-compatible MCP endpoint when available.',transport:'http',command:'',args:[],url:'',requiredEnv:['CANVA_ACCESS_TOKEN']},
+    {id:'vscode',name:'Visual Studio Code',category:'Developer tools',description:'Editor integration. Configure a compatible local MCP server command.',transport:'stdio',command:'',args:[],requiredEnv:[]},
+    {id:'blender',name:'Blender',category:'3D & media',description:'Blender automation through a separately installed MCP bridge.',transport:'stdio',command:'',args:[],requiredEnv:[]},
+    {id:'davinci',name:'DaVinci Resolve',category:'Video',description:'Resolve scripting bridge; requires a compatible third-party MCP server.',transport:'stdio',command:'',args:[],requiredEnv:[]},
+    {id:'premiere',name:'Adobe Premiere Pro',category:'Video',description:'Premiere automation bridge; requires a compatible third-party MCP server.',transport:'stdio',command:'',args:[],requiredEnv:[]},
+    {id:'after-effects',name:'After Effects',category:'Video',description:'After Effects automation bridge; requires a compatible third-party MCP server.',transport:'stdio',command:'',args:[],requiredEnv:[]}
+  ] as const;
+  type SavedMcpConfig = Record<string, McpConfig>;
+  const readMcpConfigs = (): SavedMcpConfig => {
+    if (!existsSync(mcpPath)) return {};
+    try { return JSON.parse(readFileSync(mcpPath, 'utf8')) as SavedMcpConfig; } catch { return {}; }
+  };
+  const writeMcpConfigs = (configs: SavedMcpConfig) => {
+    mkdirSync(dirname(mcpPath), { recursive: true });
+    writeFileSync(mcpPath, JSON.stringify(configs, null, 2), { encoding: 'utf8', mode: 0o600 });
+    try { chmodSync(mcpPath, 0o600); } catch { /* Windows does not expose POSIX file modes. */ }
+  };
+  app.get('/api/plugins', async () => {
+    const saved = readMcpConfigs();
+    return { catalog: mcpCatalog.map(item => ({...item, config: saved[item.id] ?? {enabled:false,transport:item.transport,command:item.command,args:[...item.args],url:'url' in item ? item.url : '',env:{}}, configured:Boolean(saved[item.id]), status:saved[item.id]?.enabled ? 'saved' : 'not-configured'})) };
+  });
+  app.put('/api/plugins/:id', async (req, reply) => {
+    const id=(req.params as {id:string}).id;
+    const item=mcpCatalog.find(entry=>entry.id===id);
+    if(!item)return reply.code(404).send({error:'MCP server template not found.'});
+    const schema=z.object({enabled:z.boolean().default(false),transport:z.enum(['stdio','http']),command:z.string().max(300).default(''),args:z.array(z.string().max(1000)).max(40).default([]),url:z.string().max(2000).default(''),env:z.record(z.string().max(200),z.string().max(4000)).default({})});
+    const parsed=schema.safeParse(req.body);
+    if(!parsed.success)return reply.code(400).send({error:parsed.error.flatten()});
+    if(parsed.data.transport==='http' && parsed.data.url){let target:URL;try{target=new URL(parsed.data.url);}catch{return reply.code(400).send({error:'MCP URL must be a valid URL.'});}if(target.protocol!=='https:' && target.hostname!=='localhost' && target.hostname!=='127.0.0.1')return reply.code(400).send({error:'Remote MCP endpoints must use HTTPS.'});}
+    if(parsed.data.transport==='stdio' && parsed.data.command && !/^(npx|node|docker|uvx|python|python3)$/.test(parsed.data.command))return reply.code(400).send({error:'Allowed MCP commands: npx, node, docker, uvx, python, python3.'});
+    const configs=readMcpConfigs();configs[id]=parsed.data;writeMcpConfigs(configs);
+    return {ok:true,id,configured:true,status:'saved-awaiting-connection'};
+  });
+  app.delete('/api/plugins/:id', async (req, reply) => {
+    const id=(req.params as {id:string}).id;if(!mcpCatalog.some(item=>item.id===id))return reply.code(404).send({error:'MCP server template not found.'});
+    const configs=readMcpConfigs();delete configs[id];writeMcpConfigs(configs);return {ok:true,id};
+  });
   app.put('/api/settings', async (req, reply) => {
     const parsed = SettingsSchema.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
