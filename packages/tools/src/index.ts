@@ -21,8 +21,16 @@ export const ToolSchemas = {
  browser_type_search:z.object({selector:z.string().min(1).max(500),text:z.string().max(1000)}),
  browser_scroll:z.object({direction:z.enum(['up','down']),pixels:z.number().int().min(1).max(2000)}),
  browser_close:z.object({}),
+ async browser_open(input:{url:string}) { return this.browser.open(ToolSchemas.browser_open.parse(input)); }
+ async browser_read() { return this.browser.read(); }
+ async browser_click_link(input:{selector:string}) { return this.browser.clickLink(ToolSchemas.browser_click_link.parse(input)); }
+ async browser_type_search(input:{selector:string;text:string}) { return this.browser.typeSearch(ToolSchemas.browser_type_search.parse(input)); }
+ async browser_scroll(input:{direction:'up'|'down';pixels:number}) { return this.browser.scroll(ToolSchemas.browser_scroll.parse(input)); }
+ async browser_close() { return this.browser.close(); }
+ async dispose() { await this.browser.dispose(); }
 };
 export class ProjectTools {
+ private readonly browser = new MoliBrowser();
  constructor(readonly root:string){}
  async read_file(input:{path:string}) {const p=await safePath(this.root,input.path); return cap(await fs.readFile(p,"utf8"));}
  async list_files(input:{path?:string,max?:number}={}) {const base=await safePath(this.root,input.path??"."); const out:string[]=[]; const walk=async(d:string)=>{if(out.length>=(input.max??150))return; for(const e of await fs.readdir(d,{withFileTypes:true})){if(["node_modules",".git","dist"].includes(e.name))continue; const p=path.join(d,e.name); if(e.isDirectory())await walk(p); else if(e.isFile())out.push(path.relative(this.root,p)); if(out.length>=(input.max??150))break;}}; await walk(base); return out;}
