@@ -92,3 +92,9 @@ pnpm build
 ```
 
 See docs/ARCHITECTURE.md, docs/SECURITY.md, and PROGRESS.md.
+
+## Skills and integrations
+
+The dashboard includes a local Markdown skills library at `.naaz/skills`. Installed skills are loaded into agent guidance on each run. Naaz is instructed to research official public documentation when a task reveals a reusable knowledge gap and may save a concise skill for future runs. Skills are guidance documents, not executable plugins.
+
+The Plugin Directory catalogs GitHub, VS Code, GitLab, Linear, Notion, Slack, Discord, Google Drive, Figma, Canva, DaVinci Resolve, Adobe Premiere Pro, After Effects, Blender, Docker, PostgreSQL, Playwright and Vercel. A catalog listing is not a live connection. This release does not yet execute third-party MCP tools or complete OAuth handshakes.

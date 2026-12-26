@@ -17,7 +17,7 @@ Updated: 2026-12-26
 
 ## Not implemented
 - Anthropic-native and Google Gemini adapters; streaming token transport.
-- Durable memory retrieval/compaction, memory update/deletion UI, skill execution, helper agents, MCP client, hooks, and plugin lifecycle.
+- Durable memory retrieval/compaction, memory update/deletion UI, helper agents, MCP client, hooks, and live OAuth/plugin lifecycle. Markdown skills are now installable and loaded as agent guidance.
 - Durable file checkpoints, reviewable diff/patch approval UI, and rollback controls.
 - Authenticated multi-user API, rate limiting, origin/CSRF policy, and production deployment hardening.
 - Browser E2E tests, evaluation datasets/runner, comprehensive observability, and a full interactive browser terminal.

@@ -4,9 +4,9 @@ import remarkGfm from 'remark-gfm';
 import { Bot, PanelLeft, Plus, Send, ShieldCheck, TerminalSquare, ChevronRight, Activity, FolderOpen, RefreshCw, Settings, KeyRound, Save } from 'lucide-react';
 
 type Message = { role: 'user' | 'assistant'; content: string };
-type Page = 'chat' | 'tools' | 'runs' | 'settings';
+type Page = 'chat' | 'tools' | 'runs' | 'settings' | 'skills' | 'plugins';
 type Session = { id: string; title: string; created_at: string; updated_at: string };
-type RunEvent = { id: string; type: string; payload: string; created_at: string };
+type RunEvent = { id: string; type: string; payload: string; created_at: string };\ntype Skill = {name:string;content:string}; type Plugin = {id:string;name:string;category:string;description:string;website:string;integration:string};
 
 async function readJson<T>(response: Response): Promise<T> {
   if (!response.ok) throw new Error(`Request failed (${response.status})`);
@@ -29,7 +29,7 @@ export default function App() {
   const [apiKey, setApiKey] = useState('');
   const [hasApiKey, setHasApiKey] = useState(false);
   const [settingsStatus, setSettingsStatus] = useState('');
-  const [savingSettings, setSavingSettings] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);\n  const [skills,setSkills]=useState<Skill[]>([]); const [skillName,setSkillName]=useState(''); const [skillContent,setSkillContent]=useState(''); const [skillStatus,setSkillStatus]=useState(''); const [plugins,setPlugins]=useState<Plugin[]>([]);
 
   async function checkHealth() {
     try {
@@ -56,7 +56,7 @@ export default function App() {
     finally { setSavingSettings(false); }
   }
 
-  async function loadSessions() {
+  async function loadSkills(){try{setSkills(await readJson<Skill[]>(await fetch('/api/skills')));}catch{setSkillStatus('Could not load skills.');}}\n  async function saveSkill(){const name=skillName.trim().toLowerCase().replace(/[^a-z0-9-]/g,'-');try{const r=await fetch('/api/skills/'+encodeURIComponent(name),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({content:skillContent})});const d=await r.json() as {error?:string};if(!r.ok)throw new Error(d.error??'Could not install skill.');setSkillName('');setSkillContent('');setSkillStatus('Skill installed.');await loadSkills();}catch(e){setSkillStatus(e instanceof Error?e.message:'Could not install skill.');}}\n  async function deleteSkill(name:string){const r=await fetch('/api/skills/'+encodeURIComponent(name),{method:'DELETE'});if(r.ok)await loadSkills();}\n  async function loadPlugins(){const d=await readJson<{catalog:Plugin[]}>(await fetch('/api/plugins'));setPlugins(d.catalog);}\n  async function loadSessions() {
     setPanelError('');
     try {
       const data = await readJson<Session[]>(await fetch('/api/sessions'));
@@ -134,7 +134,7 @@ export default function App() {
       <button className={`nav ${page === 'chat' ? 'active' : ''}`} onClick={() => setPage('chat')}><FolderOpen size={17}/> <span>Project chat</span></button>
       <button className={`nav ${page === 'tools' ? 'active' : ''}`} onClick={() => setPage('tools')}><TerminalSquare size={17}/> <span>Tools & terminal</span></button>
       <button className={`nav ${page === 'runs' ? 'active' : ''}`} onClick={() => setPage('runs')}><Activity size={17}/> <span>Runs & events</span></button>
-      <button className={`nav ${page === 'settings' ? 'active' : ''}`} onClick={() => setPage('settings')}><Settings size={17}/> <span>Rules & API key</span></button>
+      <button className={`nav ${page === 'settings' ? 'active' : ''}`} onClick={() => setPage('settings')}><Settings size={17}/> <span>Rules & API key</span></button>\n      <button className={`nav ${page === 'skills' ? 'active' : ''}`} onClick={() => setPage('skills')}><Bot size={17}/> <span>Skills library</span></button>\n      <button className={`nav ${page === 'plugins' ? 'active' : ''}`} onClick={() => setPage('plugins')}><Activity size={17}/> <span>Plugin directory</span></button>
       <div className="side-bottom">
         <div className="secure"><ShieldCheck size={17}/><span><b>Safety mode</b><small>Project tools + public web</small></span><i/></div>
         <div className="user"><div className="avatar">N</div><span><b>Naaz Harness</b><small>Local workspace</small></span></div>
@@ -198,6 +198,8 @@ export default function App() {
         </div>
         <div className="settings-actions"><button className="save-settings" onClick={() => void saveSettings()} disabled={savingSettings}><Save size={16}/>{savingSettings ? 'Saving...' : 'Save settings'}</button>{settingsStatus && <span className="settings-status" role="status">{settingsStatus}</span>}</div>
       </section>}
+      {page === 'skills' && <section className="panel-page"><div className="panel-heading"><div><div className="eyebrow">AGENT KNOWLEDGE</div><h1>Skills library</h1><p>Install reusable Markdown playbooks. Naaz loads them into every relevant agent run.</p></div></div><div className="skills-layout"><article className="settings-card"><h2>Install a skill</h2><label htmlFor="skill-name">Skill name</label><input id="skill-name" className="settings-input" value={skillName} onChange={e=>setSkillName(e.target.value)} placeholder="react-performance"/><label htmlFor="skill-content" style={{marginTop:14}}>Instructions (Markdown)</label><textarea id="skill-content" className="settings-textarea" value={skillContent} onChange={e=>setSkillContent(e.target.value)} rows={10} placeholder="# React performance&#10;&#10;When working on React apps..."/><div className="settings-actions"><button className="save-settings" disabled={!skillName.trim()||skillContent.trim().length<20} onClick={()=>void saveSkill()}><Save size={16}/> Install skill</button>{skillStatus&&<span className="settings-status">{skillStatus}</span>}</div></article><div className="skill-list"><h2>Installed skills · {skills.length}</h2>{skills.length===0?<p className="muted">No skills installed yet.</p>:skills.map(x=><article className="skill-card" key={x.name}><div><b>{x.name}</b><p>{x.content.slice(0,160)}…</p></div><button className="refresh-button" onClick={()=>void deleteSkill(x.name)}>Remove</button></article>)}</div></div><p className="field-help">Naaz is instructed to research official docs and save reusable Markdown skills when it discovers a genuine knowledge gap. Skills are guidance, not executable code.</p></section>}
+      {page === 'plugins' && <section className="panel-page"><div className="panel-heading"><div><div className="eyebrow">APP ECOSYSTEM</div><h1>Plugin directory</h1><p>Integrations for developers, creators and teams.</p></div></div><div className="plugin-notice">Catalog only: live app access still requires a compatible connector/MCP server and credentials. These entries are not connected.</div><div className="plugin-grid">{plugins.map(x=><article className="plugin-card" key={x.id}><div className="plugin-card-top"><span>{x.category}</span><a href={x.website} target="_blank" rel="noreferrer">Open app ↗</a></div><h3>{x.name}</h3><p>{x.description}</p><small>{x.integration}</small><div className="plugin-state">Not connected · setup required</div></article>)}</div></section>}
       {page === 'runs' && <section className="panel-page">
         <div className="panel-heading"><div><div className="eyebrow">ACTIVITY HISTORY</div><h1>Runs & events</h1><p>Review saved sessions and their agent lifecycle events.</p></div><button className="refresh-button" onClick={() => void loadSessions()}><RefreshCw size={15}/> Refresh</button></div>
         {panelError && <div className="panel-error" role="alert">{panelError}</div>}
