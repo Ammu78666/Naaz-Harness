@@ -12,8 +12,22 @@ type PluginConfig = {enabled:boolean;transport:'stdio'|'http';command:string;arg
 type Plugin = {id:string;name:string;category:string;description:string;transport:'stdio'|'http';command:string;args:string[];url?:string;requiredEnv:string[];configured:boolean;status:string;configuredEnvKeys:string[];connected:boolean;connectedTools:number;config:PluginConfig};
 
 async function readJson<T>(response: Response): Promise<T> {
-  if (!response.ok) throw new Error(`Request failed (${response.status})`);
-  return response.json() as Promise<T>;
+  const body = await response.text();
+  if (!body.trim()) {
+    throw new Error(`Naaz API returned an empty response (HTTP ${response.status} ${response.statusText}). Check the server terminal and confirm it is listening on 127.0.0.1:4317.`);
+  }
+  let data: T;
+  try {
+    data = JSON.parse(body) as T;
+  } catch {
+    const preview = body.replace(/\\s+/g, ' ').slice(0, 180);
+    throw new Error(`Naaz API returned non-JSON data (HTTP ${response.status}): ${preview}`);
+  }
+  if (!response.ok) {
+    const error = data && typeof data === 'object' && 'error' in data ? String((data as {error:unknown}).error) : `Request failed (HTTP ${response.status})`;
+    throw new Error(error);
+  }
+  return data;
 }
 
 export default function App() {
@@ -55,7 +69,7 @@ export default function App() {
     setSavingSettings(true); setSettingsStatus('');
     try {
       const response = await fetch('/api/settings', { method:'PUT', headers:{'content-type':'application/json'}, body:JSON.stringify({rules, ...(apiKey.trim() ? {apiKey:apiKey.trim()} : {})}) });
-      const data = await response.json() as {error?:string;hasApiKey?:boolean};
+      const data = await readJson<{error?:string;hasApiKey?:boolean}>(response);
       if (!response.ok) throw new Error(data.error ?? 'Could not save settings.');
       setHasApiKey(Boolean(data.hasApiKey)); setApiKey(''); setSettingsStatus('Settings saved. New agent runs will follow these rules.');
     } catch(error) { setSettingsStatus(error instanceof Error ? error.message : 'Could not save settings.'); }
@@ -63,7 +77,7 @@ export default function App() {
   }
 
   async function loadSkills(){try{setSkills(await readJson<Skill[]>(await fetch('/api/skills')));}catch{setSkillStatus('Could not load skills.');}}
-  async function saveSkill(){const name=skillName.trim().toLowerCase().replace(/[^a-z0-9-]/g,'-');try{const r=await fetch('/api/skills/'+encodeURIComponent(name),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({content:skillContent})});const d=await r.json() as {error?:string};if(!r.ok)throw new Error(d.error??'Could not install skill.');setSkillName('');setSkillContent('');setSkillStatus('Skill installed.');await loadSkills();}catch(e){setSkillStatus(e instanceof Error?e.message:'Could not install skill.');}}
+  async function saveSkill(){const name=skillName.trim().toLowerCase().replace(/[^a-z0-9-]/g,'-');try{const r=await fetch('/api/skills/'+encodeURIComponent(name),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({content:skillContent})});const d=await readJson<{error?:string}>(r);if(!r.ok)throw new Error(d.error??'Could not install skill.');setSkillName('');setSkillContent('');setSkillStatus('Skill installed.');await loadSkills();}catch(e){setSkillStatus(e instanceof Error?e.message:'Could not install skill.');}}
   async function deleteSkill(name:string){const r=await fetch('/api/skills/'+encodeURIComponent(name),{method:'DELETE'});if(r.ok)await loadSkills();}
   async function loadPlugins(){const d=await readJson<{catalog:Plugin[]}>(await fetch('/api/plugins'));setPlugins(d.catalog);setPluginDrafts(Object.fromEntries(d.catalog.map(p=>[p.id,p.config])));}
   function updatePlugin(id:string,patch:Partial<PluginConfig>){setPluginDrafts(current=>({...current,[id]:{...current[id],...patch}}));}
@@ -83,7 +97,7 @@ export default function App() {
   async function togglePluginConnection(id:string,connected:boolean){
     try{
       const r=await fetch('/api/plugins/'+encodeURIComponent(id)+'/'+(connected?'disconnect':'connect'),{method:'POST'});
-      const d=await r.json() as {error?:string;tools?:number};
+      const d=await readJson<{error?:string;tools?:number}>(r);
       if(!r.ok)throw new Error(d.error??'MCP connection failed.');
       setPluginStatus(current=>({...current,[id]:connected?'MCP server disconnected.':`MCP connected. ${d.tools??0} tools loaded into Naaz.`}));
       await loadPlugins();
@@ -141,7 +155,7 @@ export default function App() {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ message: prompt, sessionId: session })
       });
-      const data = await response.json() as { sessionId?: string; messages?: string[]; error?: string };
+      const data = await readJson<{ sessionId?: string; messages?: string[]; error?: string }>(response);
       if (!response.ok) throw new Error(data.error ?? `Request failed (${response.status})`);
       if (data.sessionId) setSession(data.sessionId);
       const answer = data.messages?.at(-1) ?? 'Completed.';
