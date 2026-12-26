@@ -43,10 +43,10 @@ async function reservePort(): Promise<number> {
 }
 
 export class MoliBrowser {
-  private process?: ChildProcess;
-  private browser?: Browser;
-  private page?: Page;
-  private starting?: Promise<void>;
+  private process: ChildProcess | undefined;
+  private browser: Browser | undefined;
+  private page: Page | undefined;
+  private starting: Promise<void> | undefined;
 
   private async start(): Promise<void> {
     if (this.browser?.isConnected()) return;
