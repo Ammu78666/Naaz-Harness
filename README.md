@@ -1,6 +1,6 @@
 # Naaz Harness
 
-A local-first, TypeScript AI coding-agent harness. It combines a provider adapter, bounded agent loop, project-scoped tools, explicit permission checks, a Fastify API/WebSocket server, SQLite event/session storage, a React dashboard, and a CLI.
+A local-first, TypeScript autonomous coding-agent harness. It combines an OpenAI-compatible model adapter, bounded agent loop, project-scoped file editing, a fixed safe validation-command runner, permission checks, a Fastify API/WebSocket server, SQLite event/session storage, a React dashboard, and a CLI.
 
 > **Current status:** foundation implementation. Read PROGRESS.md for the implemented and unimplemented scope. Do not treat roadmap items as shipped.
 
@@ -66,8 +66,8 @@ The CLI prompts before each tool call unless --auto-read is selected. The server
 ## Safety notes
 
 - Start in read-only or ask mode. Never expose the server on a public interface without adding authentication and CSRF/origin controls.
-- The current HTTP chat route does not execute approval-requiring tools; it rejects them safely. The CLI is the supported interactive approval flow.
-- The command runner is intentionally not registered as an agent tool. Shell execution requires a separate product-level approval design and must not be exposed to untrusted clients.
+- The local web chat runs in auto-inside-project mode: file writes and edits are confined to the configured project root. The CLI supports interactive approvals.
+- The web agent exposes only a fixed allowlist of validation commands (typecheck, tests, build, Git diff checks, and version checks). Arbitrary shell commands remain unavailable. The command runner is not a sandbox; use OS/container isolation for untrusted repositories.
 - API keys belong in environment variables, never source control. Logs mask common token formats but are not a substitute for secret hygiene.
 - This is not a sandbox. Run it against a disposable project or a container with restricted permissions.
 
