@@ -63,7 +63,7 @@ pnpm --filter @naaz/cli naaz doctor
 pnpm --filter @naaz/cli naaz chat "Inspect this project and explain its structure" --cwd . --auto-read
 ```
 
-The CLI prompts before each tool call unless --auto-read is selected. The server auto-allows only the enumerated read-only project tools. Write/edit actions are denied because the UI does not yet expose an approval queue.
+The CLI prompts before each tool call unless --auto-read is selected. The server permits the explicitly enumerated project tools and connected MCP tools in autonomous mode. Connected MCP tools may make changes in external services.
 
 ## Packages
 
@@ -78,7 +78,7 @@ The CLI prompts before each tool call unless --auto-read is selected. The server
 ## Safety notes
 
 - Start in read-only or ask mode. Never expose the server on a public interface without adding authentication and CSRF/origin controls.
-- The local web chat runs in auto-inside-project mode: file writes and edits are confined to the configured project root. The CLI supports interactive approvals.
+- The local web chat runs in auto-inside-project mode: project file writes and edits are confined to the configured project root. Configured MCP tools are also exposed to the autonomous agent; MCP servers can affect external accounts, so connect only trusted servers and understand each server's tool permissions. The CLI supports interactive approvals.
 - The web agent exposes only a fixed allowlist of validation commands (typecheck, tests, build, Git diff checks, and version checks). Arbitrary shell commands remain unavailable. The command runner is not a sandbox; use OS/container isolation for untrusted repositories. Browser navigation is limited to public HTTP/HTTPS destinations; private-network blocking is enabled in Moli. Browser interaction only follows links and fills search inputs; it does not click buttons or submit forms.
 - API keys belong in environment variables, never source control. Logs mask common token formats but are not a substitute for secret hygiene.
 - This is not a sandbox. Run it against a disposable project or a container with restricted permissions.
