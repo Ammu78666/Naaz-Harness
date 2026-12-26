@@ -28,8 +28,16 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
   const app = Fastify({ logger: true, bodyLimit: 1024 * 1024 });
   app.setErrorHandler((error, request, reply) => {
     request.log.error({ err: error }, 'Unhandled HTTP request error');
-    const statusCode = typeof error.statusCode === 'number' && error.statusCode >= 400 ? error.statusCode : 500;
-    return reply.code(statusCode).send({ error: maskSecrets(error.message || 'Internal server error.'), statusCode });
+    const details = error && typeof error === 'object'
+      ? error as { statusCode?: unknown; message?: unknown }
+      : {};
+    const statusCode = typeof details.statusCode === 'number' && details.statusCode >= 400
+      ? details.statusCode
+      : 500;
+    const message = typeof details.message === 'string' && details.message
+      ? details.message
+      : 'Internal server error.';
+    return reply.code(statusCode).send({ error: maskSecrets(message), statusCode });
   });
   await app.register(websocket);
   const root = resolve(opts.root ?? process.cwd());
