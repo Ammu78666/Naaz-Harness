@@ -1,0 +1,169 @@
+import { spawn, type ChildProcess } from 'node:child_process';
+import { createServer, isIP } from 'node:net';
+import { chromium, type Browser, type Page } from 'playwright-core';
+
+const MAX_TEXT = 20000;
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+export function validateBrowserUrl(value: string): string {
+  let url: URL;
+  try { url = new URL(value); } catch { throw new Error('A valid absolute URL is required.'); }
+  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Moli only navigates to HTTP and HTTPS URLs.');
+  if (url.username || url.password) throw new Error('URLs containing credentials are not allowed.');
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) throw new Error('Local and private network destinations are blocked.');
+  if (isIP(host) === 4) {
+    const parts = host.split('.').map(Number);
+    if (parts[0] === 0 || parts[0] === 10 || parts[0] === 127 || (parts[0] === 169 && parts[1] === 254) ||
+      (parts[0] === 172 && parts[1]! >= 16 && parts[1]! <= 31) || (parts[0] === 192 && parts[1] === 168) ||
+      (parts[0] === 100 && parts[1]! >= 64 && parts[1]! <= 127)) throw new Error('Private and link-local IP destinations are blocked.');
+  }
+  if (isIP(host) === 6 && (host === '::1' || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80'))) {
+    throw new Error('Private and link-local IP destinations are blocked.');
+  }
+  return url.toString();
+}
+
+function executableCandidates(): string[] {
+  const configured = process.env.NAAZ_MOLI_PATH?.trim();
+  const candidates = configured ? [configured] : [];
+  if (process.platform === 'win32' && process.env.LOCALAPPDATA) candidates.push(process.env.LOCALAPPDATA + '\\Moli\\bin\\moli.exe');
+  candidates.push('moli');
+  return candidates;
+}
+
+async function reservePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') { server.close(); throw new Error('Could not reserve a local browser port.'); }
+  const port = address.port;
+  await new Promise<void>(resolve => server.close(() => resolve()));
+  return port;
+}
+
+export class MoliBrowser {
+  private process?: ChildProcess;
+  private browser?: Browser;
+  private page?: Page;
+  private starting?: Promise<void>;
+
+  private async start(): Promise<void> {
+    if (this.browser?.isConnected()) return;
+    if (this.starting) return this.starting;
+    this.starting = this.startProcess();
+    try { await this.starting; } finally { this.starting = undefined; }
+  }
+
+  private async startProcess(): Promise<void> {
+    const port = await reservePort();
+    let lastError = '';
+    for (const executable of executableCandidates()) {
+      const child = spawn(executable, ['serve', '--host', '127.0.0.1', '--port', String(port), '--block-private-networks'], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+      let stderr = '';
+      child.stderr?.on('data', chunk => { stderr = (stderr + String(chunk)).slice(-4000); });
+      const readyUntil = Date.now() + 20000;
+      let ready = false;
+      while (Date.now() < readyUntil) {
+        if (child.exitCode !== null) { lastError = stderr || 'Moli exited with code ' + child.exitCode + '.'; break; }
+        try {
+          const response = await fetch('http://127.0.0.1:' + port + '/json/version', { signal: AbortSignal.timeout(1000) });
+          if (response.ok) { ready = true; break; }
+        } catch { /* server is still starting */ }
+        await wait(200);
+      }
+      if (ready) {
+        this.process = child;
+        try {
+          this.browser = await chromium.connectOverCDP('http://127.0.0.1:' + port);
+          const context = this.browser.contexts()[0] ?? await this.browser.newContext();
+          this.page = context.pages()[0] ?? await context.newPage();
+          return;
+        } catch (error) {
+          child.kill();
+          this.process = undefined;
+          lastError = error instanceof Error ? error.message : String(error);
+        }
+      } else {
+        child.kill();
+        lastError ||= stderr || 'Moli did not start within 20 seconds.';
+      }
+    }
+    throw new Error('Could not start Moli. Install it from https://github.com/lexmount/moli or set NAAZ_MOLI_PATH. ' + lastError);
+  }
+
+  private async currentPage(): Promise<Page> {
+    await this.start();
+    if (!this.page || this.page.isClosed()) {
+      const context = this.browser!.contexts()[0] ?? await this.browser!.newContext();
+      this.page = await context.newPage();
+    }
+    return this.page;
+  }
+
+  async open(input: { url: string }) {
+    const url = validateBrowserUrl(input.url);
+    const page = await this.currentPage();
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    const result = await page.evaluate(() => ({ title: document.title, text: document.body?.innerText ?? '' }));
+    return { url: page.url(), title: result.title, text: result.text.slice(0, MAX_TEXT), truncated: result.text.length > MAX_TEXT, browser: 'Moli' };
+  }
+
+  async read() {
+    const page = await this.currentPage();
+    const result = await page.evaluate(() => ({ title: document.title, text: document.body?.innerText ?? '' }));
+    return { url: page.url(), title: result.title, text: result.text.slice(0, MAX_TEXT), truncated: result.text.length > MAX_TEXT, browser: 'Moli' };
+  }
+
+  async clickLink(input: { selector: string }) {
+    if (!input.selector.trim() || input.selector.length > 500) throw new Error('A CSS selector of at most 500 characters is required.');
+    const page = await this.currentPage();
+    const locator = page.locator(input.selector).first();
+    const href = await locator.evaluate(element => {
+      if (!(element instanceof HTMLAnchorElement)) throw new Error('Only links can be followed; buttons and form controls are not clickable.');
+      const url = new URL(element.href);
+      if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Only HTTP and HTTPS links can be followed.');
+      return url.toString();
+    });
+    await page.goto(validateBrowserUrl(href), { waitUntil: 'domcontentloaded', timeout: 30000 });
+    return this.read();
+  }
+
+  async typeSearch(input: { selector: string; text: string }) {
+    if (!input.selector.trim() || input.selector.length > 500) throw new Error('A CSS selector of at most 500 characters is required.');
+    if (input.text.length > 1000) throw new Error('Search text is limited to 1000 characters.');
+    const page = await this.currentPage();
+    const locator = page.locator(input.selector).first();
+    const allowed = await locator.evaluate(element => {
+      if (!(element instanceof HTMLInputElement)) return false;
+      if (['password', 'hidden', 'file', 'submit', 'button', 'checkbox', 'radio'].includes(element.type)) return false;
+      const hint = [element.type, element.name, element.id, element.placeholder, element.getAttribute('aria-label')].join(' ').toLowerCase();
+      return element.type === 'search' || /search|query|keyword/.test(hint);
+    });
+    if (!allowed) throw new Error('Text entry is restricted to visible search/query inputs. Form submission is not performed.');
+    await locator.fill(input.text);
+    return { url: page.url(), filled: true, submitted: false };
+  }
+
+  async scroll(input: { direction: 'up' | 'down'; pixels: number }) {
+    const page = await this.currentPage();
+    const pixels = Math.min(2000, Math.max(1, input.pixels));
+    await page.evaluate(({ direction, pixels }) => window.scrollBy(0, direction === 'down' ? pixels : -pixels), { direction: input.direction, pixels });
+    return { url: page.url(), direction: input.direction, pixels };
+  }
+
+  async close() {
+    try { await this.browser?.close(); } catch { /* process is stopped below */ }
+    this.browser = undefined;
+    this.page = undefined;
+    const child = this.process;
+    this.process = undefined;
+    if (child && child.exitCode === null) {
+      child.kill();
+      await Promise.race([new Promise<void>(resolve => child.once('exit', () => resolve())), wait(2000)]);
+    }
+    return { closed: true, browser: 'Moli' };
+  }
+
+  async dispose() { await this.close(); }
+}
