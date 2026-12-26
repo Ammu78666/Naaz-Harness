@@ -215,7 +215,8 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     try {
       if(config.transport==='stdio') {
         const processEnv=Object.fromEntries(Object.entries(process.env).filter((entry):entry is [string,string]=>typeof entry[1]==='string'));
-        const transport=new StdioClientTransport({command:config.command,args:config.args,env:{...processEnv,...config.env},cwd:root});
+        const windowsNpx=process.platform==='win32'&&config.command==='npx';
+        const transport=new StdioClientTransport({command:windowsNpx?(process.env.ComSpec??'cmd.exe'):config.command,args:windowsNpx?['/d','/s','/c','npx',...config.args]:config.args,env:{...processEnv,...config.env},cwd:root});
         await client.connect(transport);
       } else {
         const tokenEntry=Object.entries(config.env).find(([key,value])=>/(ACCESS_TOKEN|API_KEY|TOKEN)$/.test(key)&&Boolean(value));
