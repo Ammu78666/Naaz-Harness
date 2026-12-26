@@ -7,7 +7,9 @@ type Message = { role: 'user' | 'assistant'; content: string };
 type Page = 'chat' | 'tools' | 'runs' | 'settings' | 'skills' | 'plugins';
 type Session = { id: string; title: string; created_at: string; updated_at: string };
 type RunEvent = { id: string; type: string; payload: string; created_at: string };
-type Skill = {name:string;content:string}; type Plugin = {id:string;name:string;category:string;description:string;website:string;integration:string};
+type Skill = {name:string;content:string};
+type PluginConfig = {enabled:boolean;transport:'stdio'|'http';command:string;args:string[];url:string;env:Record<string,string>};
+type Plugin = {id:string;name:string;category:string;description:string;transport:'stdio'|'http';command:string;args:string[];url?:string;requiredEnv:string[];configured:boolean;status:string;config:PluginConfig};
 
 async function readJson<T>(response: Response): Promise<T> {
   if (!response.ok) throw new Error(`Request failed (${response.status})`);
@@ -32,6 +34,8 @@ export default function App() {
   const [settingsStatus, setSettingsStatus] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
   const [skills,setSkills]=useState<Skill[]>([]); const [skillName,setSkillName]=useState(''); const [skillContent,setSkillContent]=useState(''); const [skillStatus,setSkillStatus]=useState(''); const [plugins,setPlugins]=useState<Plugin[]>([]);
+  const [pluginDrafts,setPluginDrafts]=useState<Record<string,PluginConfig>>({});
+  const [pluginStatus,setPluginStatus]=useState<Record<string,string>>({});
 
   async function checkHealth() {
     try {
@@ -61,7 +65,21 @@ export default function App() {
   async function loadSkills(){try{setSkills(await readJson<Skill[]>(await fetch('/api/skills')));}catch{setSkillStatus('Could not load skills.');}}
   async function saveSkill(){const name=skillName.trim().toLowerCase().replace(/[^a-z0-9-]/g,'-');try{const r=await fetch('/api/skills/'+encodeURIComponent(name),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({content:skillContent})});const d=await r.json() as {error?:string};if(!r.ok)throw new Error(d.error??'Could not install skill.');setSkillName('');setSkillContent('');setSkillStatus('Skill installed.');await loadSkills();}catch(e){setSkillStatus(e instanceof Error?e.message:'Could not install skill.');}}
   async function deleteSkill(name:string){const r=await fetch('/api/skills/'+encodeURIComponent(name),{method:'DELETE'});if(r.ok)await loadSkills();}
-  async function loadPlugins(){const d=await readJson<{catalog:Plugin[]}>(await fetch('/api/plugins'));setPlugins(d.catalog);}
+  async function loadPlugins(){const d=await readJson<{catalog:Plugin[]}>(await fetch('/api/plugins'));setPlugins(d.catalog);setPluginDrafts(Object.fromEntries(d.catalog.map(p=>[p.id,p.config])));}
+  function updatePlugin(id:string,patch:Partial<PluginConfig>){setPluginDrafts(current=>({...current,[id]:{...current[id],...patch}}));}
+  async function savePlugin(id:string){
+    const config=pluginDrafts[id];if(!config)return;
+    try{
+      const r=await fetch('/api/plugins/'+encodeURIComponent(id),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(config)});
+      const d=await r.json() as {error?:string};if(!r.ok)throw new Error(d.error??'Could not save MCP configuration.');
+      setPluginStatus(current=>({...current,[id]:'Configuration saved locally. Ready for account authorization and connection.'}));
+      await loadPlugins();
+    }catch(e){setPluginStatus(current=>({...current,[id]:e instanceof Error?e.message:'Could not save configuration.'}));}
+  }
+  async function resetPlugin(id:string){
+    try{const r=await fetch('/api/plugins/'+encodeURIComponent(id),{method:'DELETE'});if(!r.ok)throw new Error('Could not remove configuration.');setPluginStatus(current=>({...current,[id]:'Saved configuration removed.'}));await loadPlugins();}
+    catch(e){setPluginStatus(current=>({...current,[id]:e instanceof Error?e.message:'Could not remove configuration.'}));}
+  }
   async function loadSessions() {
     setPanelError('');
     try {
@@ -210,7 +228,7 @@ export default function App() {
         <div className="settings-actions"><button className="save-settings" onClick={() => void saveSettings()} disabled={savingSettings}><Save size={16}/>{savingSettings ? 'Saving...' : 'Save settings'}</button>{settingsStatus && <span className="settings-status" role="status">{settingsStatus}</span>}</div>
       </section>}
       {page === 'skills' && <section className="panel-page"><div className="panel-heading"><div><div className="eyebrow">AGENT KNOWLEDGE</div><h1>Skills library</h1><p>Install reusable Markdown playbooks. Naaz loads them into every relevant agent run.</p></div></div><div className="skills-layout"><article className="settings-card"><h2>Install a skill</h2><label htmlFor="skill-name">Skill name</label><input id="skill-name" className="settings-input" value={skillName} onChange={e=>setSkillName(e.target.value)} placeholder="react-performance"/><label htmlFor="skill-content" style={{marginTop:14}}>Instructions (Markdown)</label><textarea id="skill-content" className="settings-textarea" value={skillContent} onChange={e=>setSkillContent(e.target.value)} rows={10} placeholder="# React performance&#10;&#10;When working on React apps..."/><div className="settings-actions"><button className="save-settings" disabled={!skillName.trim()||skillContent.trim().length<20} onClick={()=>void saveSkill()}><Save size={16}/> Install skill</button>{skillStatus&&<span className="settings-status">{skillStatus}</span>}</div></article><div className="skill-list"><h2>Installed skills · {skills.length}</h2>{skills.length===0?<p className="muted">No skills installed yet.</p>:skills.map(x=><article className="skill-card" key={x.name}><div><b>{x.name}</b><p>{x.content.slice(0,160)}…</p></div><button className="refresh-button" onClick={()=>void deleteSkill(x.name)}>Remove</button></article>)}</div></div><p className="field-help">Naaz is instructed to research official docs and save reusable Markdown skills when it discovers a genuine knowledge gap. Skills are guidance, not executable code.</p></section>}
-      {page === 'plugins' && <section className="panel-page"><div className="panel-heading"><div><div className="eyebrow">APP ECOSYSTEM</div><h1>Plugin directory</h1><p>Integrations for developers, creators and teams.</p></div></div><div className="plugin-notice">Catalog only: live app access still requires a compatible connector/MCP server and credentials. These entries are not connected.</div><div className="plugin-grid">{plugins.map(x=><article className="plugin-card" key={x.id}><div className="plugin-card-top"><span>{x.category}</span><a href={x.website} target="_blank" rel="noreferrer">Open app ↗</a></div><h3>{x.name}</h3><p>{x.description}</p><small>{x.integration}</small><div className="plugin-state">Not connected · setup required</div></article>)}</div></section>}
+      {page === 'plugins' && <section className="panel-page"><div className="panel-heading"><div><div className="eyebrow">MODEL CONTEXT PROTOCOL</div><h1>MCP server connections</h1><p>Save local server definitions now. Add account credentials and connect each server when you are ready.</p></div><button className="refresh-button" onClick={()=>void loadPlugins()}><RefreshCw size={15}/> Refresh</button></div><div className="plugin-notice">These are saved MCP connection templates, not live sessions. Credentials are blank by default. Saving a configuration does not launch a server or grant account access.</div><div className="plugin-grid">{plugins.map(x=>{const c=pluginDrafts[x.id]??x.config;return <article className="plugin-card mcp-card" key={x.id}><div className="plugin-card-top"><span>{x.category}</span><span>{x.configured?'CONFIG SAVED':'NOT CONFIGURED'}</span></div><h3>{x.name}</h3><p>{x.description}</p><label>Transport</label><select className="settings-input" value={c.transport} onChange={e=>updatePlugin(x.id,{transport:e.target.value as 'stdio'|'http'})}><option value="stdio">Local process (stdio)</option><option value="http">Remote server (HTTP)</option></select>{c.transport==='stdio'?<><label>Command</label><input className="settings-input" value={c.command} onChange={e=>updatePlugin(x.id,{command:e.target.value})} placeholder="npx"/><label>Arguments (one per line)</label><textarea className="settings-textarea mcp-small" value={c.args.join('\\n')} onChange={e=>updatePlugin(x.id,{args:e.target.value.split('\\n').filter(Boolean)})} placeholder="-y\\npackage-name"/></>:<><label>MCP server URL</label><input className="settings-input" value={c.url} onChange={e=>updatePlugin(x.id,{url:e.target.value})} placeholder="https://your-mcp-server.example/mcp"/></>}<label>Environment / credentials (JSON)</label><textarea className="settings-textarea mcp-small" value={JSON.stringify(c.env,null,2)} onChange={e=>{try{const env=JSON.parse(e.target.value) as Record<string,string>;if(env&&typeof env==='object'&&!Array.isArray(env))updatePlugin(x.id,{env});}catch{/* Keep the last valid JSON until corrected. */}}} placeholder={JSON.stringify(Object.fromEntries(x.requiredEnv.map(k=>[k,''])),null,2)}/><small>Required variables: {x.requiredEnv.length?x.requiredEnv.join(', '):'None'}</small><div className="plugin-state">{x.configured?'Saved locally · awaiting connection':'Template ready · save to workspace'}</div><div className="settings-actions"><button className="save-settings" onClick={()=>void savePlugin(x.id)}><Save size={15}/> Save MCP server</button>{x.configured&&<button className="refresh-button" onClick={()=>void resetPlugin(x.id)}>Remove</button>}</div>{pluginStatus[x.id]&&<p className="settings-status" role="status">{pluginStatus[x.id]}</p>}</article>})}</div></section>}
       {page === 'runs' && <section className="panel-page">
         <div className="panel-heading"><div><div className="eyebrow">ACTIVITY HISTORY</div><h1>Runs & events</h1><p>Review saved sessions and their agent lifecycle events.</p></div><button className="refresh-button" onClick={() => void loadSessions()}><RefreshCw size={15}/> Refresh</button></div>
         {panelError && <div className="panel-error" role="alert">{panelError}</div>}
