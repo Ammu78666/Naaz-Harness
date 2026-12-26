@@ -9,7 +9,7 @@ import { AgentRuntime } from '@naaz/core';
 import { createModelAdapter, ModelConfigSchema, parseFallbackModels } from '@naaz/models';
 import { maskSecrets } from '@naaz/safety';
 
-export function openDatabase(filename:string){if(filename!==':memory:')mkdirSync(dirname(resolve(filename)),{recursive:true});const db=new Database(filename);db.pragma('journal_mode = WAL');db.exec(`CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,title TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,session_id TEXT NOT NULL,type TEXT NOT NULL,payload TEXT NOT NULL,created_at TEXT NOT NULL,FOREIGN KEY(session_id) REFERENCES sessions(id));CREATE VIRTUAL TABLE IF NOT EXISTS memory_fts USING fts5(id UNINDEXED,content,created_at UNINDEXED);`);return db;}
+function openDatabase(filename:string){if(filename!==':memory:')mkdirSync(dirname(resolve(filename)),{recursive:true});const db=new Database(filename);db.pragma('journal_mode = WAL');db.exec(`CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,title TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,session_id TEXT NOT NULL,type TEXT NOT NULL,payload TEXT NOT NULL,created_at TEXT NOT NULL,FOREIGN KEY(session_id) REFERENCES sessions(id));CREATE VIRTUAL TABLE IF NOT EXISTS memory_fts USING fts5(id UNINDEXED,content,created_at UNINDEXED);`);return db;}
 const ChatSchema=z.object({message:z.string().min(1).max(20000),sessionId:z.string().uuid().optional()});
 const MemorySchema=z.object({content:z.string().min(1).max(10000)});
 export async function buildServer(opts:{root?:string;databasePath?:string;modelConfig?:unknown}={}):Promise<FastifyInstance>{
