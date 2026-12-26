@@ -84,6 +84,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     await runtime.dispose();
     runtime = createRuntime();
     attachEvents(runtime);
+    attachMcpTools(runtime);
     return { installed: true, name, repository: `${owner}/${repository}`, path: selectedPath, source: rawUrl };
   }
 
@@ -180,7 +181,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       saved = Object.fromEntries(mcpCatalog.map(item => [item.id, {enabled:false,transport:item.transport,command:item.command,args:[...item.args],url:'url' in item ? item.url : '',env:{}}]));
       writeMcpConfigs(saved);
     }
-    return { catalog: mcpCatalog.map(item => { const config=saved[item.id] ?? {enabled:false,transport:item.transport,command:item.command,args:[...item.args],url:'url' in item ? item.url : '',env:{}}; return {...item, config:{...config,env:{}}, configured:Boolean(saved[item.id]), configuredEnvKeys:Object.keys(config.env??{}).filter(key=>Boolean(config.env[key])), status:saved[item.id]?.enabled ? 'saved' : 'not-configured'}; }) };
+    return { catalog: mcpCatalog.map(item => { const config=saved[item.id] ?? {enabled:false,transport:item.transport,command:item.command,args:[...item.args],url:'url' in item ? item.url : '',env:{}}; return {...item, config:{...config,env:{}}, configured:Boolean(saved[item.id]), configuredEnvKeys:Object.keys(config.env??{}).filter(key=>Boolean(config.env[key])), connected:mcpConnections.has(item.id), connectedTools:mcpConnections.get(item.id)?.tools.length??0, status:mcpConnections.has(item.id)?'connected':saved[item.id]?.enabled?'saved':'not-configured'}; }) };
   });
   app.put('/api/plugins/:id', async (req, reply) => {
     const id=(req.params as {id:string}).id;
@@ -307,6 +308,6 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       } catch { socket.send(JSON.stringify({ type: 'error', message: 'Invalid request or agent failure.' })); }
     });
   });
-  app.addHook('onClose', async () => { await runtime.dispose(); db.close(); });
+  app.addHook('onClose', async () => { await Promise.all([...mcpConnections.values()].map(connection=>connection.client.close().catch(()=>undefined)));mcpConnections.clear();await runtime.dispose();db.close(); });
   return app;
 }
