@@ -96,7 +96,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     const candidates = (tree.tree ?? []).filter(item => item.type === 'blob' && /(^|\/)SKILL\.md$/i.test(item.path)).map(item => item.path).filter(path => !path.split('/').some(part => part === '.git' || part === 'node_modules'));
     const requestedSkillPath = input.skill_path ?? urlSkillPath;
     if (candidates.length === 0) throw new Error('No SKILL.md files were found in this public GitHub repository.');
-    const selectedPaths = requestedSkillPath ? [requestedSkillPath.replace(/^\\/+/, '')] : candidates;
+    const selectedPaths = requestedSkillPath ? [requestedSkillPath.replace(/^\/+/, '')] : candidates;
     const installed: Array<{ name: string; path: string; source: string }> = [];
     for (const selectedPath of selectedPaths) {
       if (!candidates.includes(selectedPath)) throw new Error(`No SKILL.md found at "${selectedPath}". Available skills: ${candidates.join(', ')}`);
@@ -104,12 +104,12 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       const skillResponse = await fetch(rawUrl, { headers: { 'user-agent': 'Naaz-Harness-Skill-Installer' }, signal: AbortSignal.timeout(15000) });
       if (!skillResponse.ok) throw new Error(`Could not download skill file "${selectedPath}" (${skillResponse.status}).`);
       const content = await skillResponse.text();
-      if (content.length < 20 || content.length > 20000 || content.includes('\\u0000')) throw new Error(`Skill file "${selectedPath}" is empty, binary, or exceeds the 20,000-character limit.`);
+      if (content.length < 20 || content.length > 20000 || content.includes('\u0000')) throw new Error(\`Skill file "\${selectedPath}" is empty, binary, or exceeds the 20,000-character limit.\`);
       const folder = selectedPath.split('/').at(-2);
-      const rawName = (folder && folder.toLowerCase() !== 'skills' ? folder : selectedPath.split('/').at(-1)?.replace(/\\.md$/i, '') || repository) ?? 'github-skill';
+      const rawName = (folder && folder.toLowerCase() !== 'skills' ? folder : selectedPath.split('/').at(-1)?.replace(/\.md$/i, '') || repository) ?? 'github-skill';
       const name = rawName.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/^-+|-+$/g, '').slice(0, 49);
       if (!/^[a-z0-9][a-z0-9-]{1,48}$/.test(name)) throw new Error(`Could not derive a valid local skill name for "${selectedPath}".`);
-      const source = `<!-- Installed from https://github.com/${owner}/${repository}/blob/${branch}/${selectedPath} -->\\n\\n`;
+      const source = \`<!-- Installed from https://github.com/\${owner}/\${repository}/blob/\${branch}/\${selectedPath} -->\n\n\`;
       writeFileSync(resolve(skillsPath, name + '.md'), source + content, { encoding: 'utf8', mode: 0o600 });
       installed.push({ name, path: selectedPath, source: rawUrl });
     }
