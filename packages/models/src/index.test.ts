@@ -48,4 +48,17 @@ describe('model adapter configuration',()=>{
     expect(body.model).toBe('example/model');
     expect(body).not.toHaveProperty('models');
   });
+  it('reports an empty successful model response with provider context',async()=>{
+    const fetchMock=vi.fn().mockResolvedValue(new Response('',{status:200}));
+    vi.stubGlobal('fetch',fetchMock);
+    const adapter=createModelAdapter({provider:'openai-compatible',baseUrl:'https://example.com/v1',model:'example/model',timeoutMs:1000});
+    await expect(adapter.complete({messages:[{role:'user',content:'hello'}]})).rejects.toThrow('Model returned an empty response (HTTP 200)');
+  });
+  it('reports malformed model JSON without leaking a JSON parser exception',async()=>{
+    const fetchMock=vi.fn().mockResolvedValue(new Response('{bad json',{status:200}));
+    vi.stubGlobal('fetch',fetchMock);
+    const adapter=createModelAdapter({provider:'openai-compatible',baseUrl:'https://example.com/v1',model:'example/model',timeoutMs:1000});
+    await expect(adapter.complete({messages:[{role:'user',content:'hello'}]})).rejects.toThrow('Model returned invalid JSON (HTTP 200)');
+  });
+
 });
