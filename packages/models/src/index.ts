@@ -13,7 +13,8 @@ export const ModelConfigSchema = z.object({
   apiKey:z.string().optional(),
   timeoutMs:z.number().int().positive().default(120000)
 });
-export type ModelConfig = z.infer<typeof ModelConfigSchema>;
+export type ModelConfig = z.input<typeof ModelConfigSchema>;
+type ResolvedModelConfig = z.output<typeof ModelConfigSchema>;
 
 /** Parse comma-separated OpenRouter model IDs from NAAZ_FALLBACK_MODELS. */
 export function parseFallbackModels(value?: string): string[] {
@@ -21,7 +22,7 @@ export function parseFallbackModels(value?: string): string[] {
 }
 
 export class OpenAICompatibleAdapter implements ModelAdapter {
-  constructor(readonly config: ModelConfig) {}
+  constructor(readonly config: ResolvedModelConfig) {}
   async complete(input:{messages:ChatMessage[];tools?:ToolSpec[];signal?:AbortSignal}):Promise<ModelReply> {
     const controller = new AbortController();
     const timer = setTimeout(()=>controller.abort(), this.config.timeoutMs);
