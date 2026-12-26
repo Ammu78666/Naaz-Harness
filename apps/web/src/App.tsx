@@ -14,7 +14,8 @@ type Plugin = {id:string;name:string;category:string;description:string;transpor
 async function readJson<T>(response: Response): Promise<T> {
   const body = await response.text();
   if (!body.trim()) {
-    throw new Error(`Naaz API returned an empty response (HTTP ${response.status} ${response.statusText}). Check the server terminal and confirm it is listening on 127.0.0.1:4317.`);
+    const requestId = response.headers.get('x-naaz-request-id');
+    throw new Error(`Naaz API returned an empty response (HTTP ${response.status} ${response.statusText})${requestId ? ` · request ${requestId}` : ''}.`);
   }
   let data: T;
   try {
@@ -163,7 +164,7 @@ export default function App() {
     } catch (error) {
       setMessages(current => [...current, {
         role: 'assistant',
-        content: `Error: ${error instanceof Error ? error.message : 'Unknown error'}. Check that the Naaz server is running and your model API key is configured.`
+        content: `Error: ${error instanceof Error ? error.message : 'Unknown error'}`
       }]);
     } finally {
       setBusy(false);
