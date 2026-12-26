@@ -12,7 +12,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "pnpm --filter @naaz/safety build && tsc -p tsconfig.json --noEmit",
     "test": "pnpm --filter @naaz/safety build && vitest run --passWithNoTests"
   },
   "dependencies": {
