@@ -200,6 +200,12 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     for(const [key,value] of Object.entries(parsed.data.env)) if(value.trim()) mergedEnv[key]=value;
     configs[id]={...parsed.data,env:mergedEnv};
     writeMcpConfigs(configs);
+    const active=mcpConnections.get(id);
+    if(active){
+      mcpConnections.delete(id);
+      await active.client.close().catch(()=>undefined);
+      await runtime.dispose();runtime=createRuntime();attachEvents(runtime);attachMcpTools(runtime);
+    }
     return {ok:true,id,configured:true,status:'saved-awaiting-connection'};
   });
   app.post('/api/plugins/:id/connect', async (req, reply) => {
