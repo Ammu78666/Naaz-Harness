@@ -1,2 +1,171 @@
-import {useEffect,useState} from 'react';import{Bot,PanelLeft,Plus,Send,ShieldCheck,TerminalSquare,ChevronRight,Activity,FolderOpen}from'lucide-react';
-type Message={role:'user'|'assistant';content:string};export default function App(){const[messages,setMessages]=useState<Message[]>([]);const[value,setValue]=useState('');const[busy,setBusy]=useState(false);const[status,setStatus]=useState('Connecting');const[session,setSession]=useState<string|undefined>();useEffect(()=>{fetch('/health').then(r=>r.json()).then(()=>setStatus('Connected')).catch(()=>setStatus('Server offline'));},[]);async function send(){if(!value.trim()||busy)return;const text=value;setValue('');setMessages(m=>[...m,{role:'user',content:text}]);setBusy(true);try{const res=await fetch('/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:text,sessionId:session})});const data=await res.json();if(data.sessionId)setSession(data.sessionId);if(!res.ok)throw new Error(data.error??'Request failed');const answer=(data.messages??[]).at(-1)??'Completed.';setMessages(m=>[...m,{role:'assistant',content:answer}]);}catch(e){setMessages(m=>[...m,{role:'assistant',content:`Error: ${e instanceof Error?e.message:'Unknown error'}. Start the Naaz server and configure a model.`}]);}finally{setBusy(false);}}return <div className="shell"><aside className="sidebar"><div className="brand"><div className="logo">N</div><div><b>naaz</b><small>HARNESS / LOCAL AGENT</small></div><PanelLeft size={17}/></div><button className="new" onClick={()=>{setMessages([]);setSession(undefined)}}><Plus size={16}/> New session</button><div className="side-label">WORKSPACE</div><div className="nav active"><FolderOpen size={17}/> Project chat</div><div className="nav"><TerminalSquare size={17}/> Tools & terminal</div><div className="nav"><Activity size={17}/> Runs & events</div><div className="side-bottom"><div className="secure"><ShieldCheck size={17}/><span><b>Safety mode</b><small>Ask before actions</small></span><i/></div><div className="user"><div className="avatar">N</div><span><b>Naaz Harness</b><small>Local workspace</small></span></div></div></aside><main><header><div><span className="crumb">Workspace</span><ChevronRight size={14}/><b>Project chat</b></div><div className="status"><i/> {status}</div></header><section className="content">{messages.length===0?<div className="welcome"><div className="hero-icon"><Bot size={34}/></div><div className="eyebrow">YOUR LOCAL AI ENGINEERING PARTNER</div><h1>Build something<br/><em>remarkable.</em></h1><p>Naaz can inspect your project, explain code, and help you build safely — one step at a time.</p><div className="suggestions"><button onClick={()=>setValue('Inspect this project and explain its architecture.')}> <FolderOpen size={16}/> Explore my codebase</button><button onClick={()=>setValue('Find bugs and suggest the highest-priority fixes.')}> <ShieldCheck size={16}/> Review for issues</button></div></div>:<div className="conversation">{messages.map((m,i)=><article className={`message ${m.role}`} key={i}><div className="bubble-avatar">{m.role==='assistant'?<Bot size={18}/>: 'Y'}</div><div><label>{m.role==='assistant'?'NAAZ':'YOU'}</label><p>{m.content}</p></div></article>)}{busy&&<div className="thinking"><span/><span/><span/> Naaz is thinking…</div>}</div>}</section><footer><div className="composer"><textarea value={value} onChange={e=>setValue(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();void send()}}} placeholder="Ask Naaz to inspect, explain, or build…" rows={2}/><button disabled={!value.trim()||busy} onClick={()=>void send()}><Send size={17}/></button></div><div className="hint"><span>↵ to send · Shift + ↵ for new line</span><span><ShieldCheck size={13}/> Actions require approval</span></div></footer></main></div>}
+import { useEffect, useState } from 'react';
+import { Bot, PanelLeft, Plus, Send, ShieldCheck, TerminalSquare, ChevronRight, Activity, FolderOpen, RefreshCw } from 'lucide-react';
+
+type Message = { role: 'user' | 'assistant'; content: string };
+type Page = 'chat' | 'tools' | 'runs';
+type Session = { id: string; title: string; created_at: string; updated_at: string };
+type RunEvent = { id: string; type: string; payload: string; created_at: string };
+
+async function readJson<T>(response: Response): Promise<T> {
+  if (!response.ok) throw new Error(`Request failed (${response.status})`);
+  return response.json() as Promise<T>;
+}
+
+export default function App() {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState('Connecting');
+  const [session, setSession] = useState<string>();
+  const [page, setPage] = useState<Page>('chat');
+  const [collapsed, setCollapsed] = useState(false);
+  const [sessions, setSessions] = useState<Session[]>([]);
+  const [selectedSession, setSelectedSession] = useState<string>();
+  const [events, setEvents] = useState<RunEvent[]>([]);
+  const [panelError, setPanelError] = useState('');
+
+  async function checkHealth() {
+    try {
+      await readJson<{ ok: boolean }>(await fetch('/health'));
+      setStatus('Connected');
+    } catch {
+      setStatus('Server offline');
+    }
+  }
+
+  async function loadSessions() {
+    setPanelError('');
+    try {
+      const data = await readJson<Session[]>(await fetch('/api/sessions'));
+      setSessions(data);
+      if (!selectedSession && data.length) setSelectedSession(data[0].id);
+    } catch (error) {
+      setPanelError(error instanceof Error ? error.message : 'Could not load sessions.');
+    }
+  }
+
+  async function loadEvents(id: string) {
+    setPanelError('');
+    try {
+      const data = await readJson<RunEvent[]>(await fetch(`/api/sessions/${encodeURIComponent(id)}/events`));
+      setEvents(data);
+    } catch (error) {
+      setEvents([]);
+      setPanelError(error instanceof Error ? error.message : 'Could not load events.');
+    }
+  }
+
+  useEffect(() => { void checkHealth(); }, []);
+  useEffect(() => {
+    if (page === 'runs') void loadSessions();
+  }, [page]);
+  useEffect(() => {
+    if (page === 'runs' && selectedSession) void loadEvents(selectedSession);
+  }, [page, selectedSession]);
+
+  function newSession() {
+    setMessages([]);
+    setSession(undefined);
+    setValue('');
+    setPage('chat');
+  }
+
+  async function send() {
+    const prompt = value.trim();
+    if (!prompt || busy) return;
+    setValue('');
+    setMessages(current => [...current, { role: 'user', content: prompt }]);
+    setBusy(true);
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ message: prompt, sessionId: session })
+      });
+      const data = await response.json() as { sessionId?: string; messages?: string[]; error?: string };
+      if (!response.ok) throw new Error(data.error ?? `Request failed (${response.status})`);
+      if (data.sessionId) setSession(data.sessionId);
+      const answer = data.messages?.at(-1) ?? 'Completed.';
+      setMessages(current => [...current, { role: 'assistant', content: answer }]);
+    } catch (error) {
+      setMessages(current => [...current, {
+        role: 'assistant',
+        content: `Error: ${error instanceof Error ? error.message : 'Unknown error'}. Check that the Naaz server is running and your model API key is configured.`
+      }]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const title = page === 'chat' ? 'Project chat' : page === 'tools' ? 'Tools & terminal' : 'Runs & events';
+
+  return <div className={`shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
+    <aside className="sidebar">
+      <div className="brand">
+        <div className="logo">N</div>
+        <div className="brand-copy"><b>naaz</b><small>HARNESS / LOCAL AGENT</small></div>
+        <button className="icon-button collapse-button" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed(value => !value)}><PanelLeft size={17}/></button>
+      </div>
+      <button className="new" onClick={newSession}><Plus size={16}/> <span>New session</span></button>
+      <div className="side-label">WORKSPACE</div>
+      <button className={`nav ${page === 'chat' ? 'active' : ''}`} onClick={() => setPage('chat')}><FolderOpen size={17}/> <span>Project chat</span></button>
+      <button className={`nav ${page === 'tools' ? 'active' : ''}`} onClick={() => setPage('tools')}><TerminalSquare size={17}/> <span>Tools & terminal</span></button>
+      <button className={`nav ${page === 'runs' ? 'active' : ''}`} onClick={() => setPage('runs')}><Activity size={17}/> <span>Runs & events</span></button>
+      <div className="side-bottom">
+        <div className="secure"><ShieldCheck size={17}/><span><b>Safety mode</b><small>Read-only web actions</small></span><i/></div>
+        <div className="user"><div className="avatar">N</div><span><b>Naaz Harness</b><small>Local workspace</small></span></div>
+      </div>
+    </aside>
+    <main>
+      <header><div><span className="crumb">Workspace</span><ChevronRight size={14}/><b>{title}</b></div><div className={`status ${status === 'Server offline' ? 'offline' : ''}`}><i/> {status}</div></header>
+      {page === 'chat' && <>
+        <section className="content">
+          {messages.length === 0 ? <div className="welcome">
+            <div className="hero-icon"><Bot size={34}/></div>
+            <div className="eyebrow">YOUR LOCAL AI ENGINEERING PARTNER</div>
+            <h1>Build something<br/><em>remarkable.</em></h1>
+            <p>Naaz can inspect your project, explain code, and help you build safely — one step at a time.</p>
+            <div className="suggestions">
+              <button onClick={() => setValue('Inspect this project and explain its architecture.')}><FolderOpen size={16}/> Explore my codebase</button>
+              <button onClick={() => setValue('Find bugs and suggest the highest-priority fixes.')}><ShieldCheck size={16}/> Review for issues</button>
+            </div>
+          </div> : <div className="conversation">
+            {messages.map((message, index) => <article className={`message ${message.role}`} key={index}>
+              <div className="bubble-avatar">{message.role === 'assistant' ? <Bot size={18}/> : 'Y'}</div>
+              <div><label>{message.role === 'assistant' ? 'NAAZ' : 'YOU'}</label><p>{message.content}</p></div>
+            </article>)}
+            {busy && <div className="thinking"><span/><span/><span/> Naaz is thinking…</div>}
+          </div>}
+        </section>
+        <footer><div className="composer">
+          <textarea value={value} onChange={event => setValue(event.target.value)} onKeyDown={event => {
+            if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(); }
+          }} placeholder="Ask Naaz to inspect, explain, or build…" rows={2}/>
+          <button aria-label="Send message" title="Send message" disabled={!value.trim() || busy} onClick={() => void send()}><Send size={17}/></button>
+        </div><div className="hint"><span>↵ to send · Shift + ↵ for new line</span><span><ShieldCheck size={13}/> Write actions are not enabled in the web UI</span></div></footer>
+      </>}
+      {page === 'tools' && <section className="panel-page">
+        <div className="panel-heading"><div><div className="eyebrow">PROJECT CAPABILITIES</div><h1>Tools & terminal</h1><p>These are the project tools currently available to the Naaz agent.</p></div></div>
+        <div className="tool-grid">
+          <article className="tool-card"><FolderOpen/><h3>Read files</h3><p>Read UTF-8 files inside the configured project root.</p><small>Available to web chat</small></article>
+          <article className="tool-card"><FolderOpen/><h3>List files</h3><p>Browse project files while excluding dependency and build folders.</p><small>Available to web chat</small></article>
+          <article className="tool-card"><Activity/><h3>Search text</h3><p>Find matching text across project files.</p><small>Available to web chat</small></article>
+          <article className="tool-card disabled-tool"><TerminalSquare/><h3>Interactive terminal</h3><p>A browser terminal is not implemented. Use the Naaz CLI in your system terminal for approved commands.</p><small>Not available in browser</small></article>
+          <article className="tool-card disabled-tool"><ShieldCheck/><h3>File editing</h3><p>Web approval queue is not implemented, so write and edit actions are safely denied.</p><small>Not available in browser</small></article>
+        </div>
+      </section>}
+      {page === 'runs' && <section className="panel-page">
+        <div className="panel-heading"><div><div className="eyebrow">ACTIVITY HISTORY</div><h1>Runs & events</h1><p>Review saved sessions and their agent lifecycle events.</p></div><button className="refresh-button" onClick={() => void loadSessions()}><RefreshCw size={15}/> Refresh</button></div>
+        {panelError && <div className="panel-error" role="alert">{panelError}</div>}
+        <div className="runs-layout">
+          <div className="session-list"><h3>Sessions</h3>{sessions.length === 0 ? <p className="muted">No saved sessions yet.</p> : sessions.map(item =>
+            <button key={item.id} className={`session-item ${selectedSession === item.id ? 'selected' : ''}`} onClick={() => setSelectedSession(item.id)}>
+              <b>{item.title || 'Untitled session'}</b><small>{new Date(item.updated_at).toLocaleString()}</small>
+            </button>)}</div>
+          <div className="event-list"><h3>Events</h3>{!selectedSession ? <p className="muted">Select a session to view its events.</p> : events.length === 0 ? <p className="muted">No events recorded for this session.</p> : events.map(event =>
+            <article className="event-item" key={event.id}><div><b>{event.type}</b><small>{new Date(event.created_at).toLocaleString()}</small></div><pre>{event.payload}</pre></article>)}</div>
+        </div>
+      </section>}
+    </main>
+  </div>;
+}
