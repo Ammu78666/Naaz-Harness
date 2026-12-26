@@ -173,7 +173,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
   };
   attachMcpTools(runtime);
 
-  app.get('/health', async () => ({ ok: true, name: 'naaz-harness', version: '0.2.0' }));
+  app.get('/health', async () => ({ ok: true, name: 'naaz-harness', version: '0.2.0', instanceId: process.env.NAAZ_DEV_INSTANCE_ID ?? null }));
   app.get('/api/settings', async () => ({ rules: settings.rules, hasApiKey: Boolean(effectiveApiKey()) }));
   app.get('/api/skills', async () => listSkills());
   app.put('/api/skills/:name', async (req, reply) => { const parsed=SkillSchema.safeParse({...(req.body as object),name:(req.params as {name:string}).name}); if(!parsed.success)return reply.code(400).send({error:parsed.error.flatten()}); writeFileSync(resolve(skillsPath,parsed.data.name+'.md'),parsed.data.content,{encoding:'utf8',mode:0o600}); await runtime.dispose();runtime=createRuntime();attachEvents(runtime);attachMcpTools(runtime);return {ok:true,name:parsed.data.name}; });
