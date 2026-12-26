@@ -86,3 +86,27 @@ button:focus-visible{outline:2px solid #d6b58b;outline-offset:3px}
 .tool-card,.session-list,.event-list{box-shadow:0 12px 35px #0002}
 @media(max-width:900px){.settings-grid{grid-template-columns:1fr}}
 @media(max-width:520px){.settings-card{padding:18px}.settings-actions{align-items:flex-start}.settings-status{width:100%}}
+
+
+/* Render assistant and user messages as safe, semantic Markdown. */
+.message-body{min-width:0;flex:1}
+.message-content{color:#d7dbe5;font-size:14px;line-height:1.75;overflow-wrap:anywhere}
+.message-content>*:first-child{margin-top:7px}
+.message-content>*:last-child{margin-bottom:0}
+.message-content p{white-space:normal;line-height:1.75;font-size:14px;color:inherit;margin:10px 0}
+.message-content h1,.message-content h2,.message-content h3,.message-content h4{color:#f0f1f5;line-height:1.3;letter-spacing:-.3px;margin:20px 0 9px}
+.message-content h1{font-size:24px}.message-content h2{font-size:20px}.message-content h3{font-size:17px}.message-content h4{font-size:15px}
+.message-content strong{color:#f4e4cd;font-weight:700}
+.message-content em{color:#e6d5bd}
+.message-content a{color:#d8b78d;text-decoration:underline;text-underline-offset:3px}
+.message-content ul,.message-content ol{padding-left:24px;margin:10px 0}
+.message-content li{padding-left:4px;margin:5px 0}
+.message-content blockquote{margin:12px 0;padding:3px 14px;border-left:3px solid #a98b65;color:#aeb6c5;background:#1b202b;border-radius:0 7px 7px 0}
+.message-content code{font:12px/1.6 'DM Mono',monospace;background:#282f3d;color:#f0d6b4;padding:2px 5px;border-radius:5px}
+.message-content pre{overflow:auto;max-width:100%;padding:14px 16px;margin:12px 0;background:#0d121b;border:1px solid #30394a;border-radius:9px}
+.message-content pre code{display:block;padding:0;background:transparent;color:#dce3ee;white-space:pre;tab-size:2}
+.message-content hr{border:0;border-top:1px solid #343c4c;margin:18px 0}
+.message-content table{display:block;width:100%;overflow-x:auto;border-collapse:collapse;margin:12px 0;font-size:12px}
+.message-content th,.message-content td{border:1px solid #394254;padding:8px 10px;text-align:left}
+.message-content th{background:#252c3a;color:#f0d6b4}
+.message-content img{max-width:100%;height:auto;border-radius:8px}
