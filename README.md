@@ -1,6 +1,6 @@
 # Naaz Harness
 
-A local-first, TypeScript autonomous coding-agent harness. It combines an OpenAI-compatible model adapter, bounded agent loop, project-scoped file editing, a fixed safe validation-command runner, permission checks, a Fastify API/WebSocket server, SQLite event/session storage, a React dashboard, and a CLI.
+A local-first, TypeScript autonomous coding-agent harness. It combines an OpenAI-compatible model adapter, bounded agent loop, project-scoped file editing, a fixed safe validation-command runner, permission checks, Moli headless browser automation, a Fastify API/WebSocket server, SQLite event/session storage, a React dashboard, and a CLI.
 
 > **Current status:** foundation implementation. Read PROGRESS.md for the implemented and unimplemented scope. Do not treat roadmap items as shipped.
 
@@ -29,6 +29,18 @@ pnpm --filter @naaz/web dev
 ```
 
 Open the Vite URL printed in the terminal (normally http://localhost:5173). The API listens on 127.0.0.1:4317 by default.
+
+## Moli browser for web research
+
+Naaz can use [Moli](https://github.com/lexmount/moli) as its local headless browser. It starts Moli on demand, binds its CDP endpoint to loopback on an ephemeral port, and connects through `playwright-core`. Install Moli on Windows with PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -Command "irm https://github.com/lexmount/moli/releases/latest/download/moli-installer.ps1 | iex"
+```
+
+Naaz can open public HTTP/HTTPS pages, read rendered text, follow ordinary links, fill search inputs without submitting forms, and scroll. The Moli server uses `--block-private-networks`; local/private IP literals and local hostnames are rejected before navigation. Set `NAAZ_MOLI_PATH` only if Moli is installed outside its default location or is not on `PATH`. The browser process starts on first browser use and is closed when the server shuts down.
+
+The browser is intended for public research and scraping of pages you are authorized to access. It does not bypass logins, paywalls, CAPTCHAs, or access controls. Moli has intentional compatibility limits versus Chrome, especially for high-fidelity Canvas/WebGL and media workloads.
 
 ## OpenRouter automatic model fallback
 
@@ -67,7 +79,7 @@ The CLI prompts before each tool call unless --auto-read is selected. The server
 
 - Start in read-only or ask mode. Never expose the server on a public interface without adding authentication and CSRF/origin controls.
 - The local web chat runs in auto-inside-project mode: file writes and edits are confined to the configured project root. The CLI supports interactive approvals.
-- The web agent exposes only a fixed allowlist of validation commands (typecheck, tests, build, Git diff checks, and version checks). Arbitrary shell commands remain unavailable. The command runner is not a sandbox; use OS/container isolation for untrusted repositories.
+- The web agent exposes only a fixed allowlist of validation commands (typecheck, tests, build, Git diff checks, and version checks). Arbitrary shell commands remain unavailable. The command runner is not a sandbox; use OS/container isolation for untrusted repositories. Browser navigation is limited to public HTTP/HTTPS destinations; private-network blocking is enabled in Moli. Browser interaction only follows links and fills search inputs; it does not click buttons or submit forms.
 - API keys belong in environment variables, never source control. Logs mask common token formats but are not a substitute for secret hygiene.
 - This is not a sandbox. Run it against a disposable project or a container with restricted permissions.
 
