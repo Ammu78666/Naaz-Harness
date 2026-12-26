@@ -156,7 +156,7 @@ export default function App() {
     }
   }
 
-  const title = page === 'chat' ? 'Project chat' : page === 'tools' ? 'Tools & terminal' : page === 'runs' ? 'Runs & events' : 'Rules & API key';
+  const title = page === 'chat' ? 'Project chat' : page === 'tools' ? 'Tools & terminal' : page === 'runs' ? 'Runs & events' : page === 'plugins' ? 'MCP server connections' : page === 'skills' ? 'Skills library' : 'Rules & API key';
 
   return <div className={`shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
     <aside className="sidebar">
@@ -172,7 +172,7 @@ export default function App() {
       <button className={`nav ${page === 'runs' ? 'active' : ''}`} onClick={() => setPage('runs')}><Activity size={17}/> <span>Runs & events</span></button>
       <button className={`nav ${page === 'settings' ? 'active' : ''}`} onClick={() => setPage('settings')}><Settings size={17}/> <span>Rules & API key</span></button>
       <button className={`nav ${page === 'skills' ? 'active' : ''}`} onClick={() => setPage('skills')}><Bot size={17}/> <span>Skills library</span></button>
-      <button className={`nav ${page === 'plugins' ? 'active' : ''}`} onClick={() => setPage('plugins')}><Activity size={17}/> <span>Plugin directory</span></button>
+      <button className={`nav ${page === 'plugins' ? 'active' : ''}`} onClick={() => setPage('plugins')}><Activity size={17}/> <span>MCP servers</span></button>
       <div className="side-bottom">
         <div className="secure"><ShieldCheck size={17}/><span><b>Safety mode</b><small>Project tools + public web</small></span><i/></div>
         <div className="user"><div className="avatar">N</div><span><b>Naaz Harness</b><small>Local workspace</small></span></div>
