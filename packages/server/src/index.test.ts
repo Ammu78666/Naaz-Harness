@@ -54,4 +54,17 @@ describe('HTTP server',()=>{
     }
   });
 
+  it('returns a structured JSON error when chat has no model API key',async()=>{
+    const root=mkdtempSync(join(tmpdir(),'naaz-chat-no-key-'));
+    try {
+      const app=await buildServer({root,databasePath:':memory:',modelConfig:config});
+      const response=await app.inject({method:'POST',url:'/api/chat',payload:{message:'hello'}});
+      expect(response.statusCode).toBe(503);
+      expect(response.json().error).toContain('API key is missing');
+      await app.close();
+    } finally {
+      rmSync(root,{recursive:true,force:true});
+    }
+  });
+
 });
