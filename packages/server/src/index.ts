@@ -159,7 +159,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
   };
   app.get('/api/plugins', async () => {
     const saved = readMcpConfigs();
-    return { catalog: mcpCatalog.map(item => ({...item, config: saved[item.id] ?? {enabled:false,transport:item.transport,command:item.command,args:[...item.args],url:'url' in item ? item.url : '',env:{}}, configured:Boolean(saved[item.id]), status:saved[item.id]?.enabled ? 'saved' : 'not-configured'})) };
+    return { catalog: mcpCatalog.map(item => { const config=saved[item.id] ?? {enabled:false,transport:item.transport,command:item.command,args:[...item.args],url:'url' in item ? item.url : '',env:{}}; return {...item, config:{...config,env:{}}, configured:Boolean(saved[item.id]), configuredEnvKeys:Object.keys(config.env??{}).filter(key=>Boolean(config.env[key])), status:saved[item.id]?.enabled ? 'saved' : 'not-configured'}; }) };
   });
   app.put('/api/plugins/:id', async (req, reply) => {
     const id=(req.params as {id:string}).id;
