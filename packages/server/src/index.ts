@@ -158,7 +158,11 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     try { chmodSync(mcpPath, 0o600); } catch { /* Windows does not expose POSIX file modes. */ }
   };
   app.get('/api/plugins', async () => {
-    const saved = readMcpConfigs();
+    let saved = readMcpConfigs();
+    if (Object.keys(saved).length === 0) {
+      saved = Object.fromEntries(mcpCatalog.map(item => [item.id, {enabled:false,transport:item.transport,command:item.command,args:[...item.args],url:'url' in item ? item.url : '',env:{}}]));
+      writeMcpConfigs(saved);
+    }
     return { catalog: mcpCatalog.map(item => { const config=saved[item.id] ?? {enabled:false,transport:item.transport,command:item.command,args:[...item.args],url:'url' in item ? item.url : '',env:{}}; return {...item, config:{...config,env:{}}, configured:Boolean(saved[item.id]), configuredEnvKeys:Object.keys(config.env??{}).filter(key=>Boolean(config.env[key])), status:saved[item.id]?.enabled ? 'saved' : 'not-configured'}; }) };
   });
   app.put('/api/plugins/:id', async (req, reply) => {
@@ -170,7 +174,11 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     if(!parsed.success)return reply.code(400).send({error:parsed.error.flatten()});
     if(parsed.data.transport==='http' && parsed.data.url){let target:URL;try{target=new URL(parsed.data.url);}catch{return reply.code(400).send({error:'MCP URL must be a valid URL.'});}if(target.protocol!=='https:' && target.hostname!=='localhost' && target.hostname!=='127.0.0.1')return reply.code(400).send({error:'Remote MCP endpoints must use HTTPS.'});}
     if(parsed.data.transport==='stdio' && parsed.data.command && !/^(npx|node|docker|uvx|python|python3)$/.test(parsed.data.command))return reply.code(400).send({error:'Allowed MCP commands: npx, node, docker, uvx, python, python3.'});
-    const configs=readMcpConfigs();configs[id]=parsed.data;writeMcpConfigs(configs);
+    const configs=readMcpConfigs();
+    const mergedEnv={...(configs[id]?.env??{})};
+    for(const [key,value] of Object.entries(parsed.data.env)) if(value.trim()) mergedEnv[key]=value;
+    configs[id]={...parsed.data,env:mergedEnv};
+    writeMcpConfigs(configs);
     return {ok:true,id,configured:true,status:'saved-awaiting-connection'};
   });
   app.delete('/api/plugins/:id', async (req, reply) => {
