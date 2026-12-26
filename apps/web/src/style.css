@@ -112,3 +112,12 @@ button:focus-visible{outline:2px solid #d6b58b;outline-offset:3px}
 .message-content img{max-width:100%;height:auto;border-radius:8px}
 
 .skills-layout{display:grid;grid-template-columns:minmax(280px,.9fr) minmax(300px,1.1fr);gap:18px;align-items:start}.skills-layout .settings-card h2,.skill-list h2{margin:0 0 18px;color:#eef0f5;font-size:16px}.skills-layout .settings-card label{display:block;font:11px 'DM Mono';color:#c9cfda;margin-bottom:8px}.skill-list{border:1px solid #303747;border-radius:14px;background:#171c27;padding:20px}.skill-card{display:flex;justify-content:space-between;gap:12px;padding:14px 0;border-top:1px solid #303747}.skill-card b{color:#e9d7c0;font:12px 'DM Mono'}.skill-card p{color:#9ba3b4;font-size:12px;line-height:1.6}.plugin-notice{padding:13px 16px;border:1px solid #66553f;background:#28251f;color:#d8c09e;border-radius:10px;font-size:12px;line-height:1.6;margin-bottom:18px}.plugin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:13px}.plugin-card{border:1px solid #303747;border-radius:12px;background:linear-gradient(145deg,#1c2330,#171c27);padding:18px}.plugin-card-top{display:flex;justify-content:space-between;color:#8f9aae;font:9px 'DM Mono'}.plugin-card-top a{color:#d7b58b;text-decoration:none}.plugin-card h3{font-size:15px;color:#eef0f5;margin:17px 0 7px}.plugin-card p{font-size:12px;color:#9ba3b4;line-height:1.6;min-height:50px}.plugin-card small{color:#c8a77b;font:10px 'DM Mono'}.plugin-state{border-top:1px solid #303747;margin-top:13px;padding-top:11px;color:#d5a66f;font-size:10px}@media(max-width:900px){.skills-layout{grid-template-columns:1fr}}
+
+/* MCP server configuration cards */
+.mcp-card label{display:block;color:#c9cfda;font:10px 'DM Mono';letter-spacing:.3px;margin:13px 0 7px}
+.mcp-card .settings-input{font-size:12px;padding:10px 11px}
+.mcp-card .plugin-state{line-height:1.6}
+.mcp-env-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:9px;align-items:center;margin:7px 0}
+.mcp-env-field span{font:10px 'DM Mono';color:#aeb6c5;overflow-wrap:anywhere}
+.mcp-card .settings-actions{gap:9px}
+.mcp-card .settings-status{font-size:10px;overflow-wrap:anywhere}
