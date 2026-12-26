@@ -5,11 +5,11 @@ Updated: 2026-12-26
 ## Implemented
 - pnpm workspace, strict TypeScript configuration and project documentation.
 - Safety primitives: project path containment with symlink checks, secret masking, permission decisions, and in-memory checkpoints.
-- Project tools: bounded file read/list/search, atomic file writes, unique exact-match edits, and a restricted command runner.
+- Project tools: bounded file read/list/search, atomic file writes, unique exact-match edits, a restricted command runner, and Moli-powered public web browsing.
 - OpenAI-compatible Chat Completions adapter with request timeout and model fallback support.
 - Bounded agent loop with lifecycle events, permission-aware tool dispatch, and project-scoped coding tools.
 - Web chat can now create/edit files inside the configured project root in `auto-inside-project` mode.
-- Web agent can run only fixed validation commands: typecheck, tests, build, Git diff checks, and version checks. Arbitrary shell commands are not exposed.
+- Web agent can run only fixed validation commands: typecheck, tests, build, Git diff checks, and version checks. Arbitrary shell commands are not exposed. It can use Moli over CDP/Playwright for public page navigation, rendered text extraction, ordinary link following, search-field filling without form submission, and scrolling.
 - Fastify health/session/event/chat endpoints, SQLite event/session storage, and basic FTS5 memory endpoints.
 - Local rules and API-key settings, with the key excluded from settings responses and `.naaz/` ignored by Git.
 - React/Vite dashboard with chat, tools, runs, and settings pages.
@@ -21,7 +21,7 @@ Updated: 2026-12-26
 - Durable file checkpoints, reviewable diff/patch approval UI, and rollback controls.
 - Authenticated multi-user API, rate limiting, origin/CSRF policy, and production deployment hardening.
 - Browser E2E tests, evaluation datasets/runner, comprehensive observability, and a full interactive browser terminal.
-- Browser automation/computer use and multi-agent orchestration.
+- Full interactive browser/computer use (screenshots, arbitrary form submission, authenticated browser profiles, and advanced downloads) and multi-agent orchestration. Moli's bounded public research browser is implemented.
 - Autonomous self-modification. Daily CI can detect regressions, but code changes remain task-driven and must pass verification.
 
 ## Verification
