@@ -305,19 +305,21 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
   });
   app.post('/api/chat', async (req, reply) => {
     const parsed = ChatSchema.safeParse(req.body);
-    if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
-    const sessionId = parsed.data.sessionId ?? randomUUID(); const now = new Date().toISOString();
-    db.prepare('INSERT INTO sessions(id,title,created_at,updated_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET updated_at=excluded.updated_at')
-      .run(sessionId, parsed.data.message.slice(0, 100), now, now);
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten(), statusCode: 400 });
+    const sessionId = parsed.data.sessionId ?? randomUUID();
     try {
-      if (!effectiveApiKey() && (process.env.NAAZ_PROVIDER ?? 'openai-compatible') === 'openai-compatible')
-        return reply.code(503).send({ sessionId, error: 'API key is missing. Open Settings in Naaz and add your OpenRouter API key.' });
+      const now = new Date().toISOString();
+      db.prepare('INSERT INTO sessions(id,title,created_at,updated_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET updated_at=excluded.updated_at')
+        .run(sessionId, parsed.data.message.slice(0, 100), now, now);
+      if (!effectiveApiKey() && (process.env.NAAZ_PROVIDER ?? 'openai-compatible') === 'openai-compatible') {
+        return reply.code(503).send({ sessionId, error: 'API key is missing. Open Settings in Naaz and add your OpenRouter API key.', statusCode: 503 });
+      }
       const result = await runtime.run(parsed.data.message, { sessionId, approve: async () => false });
       return { sessionId, status: result.status, messages: result.messages.filter(m => m.role === 'assistant').map(m => maskSecrets(m.content)) };
     } catch (error) {
-      req.log.error(error);
+      req.log.error({ err: error, sessionId }, 'Chat request failed');
       const detail = maskSecrets(error instanceof Error ? error.message : String(error));
-      return reply.code(502).send({ sessionId, error: 'Agent run failed: ' + detail });
+      return reply.code(502).send({ sessionId, error: 'Chat request failed: ' + detail, statusCode: 502 });
     }
   });
   app.get('/ws', { websocket: true }, socket => {
