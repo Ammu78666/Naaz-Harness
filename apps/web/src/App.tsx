@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { Bot, PanelLeft, Plus, Send, ShieldCheck, TerminalSquare, ChevronRight, Activity, FolderOpen, RefreshCw, Settings, KeyRound, Save } from 'lucide-react';
 
 type Message = { role: 'user' | 'assistant'; content: string };
@@ -154,7 +156,7 @@ export default function App() {
           </div> : <div className="conversation">
             {messages.map((message, index) => <article className={`message ${message.role}`} key={index}>
               <div className="bubble-avatar">{message.role === 'assistant' ? <Bot size={18}/> : 'Y'}</div>
-              <div><label>{message.role === 'assistant' ? 'NAAZ' : 'YOU'}</label><p>{message.content}</p></div>
+              <div className="message-body"><label>{message.role === 'assistant' ? 'NAAZ' : 'YOU'}</label><div className="message-content"><ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content}</ReactMarkdown></div></div>
             </article>)}
             {busy && <div className="thinking"><span/><span/><span/> Naaz is thinking…</div>}
           </div>}
@@ -181,10 +183,10 @@ export default function App() {
         <div className="panel-heading"><div><div className="eyebrow">PERSONALIZE YOUR AGENT</div><h1>Rules & API key</h1><p>Set instructions Naaz should follow and manage the model key for this local workspace.</p></div></div>
         <div className="settings-grid">
           <article className="settings-card">
-            <div className="settings-card-title"><ShieldCheck size={19}/><div><h2>Agent rules</h2><p>These instructions are added to Naaz's system prompt for every new run.</p></div></div>
+            <div className="settings-card-title"><ShieldCheck size={19}/><div><h2>Agent rules</h2><p>These are standing instructions in Naaz's system prompt. Naaz receives them on every chat and WebSocket agent run.</p></div></div>
             <label htmlFor="agent-rules">Your rules</label>
             <textarea id="agent-rules" className="settings-textarea" value={rules} onChange={event => setRules(event.target.value)} placeholder={"Example: Always inspect files before editing.\nKeep changes small and run tests after changes."} rows={9}/>
-            <small className="field-help">Saved locally in .naaz/settings.json. Do not add passwords or private information.</small>
+            <small className="field-help">Saved locally in .naaz/settings.json and applied to new agent runs immediately after saving. Do not add passwords or private information.</small>
           </article>
           <article className="settings-card">
             <div className="settings-card-title"><KeyRound size={19}/><div><h2>Model API key</h2><p>Add or replace the OpenRouter key without editing .env or restarting the server.</p></div></div>
