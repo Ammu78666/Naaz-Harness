@@ -204,6 +204,13 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     if (!existsSync(mcpPath)) return {};
     try { return JSON.parse(readFileSync(mcpPath, 'utf8')) as SavedMcpConfig; } catch { return {}; }
   };
+  for (const [id, config] of Object.entries(readMcpConfigs())) {
+    const metadata = config as McpConfig & { name?: string; description?: string; category?: string; requiredEnv?: string[] };
+    if (!mcpCatalog.some(item=>item.id===id) && metadata.name) mcpCatalog.push({
+      id,name:metadata.name,category:metadata.category??'Custom',description:metadata.description??'Custom MCP server connection.',
+      transport:metadata.transport,command:metadata.command,args:metadata.args,url:metadata.url,requiredEnv:metadata.requiredEnv??[]
+    });
+  }
   const writeMcpConfigs = (configs: SavedMcpConfig) => {
     mkdirSync(dirname(mcpPath), { recursive: true });
     writeFileSync(mcpPath, JSON.stringify(configs, null, 2), { encoding: 'utf8', mode: 0o600 });
@@ -227,7 +234,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     const item={...parsed.data,category:'Custom'};
     mcpCatalog.push(item);
     const configs=readMcpConfigs();
-    configs[item.id]={enabled:false,transport:item.transport,command:item.command,args:item.args,url:item.url,env:{}};
+    configs[item.id]={enabled:false,transport:item.transport,command:item.command,args:item.args,url:item.url,env:{},name:item.name,description:item.description,category:item.category,requiredEnv:item.requiredEnv} as McpConfig;
     writeMcpConfigs(configs);
     return {ok:true,id:item.id,configured:true};
   });
