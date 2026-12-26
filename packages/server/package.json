@@ -1,1 +1,31 @@
-{"name":"@naaz/server","version":"0.2.0","type":"module","main":"./dist/index.js","scripts":{"build":"tsc -p tsconfig.json","typecheck":"tsc -p tsconfig.json --noEmit","test":"vitest run --passWithNoTests","dev":"tsx watch src/main.ts","start":"node dist/main.js"},"dependencies":{"@naaz/core":"workspace:*","@naaz/safety":"workspace:*","@naaz/tools":"workspace:*","better-sqlite3":"^11.8.1","fastify":"^5.2.1","@fastify/websocket":"^11.0.1","zod":"^3.24.2","@naaz/models":"workspace:*","dotenv":"^16.4.7"},"devDependencies":{"@types/better-sqlite3":"^7.6.12","@types/node":"^22.13.4","tsx":"^4.19.3","typescript":"^5.7.3","vitest":"^2.1.8"}}
+{
+  "name": "@naaz/server",
+  "version": "0.2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "dev": "tsx watch src/main.ts",
+    "start": "pnpm --filter @naaz/server... build && node dist/main.js"
+  },
+  "dependencies": {
+    "@naaz/core": "workspace:*",
+    "@naaz/safety": "workspace:*",
+    "@naaz/tools": "workspace:*",
+    "better-sqlite3": "^11.8.1",
+    "fastify": "^5.2.1",
+    "@fastify/websocket": "^11.0.1",
+    "zod": "^3.24.2",
+    "@naaz/models": "workspace:*",
+    "dotenv": "^16.4.7"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/node": "^22.13.4",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3",
+    "vitest": "^2.1.8"
+  }
+}
