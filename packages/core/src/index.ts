@@ -5,7 +5,7 @@ import type { ChatMessage, ModelAdapter, ToolSpec } from '@naaz/models';
 import { ProjectTools, ToolSchemas } from '@naaz/tools';
 import { decidePermission, type PermissionMode, type Decision, maskSecrets } from '@naaz/safety';
 
-export const AgentConfigSchema=z.object({root:z.string(),permissionMode:z.enum(['read-only','ask','auto-inside-project']).default('ask'),maxSteps:z.number().int().min(1).max(30).default(8),systemPrompt:z.string().optional()});
+export const AgentConfigSchema=z.object({root:z.string(),permissionMode:z.enum(['read-only','ask','auto-read','auto-inside-project']).default('ask'),maxSteps:z.number().int().min(1).max(30).default(8),systemPrompt:z.string().optional()});
 export type AgentEvent={id:string;sessionId:string;type:'run.started'|'assistant.message'|'tool.requested'|'tool.completed'|'tool.denied'|'run.completed'|'run.failed';timestamp:string;data:Record<string,unknown>};
 export type ToolHandler=(args:unknown)=>Promise<unknown>;
 export class AgentRuntime extends EventEmitter {
