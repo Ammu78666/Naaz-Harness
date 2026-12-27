@@ -44,6 +44,25 @@ export function buildSandboxDockerArgs(root: string, input: SandboxCommand, name
   return args;
 }
 
+export function buildPreviewDockerArgs(root:string,input:SandboxCommand & {port:number},container:string,network:string):string[]{
+  const {port,...commandInput}=input;
+  const parsed=SandboxCommandSchema.parse(commandInput);
+  if(!Number.isInteger(port)||port<1||port>65535)throw new Error('Preview port must be between 1 and 65535.');
+  if(parsed.network)throw new Error('Preview containers use a private internal network; outbound networking is disabled.');
+  if(root.includes(','))throw new Error('Workspace paths containing commas cannot be mounted safely by Docker.');
+  if(!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,60}$/.test(container)||!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,60}$/.test(network))throw new Error('Invalid preview container or network name.');
+  const executable=parsed.command;
+  if(!/^[a-zA-Z0-9._-]+$/.test(executable)||!EXECUTABLES[parsed.runtime].has(executable))throw new Error('Command executable is not available in the selected sandbox runtime.');
+  const relativeCwd=parsed.cwd==='.'?'':parsed.cwd;
+  return ['run','--detach','--name',container,'--label','com.naaz.preview=true',
+    '--memory','2g','--memory-swap','2g','--cpus','2','--pids-limit','256',
+    '--read-only','--security-opt','no-new-privileges','--cap-drop','ALL',
+    '--tmpfs','/tmp:rw,nosuid,nodev,size=256m',
+    '--mount','type=bind,source='+root+',target=/workspace',
+    '--workdir','/workspace/'+relativeCwd,
+    '--user','1000:1000','--env','CI=1','--env','HOME=/tmp','--network',network,
+    '--publish','127.0.0.1::'+port,IMAGES[parsed.runtime],parsed.command,...parsed.args];
+}
 export class DockerSandbox {
   private readonly previews = new Map<string,{container:string;network:string;port:number;url:string}>();
   constructor(readonly root: string) {}
@@ -74,7 +93,7 @@ export class DockerSandbox {
   async startPreview(input:SandboxCommand & {port:number}):Promise<{previewId:string;url:string;status:'ready'|'starting';containerized:true}> {
     const {port,...commandInput}=input;
     const parsed=SandboxCommandSchema.parse(commandInput);
-    if(!Number.isInteger(port)||input.port<1||input.port>65535)throw new Error('Preview port must be between 1 and 65535.');
+    if(!Number.isInteger(port)||port<1||port>65535)throw new Error('Preview port must be between 1 and 65535.');
     if(parsed.network)throw new Error('Preview containers use a private internal network; outbound networking is disabled.');
     const workspace=await fs.realpath(this.root);
     const cwd=await safePath(workspace,parsed.cwd);
@@ -87,14 +106,7 @@ export class DockerSandbox {
     const run=async(args:string[],timeoutMs=30000)=>execFileAsync(docker,args,{cwd:workspace,timeout:timeoutMs,maxBuffer:1024*1024,windowsHide:true,env:{PATH:process.env.PATH,SYSTEMROOT:process.env.SYSTEMROOT}});
     try{
       await run(['network','create','--internal',network]);
-      const dockerArgs=['run','--detach','--name',container,'--label','com.naaz.preview=true',
-        '--memory','2g','--memory-swap','2g','--cpus','2','--pids-limit','256',
-        '--read-only','--security-opt','no-new-privileges','--cap-drop','ALL',
-        '--tmpfs','/tmp:rw,nosuid,nodev,size=256m',
-        '--mount','type=bind,source='+workspace+',target=/workspace',
-        '--workdir','/workspace/'+(relativeCwd==='.'?'':relativeCwd),
-        '--user','1000:1000','--env','CI=1','--env','HOME=/tmp','--network',network,
-        '--publish','127.0.0.1::'+port,IMAGES[parsed.runtime],parsed.command,...parsed.args];
+      const dockerArgs=buildPreviewDockerArgs(workspace,{...parsed,port},container,network);
       await run(dockerArgs,30000);
       const published=await run(['port',container,String(port)+'/tcp']);
       const match=published.stdout.match(/127\\.0\\.0\\.1:(\\d+)/);
