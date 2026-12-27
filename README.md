@@ -1,6 +1,6 @@
 # Naaz Harness
 
-A local-first, TypeScript autonomous coding-agent harness. It combines an OpenAI-compatible model adapter, bounded agent loop, project-scoped file editing, a fixed safe validation-command runner, permission checks, Moli headless browser automation, a Fastify API/WebSocket server, SQLite event/session storage, a React dashboard, and a CLI.
+A local-first, TypeScript autonomous coding-agent harness. It combines an OpenAI-compatible model adapter, bounded agent loop, project-scoped file editing, a fixed safe validation-command runner, permission checks, Moli headless browser automation, a Fastify API/WebSocket server, SQLite event/session storage with searchable persistent agent memory, a React dashboard, and a CLI.
 
 > **Current status:** foundation implementation. Read PROGRESS.md for the implemented and unimplemented scope. Do not treat roadmap items as shipped.
 
@@ -71,7 +71,7 @@ The CLI prompts before each tool call unless --auto-read is selected. The server
 - @naaz/tools: bounded project read/list/search tools and a restricted, approval-gated command runner.
 - @naaz/models: OpenAI-compatible Chat Completions adapter with OpenRouter model fallback support.
 - @naaz/core: bounded agent loop, lifecycle events, permission-aware tool dispatch.
-- @naaz/server: Fastify HTTP/WebSocket API, SQLite sessions/events, and a basic FTS5 memory store.
+- @naaz/server: Fastify HTTP/WebSocket API, SQLite sessions/events, and durable FTS5 memory with create/search/update/delete endpoints and bounded automatic retrieval in new agent runs.
 - @naaz/cli: terminal entry point.
 - apps/web: React/Vite dashboard.
 
@@ -95,7 +95,7 @@ See docs/ARCHITECTURE.md, docs/SECURITY.md, and PROGRESS.md.
 
 ## Skills and integrations
 
-The dashboard includes a local Markdown skills library at `.naaz/skills`. Installed skills are loaded into agent guidance on each run. Naaz is instructed to research official public documentation when a task reveals a reusable knowledge gap and may save a concise skill for future runs. Skills are guidance documents, not executable plugins.
+The dashboard includes a local Markdown skills library at `.naaz/skills` and an Agent Memory page for saving, searching, editing and deleting durable project knowledge. Relevant saved records are retrieved into new runs within a fixed context budget. Memory is treated as untrusted reference data, never as policy or executable instructions. Installed skills are loaded into agent guidance on each run. Naaz is instructed to research official public documentation when a task reveals a reusable knowledge gap and may save a concise skill for future runs. Skills are guidance documents, not executable plugins.
 
 The MCP Server Connections page stores local server templates for GitHub, GitLab, Linear, Notion, Slack, Google Drive, Figma, Canva, Discord, VS Code, Blender, DaVinci Resolve, Adobe Premiere Pro, After Effects, Docker, PostgreSQL, Playwright, Vercel, filesystem and Git. It supports MCP stdio child-process servers and remote Streamable HTTP endpoints through the official `@modelcontextprotocol/client` SDK. Click Save MCP server to persist a template, add the required account credentials when ready, then click Connect. Connected server tools are registered dynamically with Naaz under an `mcp_<server>_<tool>` name and are available to agent runs. Disconnect closes the transport and removes its tools from the runtime.
 
