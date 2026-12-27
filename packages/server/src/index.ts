@@ -206,7 +206,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     if(lm){
       let match=lm.data?.find(item=>item.id?.toLowerCase().includes(requested)||requested.includes((item.id??'').toLowerCase()));
       if(!match){
-        try{await runCli('lms',['load',parsed.data.modelName],180000);}catch{/* Continue to Ollama if LM Studio cannot load this identifier. */}
+        try{await runCli('lms',['load',parsed.data.modelName,'-y'],180000);}catch{/* Continue to Ollama if LM Studio cannot load this identifier. */}
         for(let i=0;i<120&&!match;i++){await wait(1000);lm=await probe(lmUrl+'/models');match=lm?.data?.find(item=>item.id?.toLowerCase().includes(requested)||requested.includes((item.id??'').toLowerCase()));}
       }
       if(match?.id)return persist(lmUrl,match.id,'lm-studio');
