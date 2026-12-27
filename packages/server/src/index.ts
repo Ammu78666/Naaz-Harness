@@ -13,7 +13,7 @@ import { basename, dirname, resolve } from 'node:path';
 import { AgentRuntime } from '@naaz/core';
 import { createModelAdapter, ModelConfigSchema, parseFallbackModels } from '@naaz/models';
 import { maskSecrets, DurableCheckpoints } from '@naaz/safety';
-import { compactMemoryFact, extractDurableMemoryCandidates, isSemanticallyDuplicate, MAX_AUTOMATIC_MEMORIES } from './memory-learning.js';
+import { compactMemoryFact, extractDurableMemoryCandidates, isSemanticallyDuplicate, summariseMemoryFacts, MAX_AUTOMATIC_MEMORIES, MEMORY_COMPACTION_BATCH } from './memory-learning.js';
 
 const LOCAL_MODEL_CONTEXT_LENGTH = 16384;
 
@@ -214,6 +214,20 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
           if (isSemanticallyDuplicate(content, known)) continue;
           insert.run(randomUUID(), content, now);
           known.push(content);
+        }
+        const memoryCount = (db.prepare('SELECT COUNT(*) AS count FROM memory_fts').get() as {count:number}).count;
+        if (memoryCount > MAX_AUTOMATIC_MEMORIES) {
+          const older = db.prepare('SELECT id,content FROM memory_fts ORDER BY created_at ASC LIMIT ?').all(MEMORY_COMPACTION_BATCH) as Array<{id:string;content:string}>;
+          const summary = summariseMemoryFacts(older.map(item => item.content), 4000);
+          if (summary) {
+            const compactedAt = new Date().toISOString();
+            const removeMany = db.prepare('DELETE FROM memory_fts WHERE id=?');
+            const compact = db.transaction(() => {
+              for (const item of older) removeMany.run(item.id);
+              insert.run(randomUUID(), 'Historical memory summary: ' + summary, compactedAt);
+            });
+            compact();
+          }
         }
         const excess = db.prepare('SELECT id FROM memory_fts ORDER BY created_at DESC LIMIT -1 OFFSET ?').all(MAX_AUTOMATIC_MEMORIES) as Array<{id:string}>;
         const remove = db.prepare('DELETE FROM memory_fts WHERE id=?');
