@@ -6,6 +6,8 @@ import Database from 'better-sqlite3';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
+import { lookup } from 'node:dns/promises';
+import { isIP } from 'node:net';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync, readdirSync, unlinkSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { AgentRuntime } from '@naaz/core';
@@ -19,7 +21,7 @@ function openDatabase(filename: string) {
   if (filename !== ':memory:') mkdirSync(dirname(resolve(filename)), { recursive: true });
   const db = new Database(filename);
   db.pragma('journal_mode = WAL');
-  db.exec('CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,title TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,session_id TEXT NOT NULL,type TEXT NOT NULL,payload TEXT NOT NULL,created_at TEXT NOT NULL,FOREIGN KEY(session_id) REFERENCES sessions(id));CREATE VIRTUAL TABLE IF NOT EXISTS memory_fts USING fts5(id UNINDEXED,content,created_at UNINDEXED);');
+  db.exec('CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,title TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,session_id TEXT NOT NULL,type TEXT NOT NULL,payload TEXT NOT NULL,created_at TEXT NOT NULL,FOREIGN KEY(session_id) REFERENCES sessions(id));CREATE VIRTUAL TABLE IF NOT EXISTS memory_fts USING fts5(id UNINDEXED,content,created_at UNINDEXED);CREATE TABLE IF NOT EXISTS lifecycle_hooks(id TEXT PRIMARY KEY,name TEXT NOT NULL,stage TEXT NOT NULL,url TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);');
   return db;
 }
 const ChatSchema = z.object({ message: z.string().min(1).max(20000), sessionId: z.string().uuid().optional() });
@@ -194,6 +196,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       return db.prepare('SELECT id,content,created_at FROM memory_fts WHERE memory_fts MATCH ? ORDER BY rank LIMIT 10').all(expression);
     });
     agent.registerTool('install_github_skill', 'Install a skill from a public GitHub repository into the local Naaz skills library. Omit skill_path to install every discovered SKILL.md, or provide an exact path to install only that skill. Research a named skill to find its canonical repository before calling this tool; do not ask the user for a repository unless public search finds no reliable match.', { type: 'object', properties: { repo: { type: 'string', description: 'GitHub repository owner/repo or https://github.com/owner/repo' }, skill_path: { type: 'string', description: 'Exact SKILL.md path selected from the repository tree; omit to search and list candidates.' } }, required: ['repo'], additionalProperties: false }, installGithubSkill);
+    attachPersistentLifecycleHooks(agent);
     return agent;
   };
   let runtime = createRuntime();
@@ -218,6 +221,29 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       } catch (error) {
         app.log.warn({ err: error }, 'Background memory learning failed; chat response remains unaffected.');
       }
+    });
+  };
+  const lifecycleStages = ['beforeRun','afterRun','beforeModel','afterModel','beforeTool','afterTool','onError'] as const;
+  const LifecycleHookSchema = z.object({ name:z.string().trim().min(1).max(80), stage:z.enum(lifecycleStages), url:z.string().url(), enabled:z.boolean().default(true) });
+  const isPublicAddress = (address:string) => {
+    const version=isIP(address);
+    if(version===4){const p=address.split('.').map(Number);return !(p[0]===0||p[0]===10||p[0]===127||(p[0]===169&&p[1]===254)||(p[0]===172&&p[1]>=16&&p[1]<=31)||(p[0]===192&&p[1]===168)||(p[0]===100&&p[1]>=64&&p[1]<=127)||p[0]>=224);}
+    if(version===6){const a=address.toLowerCase();return !(a==='::1'||a==='::'||a.startsWith('fc')||a.startsWith('fd')||a.startsWith('fe80')||a.startsWith('ff'));}
+    return false;
+  };
+  const dispatchLifecycleWebhook = async (urlValue:string,payload:unknown) => {
+    const url=new URL(urlValue);
+    if(url.protocol!=='https:'||url.username||url.password)throw new Error('Lifecycle webhooks must use credential-free HTTPS URLs.');
+    const addresses=await lookup(url.hostname,{all:true,verbatim:true});
+    if(!addresses.length||addresses.some(item=>!isPublicAddress(item.address)))throw new Error('Lifecycle webhook host resolves to a non-public address.');
+    const response=await fetch(url,{method:'POST',headers:{'content-type':'application/json','user-agent':'Naaz-Harness-Lifecycle/1.0'},body:JSON.stringify(payload),redirect:'error',signal:AbortSignal.timeout(5000)});
+    if(!response.ok)throw new Error('Lifecycle webhook returned HTTP '+response.status+'.');
+  };
+  const attachPersistentLifecycleHooks = (instance:AgentRuntime) => {
+    const hooks=db.prepare('SELECT id,name,stage,url FROM lifecycle_hooks WHERE enabled=1').all() as Array<{id:string;name:string;stage:typeof lifecycleStages[number];url:string}>;
+    for(const hook of hooks)instance.registerLifecycleHook(hook.stage,async context=>{
+      try{await dispatchLifecycleWebhook(hook.url,{hookId:hook.id,name:hook.name,stage:context.stage,sessionId:context.sessionId,timestamp:context.timestamp,data:context.data});}
+      catch(error){app.log.warn({hookId:hook.id,err:error},'Persistent lifecycle webhook failed.');}
     });
   };
   const attachEvents = (instance: AgentRuntime) => instance.on('event', event => {
@@ -293,6 +319,32 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     const limit=Math.max(1,Math.min(500,Number(query.limit)||100));
     if(query.type)return db.prepare('SELECT id,session_id,type,payload,created_at FROM events WHERE type=? ORDER BY created_at DESC LIMIT ?').all(query.type,limit);
     return db.prepare('SELECT id,session_id,type,payload,created_at FROM events ORDER BY created_at DESC LIMIT ?').all(limit);
+  });
+  app.get('/api/lifecycle-hooks', async () => db.prepare('SELECT id,name,stage,url,enabled,created_at,updated_at FROM lifecycle_hooks ORDER BY created_at DESC').all());
+  app.post('/api/lifecycle-hooks', async (req,reply) => {
+    const parsed=LifecycleHookSchema.safeParse(req.body);
+    if(!parsed.success)return reply.code(400).send({error:'Provide a name, lifecycle stage, HTTPS webhook URL, and enabled flag.'});
+    const url=new URL(parsed.data.url);
+    if(url.protocol!=='https:'||url.username||url.password)return reply.code(400).send({error:'Lifecycle webhooks must use credential-free HTTPS URLs.'});
+    const id=randomUUID();const now=new Date().toISOString();
+    db.prepare('INSERT INTO lifecycle_hooks(id,name,stage,url,enabled,created_at,updated_at) VALUES(?,?,?,?,?,?,?)').run(id,parsed.data.name,parsed.data.stage,url.toString(),parsed.data.enabled?1:0,now,now);
+    runtime=createRuntime();attachEvents(runtime);attachMcpTools(runtime);
+    return reply.code(201).send({id,name:parsed.data.name,stage:parsed.data.stage,url:url.toString(),enabled:parsed.data.enabled,created_at:now,updated_at:now});
+  });
+  app.put('/api/lifecycle-hooks/:id', async (req,reply) => {
+    const id=(req.params as {id:string}).id;const parsed=LifecycleHookSchema.safeParse(req.body);
+    if(!parsed.success)return reply.code(400).send({error:'Invalid lifecycle hook configuration.'});
+    const url=new URL(parsed.data.url);if(url.protocol!=='https:'||url.username||url.password)return reply.code(400).send({error:'Lifecycle webhooks must use credential-free HTTPS URLs.'});
+    const now=new Date().toISOString();const result=db.prepare('UPDATE lifecycle_hooks SET name=?,stage=?,url=?,enabled=?,updated_at=? WHERE id=?').run(parsed.data.name,parsed.data.stage,url.toString(),parsed.data.enabled?1:0,now,id);
+    if(!result.changes)return reply.code(404).send({error:'Lifecycle hook not found.'});
+    runtime=createRuntime();attachEvents(runtime);attachMcpTools(runtime);
+    return {id,...parsed.data,url:url.toString(),updated_at:now};
+  });
+  app.delete('/api/lifecycle-hooks/:id', async (req,reply) => {
+    const id=(req.params as {id:string}).id;const result=db.prepare('DELETE FROM lifecycle_hooks WHERE id=?').run(id);
+    if(!result.changes)return reply.code(404).send({error:'Lifecycle hook not found.'});
+    runtime=createRuntime();attachEvents(runtime);attachMcpTools(runtime);
+    return {deleted:true,id};
   });
   app.get('/api/settings', async () => ({ rules: settings.rules, hasApiKey: Boolean(effectiveApiKey()), modelMode: settings.modelMode ?? 'cloud', modelBaseUrl: settings.modelBaseUrl ?? '', modelName: settings.modelName ?? '', modelRuntime: settings.modelRuntime ?? null }));
   app.post('/api/local-model/connect', async (req, reply) => {
