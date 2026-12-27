@@ -90,8 +90,8 @@ export class DurableCheckpoints {
     for(const [relative,before] of Object.entries(snapshot.files)){
       const target=await safePath(this.root,relative);
       let after:string;
-      try{after=await fs.readFile(target,'utf8');}catch(error){if((error as NodeJS.ErrnoException).code==='ENOENT')after='\\\\u0000NAAZ_MISSING';else throw error;}
-      const missing='\\\\u0000NAAZ_MISSING';
+      try{after=await fs.readFile(target,'utf8');}catch(error){if((error as NodeJS.ErrnoException).code==='ENOENT')after='\\u0000NAAZ_MISSING';else throw error;}
+      const missing='\\u0000NAAZ_MISSING';
       const wasMissing=before===missing;const isMissing=after===missing;
       const status:'unchanged'|'modified'|'created'|'deleted'=wasMissing?(isMissing?'unchanged':'created'):(isMissing?'deleted':before===after?'unchanged':'modified');
       files.push({path:relative,status,before:maskSecrets(wasMissing?'':before.slice(0,20000)),after:maskSecrets(isMissing?'':after.slice(0,20000))});
