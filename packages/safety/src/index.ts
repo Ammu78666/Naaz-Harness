@@ -9,10 +9,10 @@ export const ToolPermissionSchema = z.object({ tool: z.string(), decision: z.enu
 export function decidePermission(tool: string, mode: PermissionMode, rules: Record<string, Decision> = {}): Decision {
   const rule = rules[tool] ?? "ask";
   if (rule === "deny") return "deny";
-  if (["write_file","edit_file","run_command","run_project_command","install_dependencies"].includes(tool) && mode === "read-only") return "deny";
+  if (["write_file","edit_file","run_command","run_project_command","install_dependencies","start_preview","stop_preview"].includes(tool) && mode === "read-only") return "deny";
   if (rule === "allow") return "allow";
   if (mode === "auto-read" && ["read_file","list_files","search_text","git_status","git_diff"].includes(tool)) return "allow";
-  if (mode === "auto-inside-project" && ["read_file","list_files","search_text","write_file","edit_file","run_command","run_project_command","install_dependencies","git_status","git_diff","browser_open","browser_read","browser_click_link","browser_type_search","browser_scroll","browser_close","install_github_skill","save_memory","search_memory","delegate_readonly_task"].includes(tool)) return "allow";
+  if (mode === "auto-inside-project" && ["read_file","list_files","search_text","write_file","edit_file","run_command","run_project_command","install_dependencies","start_preview","stop_preview","git_status","git_diff","browser_open","browser_read","browser_click_link","browser_type_search","browser_scroll","browser_close","install_github_skill","save_memory","search_memory","delegate_readonly_task"].includes(tool)) return "allow";
   if (mode === "auto-inside-project" && tool.startsWith("mcp_")) return "allow";
   return "ask";
 }
