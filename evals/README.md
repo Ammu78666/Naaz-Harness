@@ -7,7 +7,7 @@ The runner currently checks:
 - Parent traversal and symlink escape rejection.
 - Secret masking.
 - Durable checkpoint restore, including removal of files created after the checkpoint.
-- A bounded mock-model agent run and model lifecycle events.
+- Docker sandbox command construction, default network isolation, dropped capabilities and shell/path rejection.\n- Live-preview container construction, private internal network and loopback-only port publication.\n- A bounded mock-model agent run and model lifecycle events.
 
 These are deterministic safety and runtime smoke checks, not model-quality benchmarks. They do not measure tokens/second, latency against live providers, coding success rates, or browser task completion. Expand this suite with versioned task datasets before using it to compare models or claim quality improvements.
 
