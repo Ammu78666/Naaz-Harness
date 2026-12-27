@@ -72,8 +72,9 @@ export class DockerSandbox {
   }
 
   async startPreview(input:SandboxCommand & {port:number}):Promise<{previewId:string;url:string;status:'ready'|'starting';containerized:true}> {
-    const parsed=SandboxCommandSchema.parse(input);
-    if(!Number.isInteger(input.port)||input.port<1||input.port>65535)throw new Error('Preview port must be between 1 and 65535.');
+    const {port,...commandInput}=input;
+    const parsed=SandboxCommandSchema.parse(commandInput);
+    if(!Number.isInteger(port)||input.port<1||input.port>65535)throw new Error('Preview port must be between 1 and 65535.');
     if(parsed.network)throw new Error('Preview containers use a private internal network; outbound networking is disabled.');
     const workspace=await fs.realpath(this.root);
     const cwd=await safePath(workspace,parsed.cwd);
@@ -93,9 +94,9 @@ export class DockerSandbox {
         '--mount','type=bind,source='+workspace+',target=/workspace',
         '--workdir','/workspace/'+(relativeCwd==='.'?'':relativeCwd),
         '--user','1000:1000','--env','CI=1','--env','HOME=/tmp','--network',network,
-        '--publish','127.0.0.1::'+input.port,IMAGES[parsed.runtime],parsed.command,...parsed.args];
+        '--publish','127.0.0.1::'+port,IMAGES[parsed.runtime],parsed.command,...parsed.args];
       await run(dockerArgs,30000);
-      const published=await run(['port',container,String(input.port)+'/tcp']);
+      const published=await run(['port',container,String(port)+'/tcp']);
       const match=published.stdout.match(/127\\.0\\.0\\.1:(\\d+)/);
       if(!match)throw new Error('Docker did not publish the preview port on loopback.');
       const hostPort=Number(match[1]);
