@@ -174,30 +174,38 @@ export default function App() {
   }
 
   async function send() {
-    const prompt = value.trim();
-    if (!prompt || busy) return;
+    const prompt=value.trim();
+    if(!prompt||busy)return;
     setValue('');
-    setMessages(current => [...current, { role: 'user', content: prompt }]);
+    setMessages(current=>[...current,{role:'user',content:prompt}]);
     setBusy(true);
-    try {
-      const response = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ message: prompt, sessionId: session })
-      });
-      const data = await readJson<{ sessionId?: string; messages?: string[]; error?: string }>(response);
-      if (!response.ok) throw new Error(data.error ?? `Request failed (${response.status})`);
-      if (data.sessionId) setSession(data.sessionId);
-      const answer = data.messages?.at(-1) ?? 'Completed.';
-      setMessages(current => [...current, { role: 'assistant', content: answer }]);
-    } catch (error) {
-      setMessages(current => [...current, {
-        role: 'assistant',
-        content: `Error: ${error instanceof Error ? error.message : 'Unknown error'}`
-      }]);
-    } finally {
-      setBusy(false);
-    }
+    let streamed='';
+    let hasStreamedMessage=false;
+    try{
+      const response=await fetch('/api/chat/stream',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:prompt,sessionId:session})});
+      if(!response.ok)throw new Error((await readJson<{error?:string}>(response)).error??'Streaming request failed.');
+      if(!response.body)throw new Error('The browser did not provide a readable response stream.');
+      const reader=response.body.getReader();const decoder=new TextDecoder();let buffer='';let finalMessages:string[]=[];
+      const consume=(frame:string)=>{
+        const dataLine=frame.split(/\\r?\\n/).find(line=>line.startsWith('data:'));
+        if(!dataLine)return;
+        const event=JSON.parse(dataLine.slice(5).trim()) as {type?:string;sessionId?:string;data?:{delta?:string};error?:string;messages?:string[]};
+        if(event.sessionId)setSession(event.sessionId);
+        if(event.type==='assistant.delta'&&event.data?.delta){
+          streamed+=event.data.delta;
+          if(!hasStreamedMessage){hasStreamedMessage=true;setMessages(current=>[...current,{role:'assistant',content:event.data!.delta!}]);}
+          else setMessages(current=>{const next=[...current];const last=next.at(-1);if(last?.role==='assistant')next[next.length-1]={...last,content:streamed};return next;});
+        }else if(event.type==='done'){finalMessages=event.messages??[];}
+        else if(event.type==='error')throw new Error(event.error??'Agent run failed.');
+      };
+      while(true){const {done,value}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});let boundary=buffer.indexOf('\\n\\n');while(boundary>=0){consume(buffer.slice(0,boundary));buffer=buffer.slice(boundary+2);boundary=buffer.indexOf('\\n\\n');}}
+      buffer+=decoder.decode();if(buffer.trim())consume(buffer);
+      if(!hasStreamedMessage){const answer=finalMessages.at(-1)??'Completed.';setMessages(current=>[...current,{role:'assistant',content:answer}]);}
+    }catch(error){
+      const message='Error: '+(error instanceof Error?error.message:'Unknown error');
+      if(hasStreamedMessage)setMessages(current=>{const next=[...current];const last=next.at(-1);if(last?.role==='assistant')next[next.length-1]={...last,content:streamed+'\\n\\n'+message};return next;});
+      else setMessages(current=>[...current,{role:'assistant',content:message}]);
+    }finally{setBusy(false);}
   }
 
   const title = page === 'chat' ? 'Project chat' : page === 'tools' ? 'Tools & terminal' : page === 'runs' ? 'Runs & events' : page === 'plugins' ? 'MCP server connections' : page === 'skills' ? 'Skills library' : page === 'memory' ? 'Agent memory' : 'Rules & API key';
