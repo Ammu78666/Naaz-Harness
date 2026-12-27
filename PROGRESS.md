@@ -30,7 +30,7 @@ Updated: 2026-12-28
 - Interactive provider OAuth flows and a vendor-maintained provider pricing catalogue. Cost estimation still requires explicitly configured rates.
 - Multi-user identity, roles, account management and per-user data isolation.
 - Full browser E2E coverage and automated scoring for the broader coding-task benchmark remain incomplete. The live model smoke evaluator covers only a small deterministic subset. No vendor pricing is bundled and no cost is inferred by default.
-- Full interactive browser/computer use: authenticated browser profiles, advanced downloads and browser end-to-end test coverage remain incomplete. A constrained form submit tool now supports same-origin GET/POST forms with visible text inputs, textareas and selects; cross-origin, password and file forms are blocked. Screenshots are available for public Moli pages.
+- Full interactive browser/computer use: authenticated browser profiles and browser end-to-end test coverage remain incomplete. A constrained form submit tool supports same-origin GET/POST forms with visible text inputs, textareas and selects; cross-origin, password and file forms are blocked. Public-page downloads are saved to a new project-contained path with URL revalidation and a streaming 25 MB cap. Screenshots are available for public Moli pages.
 - Full multi-agent planning/orchestration and parallel task scheduling remain incomplete. Scoped implementation delegates are available, but the main agent must assign tasks and coordinate their order.
 - Autonomous self-modification. Daily CI detects regressions, but code changes remain task-driven and must pass verification.
 
