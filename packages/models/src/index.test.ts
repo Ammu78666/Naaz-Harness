@@ -61,4 +61,32 @@ describe('model adapter configuration',()=>{
     await expect(adapter.complete({messages:[{role:'user',content:'hello'}]})).rejects.toThrow('Model returned invalid JSON (HTTP 200)');
   });
 
+  it('uses the native Anthropic Messages API and maps tool-use blocks',async()=>{
+    const fetchMock=vi.fn().mockResolvedValue(new Response(JSON.stringify({content:[{type:'text',text:'Working'},{type:'tool_use',id:'tool-1',name:'read_file',input:{path:'README.md'}}],stop_reason:'tool_use'}),{status:200}));
+    vi.stubGlobal('fetch',fetchMock);
+    const adapter=createModelAdapter({provider:'anthropic',baseUrl:'https://api.anthropic.com',model:'claude-test',apiKey:'anthropic-test',timeoutMs:1000});
+    const reply=await adapter.complete({messages:[{role:'system',content:'Be safe'},{role:'user',content:'Read README'}],tools:[{name:'read_file',description:'Read a file',parameters:{type:'object'}}]});
+    expect(reply.content).toBe('Working');
+    expect(reply.toolCalls).toEqual([{id:'tool-1',name:'read_file',arguments:'{"path":"README.md"}'}]);
+    const [url,request]=fetchMock.mock.calls[0] as [string,RequestInit];
+    expect(url).toBe('https://api.anthropic.com/v1/messages');
+    expect((request.headers as Record<string,string>)['x-api-key']).toBe('anthropic-test');
+    const body=JSON.parse(String(request.body));
+    expect(body.system).toBe('Be safe');
+    expect(body.tools[0].input_schema).toEqual({type:'object'});
+  });
+  it('uses the native Gemini generateContent API and maps function calls',async()=>{
+    const fetchMock=vi.fn().mockResolvedValue(new Response(JSON.stringify({candidates:[{content:{parts:[{text:'Checking'},{functionCall:{name:'list_files',args:{path:'.'}}}]},finishReason:'STOP'}]}),{status:200}));
+    vi.stubGlobal('fetch',fetchMock);
+    const adapter=createModelAdapter({provider:'gemini',baseUrl:'https://generativelanguage.googleapis.com/v1beta',model:'gemini-test',apiKey:'gemini-test',timeoutMs:1000});
+    const reply=await adapter.complete({messages:[{role:'system',content:'Be safe'},{role:'user',content:'List files'}],tools:[{name:'list_files',description:'List files',parameters:{type:'object'}}]});
+    expect(reply.content).toBe('Checking');
+    expect(reply.toolCalls[0]).toMatchObject({name:'list_files',arguments:'{"path":"."}'});
+    const [url,request]=fetchMock.mock.calls[0] as [string,RequestInit];
+    expect(url).toContain('/models/gemini-test:generateContent?key=gemini-test');
+    const body=JSON.parse(String(request.body));
+    expect(body.systemInstruction.parts[0].text).toBe('Be safe');
+    expect(body.tools[0].functionDeclarations[0].name).toBe('list_files');
+  });
+
 });
