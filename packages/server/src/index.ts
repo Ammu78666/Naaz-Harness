@@ -252,13 +252,15 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     };
     let modelFile:string|undefined;
     try{modelFile=findModelFile();}catch(error){diagnostics.push(error instanceof Error?error.message:String(error));}
+    let installedModelKey='';
+    try{installedModelKey=findLmsEntry(await runCli(lmsCommand,['ls','--json'],20000));}catch(error){diagnostics.push('LM Studio model inventory: '+(error instanceof Error?error.message:String(error)));}
     const lmUrl='http://127.0.0.1:1234/v1';
     let lm=await probe(lmUrl+'/models');
     if(!lm){
       try{await runCli(lmsCommand,['server','start','--port','1234'],25000);}catch(error){diagnostics.push('LM Studio server start: '+(error instanceof Error?error.message:String(error)));}
       for(let i=0;i<20&&!lm;i++){await wait(1000);lm=await probe(lmUrl+'/models');}
     }
-    if(modelFile){
+    if(modelFile&&!installedModelKey){
       try{
         const repoName='naaz/'+parsed.data.modelName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,64);
         await runCli(lmsCommand,['import',modelFile,'--user-repo',repoName,'--copy','-y'],180000);
@@ -275,7 +277,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
         if(!modelFile)diagnostics.push('No matching GGUF file was found in Downloads, Desktop, Documents, .lmstudio/models, models, AI or LLM. Enter its full path in Settings.');
         try{
           const listing=await runCli(lmsCommand,['ls','--json'],20000);
-          let modelKey=findLmsEntry(listing);
+          let modelKey=installedModelKey||findLmsEntry(listing);
           if(!modelKey){
             const plain=await runCli(lmsCommand,['ls'],20000);
             if(normalized(plain).includes(wanted))modelKey=parsed.data.modelName;
