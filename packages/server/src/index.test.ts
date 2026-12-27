@@ -6,6 +6,21 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const config={provider:'openai-compatible',baseUrl:'http://127.0.0.1:1/v1',model:'test'};
 describe('HTTP server',()=>{
+  it('loads bundled project skills and exposes them through the skills API',async()=>{
+    const root=mkdtempSync(join(tmpdir(),'naaz-bundled-skills-'));
+    try{
+      const skillsDir=join(root,'skills');
+      const {mkdirSync}=await import('node:fs');
+      mkdirSync(skillsDir,{recursive:true});
+      writeFileSync(join(skillsDir,'software-builder.md'),'---\nname: software-builder\ndescription: Build complete software projects.\n---\nUse a real implementation workflow.','utf8');
+      const app=await buildServer({root,databasePath:':memory:',modelConfig:config});
+      const response=await app.inject({method:'GET',url:'/api/skills'});
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual(expect.arrayContaining([expect.objectContaining({name:'software-builder',content:expect.stringContaining('real implementation workflow')})]));
+      await app.close();
+    }finally{rmSync(root,{recursive:true,force:true});}
+  });
+
   it('rejects unsupported chat modes rather than silently accepting them',async()=>{
     const root=mkdtempSync(join(tmpdir(),'naaz-chat-mode-'));
     try{
