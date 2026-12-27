@@ -6,7 +6,7 @@ export type ToolCall = { id: string; name: string; arguments: string };
 export type ModelReply = { content: string; toolCalls: ToolCall[]; finishReason: string };
 export interface ModelAdapter { complete(input: { messages: ChatMessage[]; tools?: ToolSpec[]; signal?: AbortSignal }): Promise<ModelReply>; }
 export const ModelConfigSchema = z.object({
-  provider:z.enum(['openai-compatible','ollama']),
+  provider:z.enum(['openai-compatible','ollama','anthropic','gemini']),
   baseUrl:z.string().url(),
   model:z.string().min(1),
   fallbackModels:z.array(z.string().trim().min(1)).default([]),
@@ -16,36 +16,85 @@ export const ModelConfigSchema = z.object({
 export type ModelConfig = z.input<typeof ModelConfigSchema>;
 type ResolvedModelConfig = z.output<typeof ModelConfigSchema>;
 
-/** Parse comma-separated OpenRouter model IDs from NAAZ_FALLBACK_MODELS. */
 export function parseFallbackModels(value?: string): string[] {
   return [...new Set((value ?? '').split(',').map(model => model.trim()).filter(Boolean))];
+}
+
+function normalizeMessages(messages:ChatMessage[]) {
+  const system=messages.filter(m=>m.role==='system').map(m=>m.content).join('\\n\\n');
+  const converted=messages.filter(m=>m.role!=='system').map(m=>({role:m.role==='assistant'?'assistant':'user',content:m.content}));
+  return {system,converted};
+}
+function parseOpenAIToolCalls(value:unknown):ToolCall[] {
+  if(!Array.isArray(value))return [];
+  return value.flatMap((item):ToolCall[]=>{
+    if(!item||typeof item!=='object')return [];
+    const call=item as {id?:unknown;function?:{name?:unknown;arguments?:unknown}};
+    if(typeof call.id!=='string'||typeof call.function?.name!=='string')return [];
+    return [{id:call.id,name:call.function.name,arguments:typeof call.function.arguments==='string'?call.function.arguments:'{}'}];
+  });
+}
+async function requestJson(url:string,init:RequestInit,timeoutMs:number,signal?:AbortSignal):Promise<Record<string,unknown>> {
+  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),timeoutMs);
+  const abort=()=>controller.abort();signal?.addEventListener('abort',abort,{once:true});
+  try {
+    const response=await fetch(url,{...init,signal:controller.signal});
+    const body=await response.text();
+    if(!response.ok)throw new Error('Model request failed ('+response.status+'): '+body.slice(0,500));
+    if(!body.trim())throw new Error('Model returned an empty response (HTTP '+response.status+').');
+    try{return JSON.parse(body) as Record<string,unknown>;}catch{throw new Error('Model returned invalid JSON (HTTP '+response.status+'): '+body.slice(0,300));}
+  } finally {clearTimeout(timer);signal?.removeEventListener('abort',abort);}
 }
 
 export class OpenAICompatibleAdapter implements ModelAdapter {
   constructor(readonly config: ResolvedModelConfig) {}
   async complete(input:{messages:ChatMessage[];tools?:ToolSpec[];signal?:AbortSignal}):Promise<ModelReply> {
-    const controller = new AbortController();
-    const timer = setTimeout(()=>controller.abort(), this.config.timeoutMs);
-    const abort = () => controller.abort(); input.signal?.addEventListener('abort', abort, {once:true});
-    try {
-      const routing = this.config.fallbackModels.length
-        ? {models:[this.config.model,...this.config.fallbackModels]}
-        : {model:this.config.model};
-      const response = await fetch(`${this.config.baseUrl.replace(/\/$/,'')}/chat/completions`, {
-        method:'POST',
-        headers:{'content-type':'application/json', ...(this.config.apiKey?{authorization:`Bearer ${this.config.apiKey}`}:{})},
-        body:JSON.stringify({...routing,messages:input.messages, ...(input.tools?.length?{tools:input.tools.map(t=>({type:'function',function:{name:t.name,description:t.description,parameters:t.parameters}}))}:{}),tool_choice:'auto'}),
-        signal:controller.signal
-      });
-      if(!response.ok) throw new Error(`Model request failed (${response.status}): ${(await response.text()).slice(0,500)}`);
-      const responseBody = await response.text();
-      if (!responseBody.trim()) throw new Error(`Model returned an empty response (HTTP ${response.status}). Check the model provider endpoint and API key.`);
-      let data: {choices?:Array<{message?:{content?:string|null;tool_calls?:Array<{id:string;function:{name:string;arguments:string}}>};finish_reason?:string}>};
-      try { data = JSON.parse(responseBody) as typeof data; }
-      catch { throw new Error(`Model returned invalid JSON (HTTP ${response.status}): ${responseBody.slice(0,300)}`); }
-      const choice=data.choices?.[0]; if(!choice?.message) throw new Error('Model response contained no chat message.');
-      return {content:choice.message.content??'',toolCalls:(choice.message.tool_calls??[]).map(c=>({id:c.id,name:c.function.name,arguments:c.function.arguments})),finishReason:choice.finish_reason??'stop'};
-    } finally {clearTimeout(timer);input.signal?.removeEventListener('abort',abort);}
+    const routing=this.config.fallbackModels.length?{models:[this.config.model,...this.config.fallbackModels]}:{model:this.config.model};
+    const data=await requestJson(this.config.baseUrl.replace(/\\/$/,'')+'/chat/completions',{
+      method:'POST',headers:{'content-type':'application/json',...(this.config.apiKey?{authorization:'Bearer '+this.config.apiKey}:{})},
+      body:JSON.stringify({...routing,messages:input.messages,...(input.tools?.length?{tools:input.tools.map(t=>({type:'function',function:{name:t.name,description:t.description,parameters:t.parameters}}))}:{}),tool_choice:'auto'})
+    },this.config.timeoutMs,input.signal);
+    const choices=data.choices as Array<{message?:{content?:string|null;tool_calls?:unknown};finish_reason?:string}>|undefined;
+    const choice=choices?.[0];if(!choice?.message)throw new Error('Model response contained no chat message.');
+    return {content:choice.message.content??'',toolCalls:parseOpenAIToolCalls(choice.message.tool_calls),finishReason:choice.finish_reason??'stop'};
   }
 }
-export function createModelAdapter(config:ModelConfig):ModelAdapter { return new OpenAICompatibleAdapter(ModelConfigSchema.parse(config)); }
+
+export class AnthropicAdapter implements ModelAdapter {
+  constructor(readonly config:ResolvedModelConfig){}
+  async complete(input:{messages:ChatMessage[];tools?:ToolSpec[];signal?:AbortSignal}):Promise<ModelReply>{
+    const normalized=normalizeMessages(input.messages);
+    const tools=(input.tools??[]).map(tool=>({name:tool.name,description:tool.description,input_schema:tool.parameters}));
+    const data=await requestJson(this.config.baseUrl.replace(/\\/$/,'')+'/v1/messages',{
+      method:'POST',headers:{'content-type':'application/json','x-api-key':this.config.apiKey??'','anthropic-version':'2023-06-01'},
+      body:JSON.stringify({model:this.config.model,max_tokens:8192,...(normalized.system?{system:normalized.system}:{}),messages:normalized.converted,...(tools.length?{tools}: {})})
+    },this.config.timeoutMs,input.signal);
+    const blocks=data.content as Array<{type?:string;text?:string;id?:string;name?:string;input?:unknown}>|undefined;
+    const content=(blocks??[]).filter(b=>b.type==='text').map(b=>b.text??'').join('');
+    const toolCalls=(blocks??[]).filter(b=>b.type==='tool_use'&&b.id&&b.name).map(b=>({id:b.id!,name:b.name!,arguments:JSON.stringify(b.input??{})}));
+    return {content,toolCalls,finishReason:String(data.stop_reason??'stop')};
+  }
+}
+
+export class GeminiAdapter implements ModelAdapter {
+  constructor(readonly config:ResolvedModelConfig){}
+  async complete(input:{messages:ChatMessage[];tools?:ToolSpec[];signal?:AbortSignal}):Promise<ModelReply>{
+    const normalized=normalizeMessages(input.messages);
+    const contents=normalized.converted.map(message=>({role:message.role==='assistant'?'model':'user',parts:[{text:message.content}]}));
+    const tools=(input.tools??[]).length?[{functionDeclarations:(input.tools??[]).map(tool=>({name:tool.name,description:tool.description,parameters:tool.parameters}))}]:undefined;
+    const url=this.config.baseUrl.replace(/\\/$/,'')+'/models/'+encodeURIComponent(this.config.model)+':generateContent'+(this.config.apiKey?'?key='+encodeURIComponent(this.config.apiKey):'');
+    const data=await requestJson(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...(normalized.system?{systemInstruction:{parts:[{text:normalized.system}]}}:{}),contents,...(tools?{tools}: {})})},this.config.timeoutMs,input.signal);
+    const candidates=data.candidates as Array<{content?:{parts?:Array<{text?:string;functionCall?:{name?:string;args?:unknown}}>};finishReason?:string}>|undefined;
+    const parts=candidates?.[0]?.content?.parts??[];
+    const content=parts.map(p=>p.text??'').filter(Boolean).join('');
+    const toolCalls=parts.flatMap((p,index)=>p.functionCall?.name?[{id:'gemini-'+index+'-'+Date.now(),name:p.functionCall.name,arguments:JSON.stringify(p.functionCall.args??{})}]:[]);
+    return {content,toolCalls,finishReason:candidates?.[0]?.finishReason??'stop'};
+  }
+}
+
+export function createModelAdapter(config:ModelConfig):ModelAdapter {
+  const parsed=ModelConfigSchema.parse(config);
+  if(parsed.provider==='anthropic')return new AnthropicAdapter(parsed);
+  if(parsed.provider==='gemini')return new GeminiAdapter(parsed);
+  return new OpenAICompatibleAdapter(parsed);
+}
