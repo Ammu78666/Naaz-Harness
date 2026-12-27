@@ -225,10 +225,28 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
   };
   const lifecycleStages = ['beforeRun','afterRun','beforeModel','afterModel','beforeTool','afterTool','onError'] as const;
   const LifecycleHookSchema = z.object({ name:z.string().trim().min(1).max(80), stage:z.enum(lifecycleStages), url:z.string().url(), enabled:z.boolean().default(true) });
-  const isPublicAddress = (address:string) => {
-    const version=isIP(address);
-    if(version===4){const p=address.split('.').map(Number);return !(p[0]===0||p[0]===10||p[0]===127||(p[0]===100&&p[1]>=64&&p[1]<=127)||(p[0]===169&&p[1]===254)||(p[0]===172&&p[1]>=16&&p[1]<=31||(p[0]===192&&(p[1]===0||p[1]===168||p[1]===2))||(p[0]===198&&(p[1]===18||p[1]===19||p[1]===51))||(p[0]===203&&p[1]===0&&p[2]===113)||p[0]>=224);}
-    if(version===6){const a=address.toLowerCase();if(a.startsWith('::ffff:'))return false;return (a.startsWith('2')||a.startsWith('3'))&&!a.startsWith('2001:db8:');}
+  const isPublicAddress = (address: string): boolean => {
+    const version = isIP(address);
+    if (version === 4) {
+      const [a, b, c] = address.split('.').map(Number);
+      if (![a, b, c].every(Number.isInteger)) return false;
+      const blocked =
+        a === 0 || a === 10 || a === 127 || a >= 224 ||
+        (a === 100 && b >= 64 && b <= 127) ||
+        (a === 169 && b === 254) ||
+        (a === 172 && b >= 16 && b <= 31) ||
+        (a === 192 && (b === 0 || b === 168) ) ||
+        (a === 192 && b === 0 && c === 2) ||
+        (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) ||
+        (a === 203 && b === 0 && c === 113);
+      return !blocked;
+    }
+    if (version === 6) {
+      const normalized = address.toLowerCase();
+      if (normalized.startsWith('::ffff:')) return false;
+      const first = parseInt(normalized.split(':')[0] || '0', 16);
+      return (first & 0xe000) === 0x2000 && !normalized.startsWith('2001:db8:');
+    }
     return false;
   };
   const dispatchLifecycleWebhook = async (urlValue:string,payload:unknown) => {
