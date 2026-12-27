@@ -17,10 +17,10 @@ Updated: 2026-12-26
 
 ## Not implemented
 - Anthropic-native and Google Gemini adapters; streaming token transport.
-- Durable memory retrieval/compaction, memory update/deletion UI, helper agents, MCP client, hooks, and live OAuth/plugin lifecycle. Markdown skills are now installable and loaded as agent guidance.
+- Memory summarization, automatic fact extraction, deduplication and compaction; helper agents; lifecycle hooks; and live OAuth flows. SQLite memory CRUD and bounded retrieval are implemented. Markdown skills are installable and loaded as agent guidance; MCP client connections are implemented.
 - Durable file checkpoints, reviewable diff/patch approval UI, and rollback controls.
 - Authenticated multi-user API, rate limiting, origin/CSRF policy, and production deployment hardening.
-- Browser E2E tests, evaluation datasets/runner, comprehensive observability, and a full interactive browser terminal.
+- Browser E2E tests, executable evaluation datasets/runner, comprehensive latency/token/cost observability, and a full interactive browser terminal.
 - Full interactive browser/computer use (screenshots, arbitrary form submission, authenticated browser profiles, and advanced downloads) and multi-agent orchestration. Moli's bounded public research browser is implemented.
 - Autonomous self-modification. Daily CI can detect regressions, but code changes remain task-driven and must pass verification.
 
