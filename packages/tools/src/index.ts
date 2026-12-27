@@ -24,6 +24,7 @@ export const ToolSchemas = {
  browser_read:z.object({}),
  browser_click_link:z.object({selector:z.string().min(1).max(500)}),
  browser_type_search:z.object({selector:z.string().min(1).max(500),text:z.string().max(1000)}),
+ browser_submit_form:z.object({formSelector:z.string().min(1).max(500),fields:z.record(z.string().min(1).max(500),z.string().max(2000)).refine(fields=>Object.keys(fields).length>=1&&Object.keys(fields).length<=20),submitSelector:z.string().min(1).max(500).optional()}),
  browser_scroll:z.object({direction:z.enum(['up','down']),pixels:z.number().int().min(1).max(2000)}),
  browser_close:z.object({}),
  browser_screenshot:z.object({fullPage:z.boolean().optional()}),
@@ -68,6 +69,7 @@ export class ProjectTools {
  async browser_read() { return this.browser.read(); }
  async browser_click_link(input:{selector:string}) { return this.browser.clickLink(ToolSchemas.browser_click_link.parse(input)); }
  async browser_type_search(input:{selector:string;text:string}) { return this.browser.typeSearch(ToolSchemas.browser_type_search.parse(input)); }
+ async browser_submit_form(input:unknown) { return this.browser.submitForm(ToolSchemas.browser_submit_form.parse(input)); }
  async browser_scroll(input:{direction:'up'|'down';pixels:number}) { return this.browser.scroll(ToolSchemas.browser_scroll.parse(input)); }
  async browser_close() { return this.browser.close(); }
  async browser_screenshot(input:{fullPage?:boolean}={}) { return this.browser.screenshot({fullPage:input.fullPage??false}); }
