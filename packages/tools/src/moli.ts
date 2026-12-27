@@ -148,6 +148,40 @@ export class MoliBrowser {
     return { url: page.url(), filled: true, submitted: false };
   }
 
+  async submitForm(input:{formSelector:string;fields:Record<string,string>;submitSelector?:string}) {
+    if(!input.formSelector.trim()||input.formSelector.length>500)throw new Error('A CSS form selector of at most 500 characters is required.');
+    const entries=Object.entries(input.fields);if(!entries.length||entries.length>20)throw new Error('Provide between 1 and 20 form fields.');
+    if(entries.some(([selector,value])=>!selector.trim()||selector.length>500||value.length>2000))throw new Error('Form selectors are limited to 500 characters and field values to 2,000 characters.');
+    const page=await this.currentPage();
+    const form=page.locator(input.formSelector).first();
+    const details=await form.evaluate(element=>{
+      if(!(element instanceof HTMLFormElement))throw new Error('The selected element is not a form.');
+      const sensitive=Array.from(element.elements).some(control=>control instanceof HTMLInputElement&&['password','file'].includes(control.type));
+      return {action:new URL(element.action||location.href,location.href).toString(),origin:location.origin,method:element.method.toUpperCase(),target:element.target,sensitive};
+    });
+    const action=validateBrowserUrl(details.action);
+    if(new URL(action).origin!==details.origin)throw new Error('Cross-origin form submission is blocked.');
+    if(!['GET','POST'].includes(details.method)||details.target&&details.target!=='_self'||details.sensitive)throw new Error('Only same-origin GET/POST forms without password or file inputs can be submitted.');
+    for(const [selector,value] of entries){
+      const locator=form.locator(selector).first();
+      const kind=await locator.evaluate(element=>{
+        if(element instanceof HTMLInputElement){if(['text','search','email','url','tel','number'].includes(element.type)&&!element.disabled&&!element.readOnly&&element.getClientRects().length)return 'input';return 'blocked';}
+        if(element instanceof HTMLTextAreaElement&&!element.disabled&&!element.readOnly&&element.getClientRects().length)return 'textarea';
+        if(element instanceof HTMLSelectElement&&!element.disabled&&element.getClientRects().length)return 'select';
+        return 'blocked';
+      });
+      if(kind==='blocked')throw new Error('Form filling is restricted to visible text inputs, textareas and selects.');
+      if(kind==='select')await locator.selectOption(value);else await locator.fill(value);
+    }
+    if(input.submitSelector){
+      const submit=form.locator(input.submitSelector).first();
+      const allowed=await submit.evaluate(element=>element instanceof HTMLButtonElement?element.type==='submit':element instanceof HTMLInputElement&&element.type==='submit');
+      if(!allowed)throw new Error('The submit selector must identify a submit button inside the selected form.');
+      await submit.click();
+    }else await form.evaluate(element=>(element as HTMLFormElement).requestSubmit());
+    await page.waitForLoadState('domcontentloaded',{timeout:15000}).catch(()=>undefined);
+    return this.read();
+  }
   async scroll(input: { direction: 'up' | 'down'; pixels: number }) {
     const page = await this.currentPage();
     const pixels = Math.min(2000, Math.max(1, input.pixels));
