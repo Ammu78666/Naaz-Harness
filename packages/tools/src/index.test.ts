@@ -49,3 +49,10 @@ it('validates bounded browser form submissions',()=>{
  const tooMany=Object.fromEntries(Array.from({length:21},(_,i)=>['input[name="f'+i+'"]','x']));
  expect(()=>ToolSchemas.browser_submit_form.parse({formSelector:'form',fields:tooMany})).toThrow();
 });
+
+it('validates bounded project-relative browser download requests',()=>{
+ const parsed=ToolSchemas.browser_download.parse({selector:'a.download',path:'artifacts/report.pdf'});
+ expect(parsed.path).toBe('artifacts/report.pdf');
+ expect(()=>ToolSchemas.browser_download.parse({selector:'',path:'x'})).toThrow();
+ expect(()=>ToolSchemas.browser_download.parse({selector:'a',path:'x'.repeat(501)})).toThrow();
+});
