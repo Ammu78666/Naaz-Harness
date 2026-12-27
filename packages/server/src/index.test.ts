@@ -6,6 +6,16 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const config={provider:'openai-compatible',baseUrl:'http://127.0.0.1:1/v1',model:'test'};
 describe('HTTP server',()=>{
+  it('rejects unsupported chat modes rather than silently accepting them',async()=>{
+    const root=mkdtempSync(join(tmpdir(),'naaz-chat-mode-'));
+    try{
+      const app=await buildServer({root,databasePath:':memory:',modelConfig:config});
+      const response=await app.inject({method:'POST',url:'/api/chat',payload:{message:'hello',mode:'magic'}});
+      expect(response.statusCode).toBe(400);
+      await app.close();
+    }finally{rmSync(root,{recursive:true,force:true});}
+  });
+
   it('exposes health endpoint',async()=>{
     const app=await buildServer({root:process.cwd(),databasePath:':memory:',modelConfig:config});
     const response=await app.inject({method:'GET',url:'/health'});
