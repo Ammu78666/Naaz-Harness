@@ -18,6 +18,8 @@ export const ToolSchemas = {
  run_command:z.object({command:z.string().min(1).max(300)}),
  run_project_command:SandboxCommandSchema,
  install_dependencies:z.object({manager:z.enum(['npm','pnpm','yarn','pip']),runtime:z.enum(['node','python']).optional(),cwd:z.string().max(500).optional(),timeoutMs:z.number().int().min(1000).max(300000).optional()}),
+ start_preview:z.object({command:z.string().trim().min(1).max(120),args:z.array(z.string().max(2000)).max(80).default([]),cwd:z.string().max(500).default('.'),runtime:z.enum(['node','python']).default('node'),timeoutMs:z.number().int().min(1000).max(300000).default(20000),port:z.number().int().min(1).max(65535).default(5173)}),
+ stop_preview:z.object({previewId:z.string().min(4).max(40)}),
  browser_open:z.object({url:z.string().url()}),
  browser_read:z.object({}),
  browser_click_link:z.object({selector:z.string().min(1).max(500)}),
@@ -60,6 +62,8 @@ export class ProjectTools {
  async run_command(command:string,approved:boolean) {if(!approved)throw new Error("Command requires explicit approval."); const safeCommands=new Set(["pnpm typecheck","pnpm test","pnpm build","git status --short","git diff --check","git diff --stat","node --version","pnpm --version"]); if(!safeCommands.has(command.trim()))throw new Error("Command is not in the Naaz safe command allowlist."); const parts=command.trim().split(/\s+/); const {stdout,stderr}=await execFileAsync(parts[0]!,parts.slice(1),{cwd:this.root,timeout:120000,maxBuffer:2*1024*1024,env:{...process.env,CI:"1"}}); return cap(stdout+"\n"+stderr);}
  async run_project_command(input:unknown) { return this.sandbox.run(SandboxCommandSchema.parse(input)); }
  async install_dependencies(input:unknown) { const parsed=ToolSchemas.install_dependencies.parse(input); return this.sandbox.installDependencies({manager:parsed.manager,...(parsed.runtime?{runtime:parsed.runtime}:{}),...(parsed.cwd?{cwd:parsed.cwd}:{}),...(parsed.timeoutMs?{timeoutMs:parsed.timeoutMs}:{})}); }
+ async start_preview(input:unknown) { const parsed=ToolSchemas.start_preview.parse(input); return this.sandbox.startPreview({...parsed,network:false}); }
+ async stop_preview(input:unknown) { const parsed=ToolSchemas.stop_preview.parse(input); return this.sandbox.stopPreview(parsed.previewId); }
  async browser_open(input:{url:string}) { return this.browser.open(ToolSchemas.browser_open.parse(input)); }
  async browser_read() { return this.browser.read(); }
  async browser_click_link(input:{selector:string}) { return this.browser.clickLink(ToolSchemas.browser_click_link.parse(input)); }
@@ -67,5 +71,5 @@ export class ProjectTools {
  async browser_scroll(input:{direction:'up'|'down';pixels:number}) { return this.browser.scroll(ToolSchemas.browser_scroll.parse(input)); }
  async browser_close() { return this.browser.close(); }
  async browser_screenshot(input:{fullPage?:boolean}={}) { return this.browser.screenshot({fullPage:input.fullPage??false}); }
- async dispose() { await this.browser.dispose(); }
+ async dispose() { await this.sandbox.stopAllPreviews(); await this.browser.dispose(); }
 }
