@@ -1,11 +1,11 @@
 import {describe,it,expect,vi,afterEach} from 'vitest';
 afterEach(()=>vi.unstubAllGlobals());
-import {buildServer} from './index.js';
+import {buildServer,isAllowedWebSocketOrigin} from './index.js';
 import {mkdtempSync,mkdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const config={provider:'openai-compatible',baseUrl:'http://127.0.0.1:1/v1',model:'test'};
-describe('HTTP server',()=>{
+describe('WebSocket origin policy',()=>{\n  it('allows local dashboard origins, configured trusted origins and non-browser clients',()=>{expect(isAllowedWebSocketOrigin(undefined)).toBe(true);expect(isAllowedWebSocketOrigin('http://localhost:5173')).toBe(true);expect(isAllowedWebSocketOrigin('https://dashboard.example.com','https://dashboard.example.com')).toBe(true);expect(isAllowedWebSocketOrigin('https://attacker.example','https://dashboard.example.com')).toBe(false);});\n});\n\ndescribe('HTTP server',()=>{
   it('loads bundled project skills and exposes them through the skills API',async()=>{
     const root=mkdtempSync(join(tmpdir(),'naaz-bundled-skills-'));
     try{
