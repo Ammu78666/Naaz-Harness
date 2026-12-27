@@ -131,7 +131,7 @@ describe('model adapter configuration',()=>{
       {type:'content_block_delta',index:1,delta:{type:'input_json_delta',partial_json:'{"path":"README.md"}'}},
       {type:'message_delta',delta:{stop_reason:'tool_use'},usage:{output_tokens:6}}
     ];
-    const body=events.map(event=>'event: '+event.type+'\\ndata: '+JSON.stringify(event)+'\\n\\n').join('');
+    const body=events.map(event=>'event: '+event.type+'\ndata: '+JSON.stringify(event)+'\n\n').join('');
     const fetchMock=vi.fn().mockResolvedValue(new Response(body,{status:200,headers:{'content-type':'text/event-stream'}}));
     vi.stubGlobal('fetch',fetchMock);
     const adapter=createModelAdapter({provider:'anthropic',baseUrl:'https://api.anthropic.com',model:'claude-test',apiKey:'test',timeoutMs:1000});
@@ -148,8 +148,8 @@ describe('model adapter configuration',()=>{
 
   it('streams native Gemini text and function calls',async()=>{
     const body=[
-      'data: '+JSON.stringify({candidates:[{content:{parts:[{text:'Live '}]}}]})+'\\n\\n',
-      'data: '+JSON.stringify({candidates:[{content:{parts:[{text:'answer'},{functionCall:{name:'list_files',args:{path:'.'}}}]},finishReason:'STOP'}],usageMetadata:{promptTokenCount:8,candidatesTokenCount:5,totalTokenCount:13}})+'\\n\\n'
+      'data: '+JSON.stringify({candidates:[{content:{parts:[{text:'Live '}]}}]})+'\n\n',
+      'data: '+JSON.stringify({candidates:[{content:{parts:[{text:'answer'},{functionCall:{name:'list_files',args:{path:'.'}}}]},finishReason:'STOP'}],usageMetadata:{promptTokenCount:8,candidatesTokenCount:5,totalTokenCount:13}})+'\n\n'
     ].join('');
     const fetchMock=vi.fn().mockResolvedValue(new Response(body,{status:200,headers:{'content-type':'text/event-stream'}}));
     vi.stubGlobal('fetch',fetchMock);
