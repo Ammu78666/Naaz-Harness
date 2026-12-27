@@ -250,24 +250,29 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       }catch{/* Older CLI output is handled by the plain-text fallback. */}
       return '';
     };
+    let modelFile:string|undefined;
+    try{modelFile=findModelFile();}catch(error){diagnostics.push(error instanceof Error?error.message:String(error));}
     const lmUrl='http://127.0.0.1:1234/v1';
     let lm=await probe(lmUrl+'/models');
     if(!lm){
       try{await runCli(lmsCommand,['server','start','--port','1234'],25000);}catch(error){diagnostics.push('LM Studio server start: '+(error instanceof Error?error.message:String(error)));}
       for(let i=0;i<20&&!lm;i++){await wait(1000);lm=await probe(lmUrl+'/models');}
     }
+    if(modelFile){
+      try{
+        const repoName='naaz/'+parsed.data.modelName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,64);
+        await runCli(lmsCommand,['import',modelFile,'--user-repo',repoName,'--copy','-y'],180000);
+        diagnostics.push('Imported GGUF into LM Studio: '+basename(modelFile));
+      }catch(error){diagnostics.push('LM Studio GGUF import: '+(error instanceof Error?error.message:String(error)));}
+      if(!lm){
+        try{await runCli(lmsCommand,['server','start','--port','1234'],25000);}catch(error){diagnostics.push('LM Studio server start after import: '+(error instanceof Error?error.message:String(error)));}
+        for(let i=0;i<20&&!lm;i++){await wait(1000);lm=await probe(lmUrl+'/models');}
+      }
+    }
     if(lm){
       let match=lm.data?.find(item=>item.id&&(normalized(item.id).includes(wanted)||wanted.includes(normalized(item.id))));
       if(!match){
-        let modelFile:string|undefined;
-        try{modelFile=findModelFile();}catch(error){diagnostics.push(error instanceof Error?error.message:String(error));}
-        if(modelFile){
-          try{
-            const repoName='naaz/'+parsed.data.modelName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,64);
-            await runCli(lmsCommand,['import',modelFile,'--user-repo',repoName,'--copy','-y'],180000);
-            diagnostics.push('Imported GGUF into LM Studio: '+basename(modelFile));
-          }catch(error){diagnostics.push('LM Studio GGUF import: '+(error instanceof Error?error.message:String(error)));}
-        } else diagnostics.push('No matching GGUF file was found in Downloads, Desktop, Documents, .lmstudio/models, models, AI or LLM. You can enter its full path in Settings.');
+        if(!modelFile)diagnostics.push('No matching GGUF file was found in Downloads, Desktop, Documents, .lmstudio/models, models, AI or LLM. Enter its full path in Settings.');
         try{
           const listing=await runCli(lmsCommand,['ls','--json'],20000);
           let modelKey=findLmsEntry(listing);
