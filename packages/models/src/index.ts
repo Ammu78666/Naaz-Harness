@@ -55,7 +55,7 @@ async function requestEventStream(url:string,init:RequestInit,timeoutMs:number,s
     if(!response.body)throw new Error('Model provider did not return a readable event stream.');
     const reader=response.body.getReader();const decoder=new TextDecoder();let buffer='';
     const consume=(line:string)=>{const trimmed=line.trim();if(!trimmed.startsWith('data:'))return;const data=trimmed.slice(5).trim();if(!data||data==='[DONE]')return;try{onEvent(JSON.parse(data) as Record<string,unknown>);}catch{throw new Error('Model provider returned malformed streaming event data.');}};
-    while(true){const {done,value}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const lines=buffer.split(/\\r?\\n/);buffer=lines.pop()??'';for(const line of lines)consume(line);}
+    while(true){const {done,value}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const lines=buffer.split(/\r?\n/);buffer=lines.pop()??'';for(const line of lines)consume(line);}
     buffer+=decoder.decode();if(buffer)consume(buffer);
   }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
 }
@@ -64,7 +64,7 @@ export class OpenAICompatibleAdapter implements ModelAdapter {
   constructor(readonly config: ResolvedModelConfig) {}
   async complete(input:{messages:ChatMessage[];tools?:ToolSpec[];signal?:AbortSignal;onTextDelta?:(delta:string)=>void}):Promise<ModelReply> {
     const routing=this.config.fallbackModels.length?{models:[this.config.model,...this.config.fallbackModels]}:{model:this.config.model};
-    const url=this.config.baseUrl.replace(/\\/$/,'')+'/chat/completions';
+    const url=this.config.baseUrl.replace(/\/$/,'')+'/chat/completions';
     if(input.onTextDelta){
       let content='';let finishReason='stop';const calls=new Map<number,{id:string;name:string;arguments:string}>();let usage:ModelReply['usage'];
       await requestEventStream(url,{method:'POST',headers:{'content-type':'application/json',...(this.config.apiKey?{authorization:'Bearer '+this.config.apiKey}:{})},body:JSON.stringify({...routing,messages:input.messages,...(input.tools?.length?{tools:input.tools.map(t=>({type:'function',function:{name:t.name,description:t.description,parameters:t.parameters}}))}:{}),tool_choice:'auto',stream:true,stream_options:{include_usage:true}})},this.config.timeoutMs,input.signal,event=>{
