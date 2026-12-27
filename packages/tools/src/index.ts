@@ -69,7 +69,7 @@ export class ProjectTools {
  async browser_read() { return this.browser.read(); }
  async browser_click_link(input:{selector:string}) { return this.browser.clickLink(ToolSchemas.browser_click_link.parse(input)); }
  async browser_type_search(input:{selector:string;text:string}) { return this.browser.typeSearch(ToolSchemas.browser_type_search.parse(input)); }
- async browser_submit_form(input:unknown) { return this.browser.submitForm(ToolSchemas.browser_submit_form.parse(input)); }
+ async browser_submit_form(input:unknown) { const parsed=ToolSchemas.browser_submit_form.parse(input); return this.browser.submitForm({formSelector:parsed.formSelector,fields:parsed.fields,...(parsed.submitSelector?{submitSelector:parsed.submitSelector}:{})}); }
  async browser_scroll(input:{direction:'up'|'down';pixels:number}) { return this.browser.scroll(ToolSchemas.browser_scroll.parse(input)); }
  async browser_close() { return this.browser.close(); }
  async browser_screenshot(input:{fullPage?:boolean}={}) { return this.browser.screenshot({fullPage:input.fullPage??false}); }
