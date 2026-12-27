@@ -297,7 +297,19 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       try{const child=spawn('ollama',['serve'],{detached:true,stdio:'ignore',windowsHide:true,shell:process.platform==='win32'});child.unref();}catch(error){diagnostics.push('Ollama start: '+(error instanceof Error?error.message:String(error)));}
       for(let i=0;i<15&&!ollama;i++){await wait(1000);ollama=await probe('http://127.0.0.1:11434/api/tags');}
     }
-    const ollamaMatch=ollama?.models?.find(item=>item.name&&(normalized(item.name).includes(wanted)||wanted.includes(normalized(item.name))));
+    let ollamaMatch=ollama?.models?.find(item=>item.name&&(normalized(item.name).includes(wanted)||wanted.includes(normalized(item.name))));
+    if(ollama&&!ollamaMatch&&modelFile){
+      const ollamaName='naaz-'+parsed.data.modelName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,64);
+      const modelfile=resolve(root,'.naaz','local-model-'+randomUUID()+'.Modelfile');
+      try{
+        writeFileSync(modelfile,'FROM '+JSON.stringify(modelFile)+String.fromCharCode(10),{encoding:'utf8',mode:0o600});
+        await runCli('ollama',['create',ollamaName,'-f',modelfile],600000);
+        ollama=await probe('http://127.0.0.1:11434/api/tags');
+        ollamaMatch=ollama?.models?.find(item=>item.name===ollamaName||item.name?.startsWith(ollamaName));
+        diagnostics.push('Imported GGUF into Ollama: '+basename(modelFile));
+      }catch(error){diagnostics.push('Ollama GGUF import: '+(error instanceof Error?error.message:String(error)));}
+      finally{try{if(existsSync(modelfile))unlinkSync(modelfile);}catch{/* Best-effort temporary file cleanup. */}}
+    }
     if(ollamaMatch?.name){
       try{
         const loaded=await fetch('http://127.0.0.1:11434/api/generate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({model:ollamaMatch.name,prompt:' ',stream:false,keep_alive:'10m',options:{num_predict:1}}),signal:AbortSignal.timeout(240000)});
