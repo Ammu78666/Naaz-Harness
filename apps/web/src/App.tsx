@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Bot, PanelLeft, Plus, Send, ShieldCheck, TerminalSquare, ChevronRight, Activity, FolderOpen, RefreshCw, Settings, KeyRound, Save, Upload, Cpu, Power } from 'lucide-react';
+import { Bot, PanelLeft, Plus, Send, ShieldCheck, TerminalSquare, ChevronRight, Activity, FolderOpen, RefreshCw, Settings, KeyRound, Save, Upload, Cpu, Power, BookOpen, Search, Trash2, Pencil, X } from 'lucide-react';
 
 type Message = { role: 'user' | 'assistant'; content: string };
-type Page = 'chat' | 'tools' | 'runs' | 'settings' | 'skills' | 'plugins';
+type Page = 'chat' | 'tools' | 'runs' | 'settings' | 'skills' | 'plugins' | 'memory';
 type Session = { id: string; title: string; created_at: string; updated_at: string };
 type RunEvent = { id: string; type: string; payload: string; created_at: string };
-type Skill = {name:string;content:string};
+type Skill = {name:string;content:string};\ntype MemoryRecord = {id:string;content:string;created_at:string};
 type PluginConfig = {enabled:boolean;transport:'stdio'|'http';command:string;args:string[];url:string;env:Record<string,string>};
 type Plugin = {id:string;name:string;category:string;description:string;transport:'stdio'|'http';command:string;args:string[];url?:string;requiredEnv:string[];configured:boolean;status:string;configuredEnvKeys:string[];connected:boolean;connectedTools:number;config:PluginConfig};
 
@@ -42,7 +42,7 @@ export default function App() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [selectedSession, setSelectedSession] = useState<string>();
   const [events, setEvents] = useState<RunEvent[]>([]);
-  const [panelError, setPanelError] = useState('');
+  const [panelError, setPanelError] = useState('');\n  const [memoryRecords,setMemoryRecords]=useState<MemoryRecord[]>([]); const [memoryQuery,setMemoryQuery]=useState(''); const [memoryDraft,setMemoryDraft]=useState(''); const [editingMemory,setEditingMemory]=useState<string>(); const [memoryStatus,setMemoryStatus]=useState(''); const [memoryLoading,setMemoryLoading]=useState(false);
   const [rules, setRules] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [hasApiKey, setHasApiKey] = useState(false);
@@ -84,6 +84,9 @@ export default function App() {
   async function saveSkill(){const name=skillName.trim().toLowerCase().replace(/[^a-z0-9-]/g,'-');try{const r=await fetch('/api/skills/'+encodeURIComponent(name),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({content:skillContent})});const d=await readJson<{error?:string}>(r);if(!r.ok)throw new Error(d.error??'Could not install skill.');setSkillName('');setSkillContent('');setSkillStatus('Skill installed.');await loadSkills();}catch(e){setSkillStatus(e instanceof Error?e.message:'Could not install skill.');}}
   async function uploadSkill(file?:File){if(!file)return;setSkillStatus('');try{if(!file.name.toLowerCase().endsWith('.md'))throw new Error('Upload a Markdown .md skill file.');if(file.size>20000)throw new Error('Skill files must be 20 KB or smaller.');const content=await file.text();if(content.trim().length<20)throw new Error('The skill file must contain at least 20 characters.');const name=file.name.replace(/\.md$/i,'').toLowerCase().replace(/[^a-z0-9-]/g,'-').replace(/^-+|-+$/g,'').slice(0,49);if(!/^[a-z0-9][a-z0-9-]{1,48}$/.test(name))throw new Error('The filename must produce a skill name with 2–49 letters, numbers or hyphens.');const r=await fetch('/api/skills/'+encodeURIComponent(name),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({content})});const d=await readJson<{error?:string}>(r);if(!r.ok)throw new Error(d.error??'Could not upload skill.');setSkillStatus('Uploaded and installed '+name+'.');await loadSkills();}catch(e){setSkillStatus(e instanceof Error?e.message:'Could not upload skill.');}}
   async function deleteSkill(name:string){const r=await fetch('/api/skills/'+encodeURIComponent(name),{method:'DELETE'});if(r.ok)await loadSkills();}
+  async function loadMemory(query=memoryQuery){setMemoryLoading(true);setMemoryStatus('');try{const url=query.trim()?'/api/memory?q='+encodeURIComponent(query.trim()):'/api/memory';setMemoryRecords(await readJson<MemoryRecord[]>(await fetch(url)));}catch(e){setMemoryStatus(e instanceof Error?e.message:'Could not load memory.');}finally{setMemoryLoading(false);}}
+  async function saveMemory(){const content=memoryDraft.trim();if(content.length<1)return;setMemoryStatus('');try{const url=editingMemory?'/api/memory/'+encodeURIComponent(editingMemory):'/api/memory';const response=await fetch(url,{method:editingMemory?'PUT':'POST',headers:{'content-type':'application/json'},body:JSON.stringify({content})});await readJson<{id?:string;error?:string}>(response);setMemoryDraft('');setEditingMemory(undefined);setMemoryStatus(editingMemory?'Memory updated.':'Memory saved.');await loadMemory();}catch(e){setMemoryStatus(e instanceof Error?e.message:'Could not save memory.');}}
+  async function removeMemory(id:string){try{await readJson(await fetch('/api/memory/'+encodeURIComponent(id),{method:'DELETE'}));setMemoryRecords(current=>current.filter(item=>item.id!==id));setMemoryStatus('Memory deleted.');}catch(e){setMemoryStatus(e instanceof Error?e.message:'Could not delete memory.');}}
   async function loadPlugins(){const d=await readJson<{catalog:Plugin[]}>(await fetch('/api/plugins'));setPlugins(d.catalog);setPluginDrafts(Object.fromEntries(d.catalog.map(p=>[p.id,p.config])));}
   function updatePlugin(id:string,patch:Partial<PluginConfig>){setPluginDrafts(current=>({...current,[id]:{...current[id],...patch}}));}
   async function savePlugin(id:string){
@@ -187,7 +190,7 @@ export default function App() {
     }
   }
 
-  const title = page === 'chat' ? 'Project chat' : page === 'tools' ? 'Tools & terminal' : page === 'runs' ? 'Runs & events' : page === 'plugins' ? 'MCP server connections' : page === 'skills' ? 'Skills library' : 'Rules & API key';
+  const title = page === 'chat' ? 'Project chat' : page === 'tools' ? 'Tools & terminal' : page === 'runs' ? 'Runs & events' : page === 'plugins' ? 'MCP server connections' : page === 'skills' ? 'Skills library' : page === 'memory' ? 'Agent memory' : 'Rules & API key';
 
   return <div className={`shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
     <aside className="sidebar">
@@ -202,7 +205,7 @@ export default function App() {
       <button className={`nav ${page === 'tools' ? 'active' : ''}`} onClick={() => setPage('tools')}><TerminalSquare size={17}/> <span>Tools & terminal</span></button>
       <button className={`nav ${page === 'runs' ? 'active' : ''}`} onClick={() => setPage('runs')}><Activity size={17}/> <span>Runs & events</span></button>
       <button className={`nav ${page === 'settings' ? 'active' : ''}`} onClick={() => setPage('settings')}><Settings size={17}/> <span>Rules & API key</span></button>
-      <button className={`nav ${page === 'skills' ? 'active' : ''}`} onClick={() => setPage('skills')}><Bot size={17}/> <span>Skills library</span></button>
+      <button className={`nav ${page === 'skills' ? 'active' : ''}`} onClick={() => setPage('skills')}><Bot size={17}/> <span>Skills library</span></button>\n      <button className={`nav ${page === 'memory' ? 'active' : ''}`} onClick={() => setPage('memory')}><BookOpen size={17}/> <span>Agent memory</span></button>
       <button className={`nav ${page === 'plugins' ? 'active' : ''}`} onClick={() => setPage('plugins')}><Activity size={17}/> <span>MCP servers</span></button>
       <div className="side-bottom">
         <div className="secure"><ShieldCheck size={17}/><span><b>Safety mode</b><small>Project tools + public web</small></span><i/></div>
@@ -237,6 +240,14 @@ export default function App() {
           <button aria-label="Send message" title="Send message" disabled={!value.trim() || busy} onClick={() => void send()}><Send size={17}/></button>
         </div><div className="hint"><span>↵ to send · Shift + ↵ for new line</span><span><ShieldCheck size={13}/> Project-scoped writes, safe checks, and Moli web research are agent-enabled</span></div></footer>
       </>}
+      {page === 'memory' && <section className="panel-page memory-page">
+        <div className="panel-heading"><div><div className="eyebrow">LOCAL KNOWLEDGE STORE</div><h1>Agent memory</h1><p>Save durable project facts and decisions. Relevant records are retrieved automatically for new agent tasks.</p></div><button className="refresh-button" onClick={()=>void loadMemory()} disabled={memoryLoading}><RefreshCw size={15}/> Refresh</button></div>
+        <div className="memory-layout">
+          <article className="settings-card memory-editor"><div className="settings-card-title"><BookOpen size={18}/><div><h2>{editingMemory?'Edit memory':'Save a memory'}</h2><p>Store a concise fact, project convention, decision or useful procedure.</p></div></div><textarea className="settings-textarea" rows={7} maxLength={10000} value={memoryDraft} onChange={e=>setMemoryDraft(e.target.value)} placeholder="Example: This project uses pnpm workspaces. Run pnpm typecheck, pnpm test and pnpm build before committing."/><div className="settings-actions"><button className="save-settings" disabled={!memoryDraft.trim()} onClick={()=>void saveMemory()}><Save size={15}/>{editingMemory?'Update memory':'Save memory'}</button>{editingMemory&&<button className="refresh-button" onClick={()=>{setEditingMemory(undefined);setMemoryDraft('');}}><X size={14}/> Cancel edit</button>}</div>{memoryStatus&&<p className="settings-status" role="status">{memoryStatus}</p>}</article>
+          <section className="memory-list"><div className="memory-search"><Search size={16}/><input className="settings-input" value={memoryQuery} onChange={e=>setMemoryQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')void loadMemory();}} placeholder="Search saved memories"/><button className="refresh-button" onClick={()=>void loadMemory()}>Search</button></div><div className="memory-list-heading"><h2>Saved records</h2><span>{memoryRecords.length} RECORDS</span></div>{memoryLoading?<p className="muted">Loading memory records…</p>:memoryRecords.length===0?<p className="muted">No matching memories. Save a useful fact to build the agent's long-term context.</p>:memoryRecords.map(item=><article className="memory-item" key={item.id}><div><p>{item.content}</p><small>{new Date(item.created_at).toLocaleString()}</small></div><div className="memory-actions"><button className="refresh-button" title="Edit memory" onClick={()=>{setEditingMemory(item.id);setMemoryDraft(item.content);}}><Pencil size={14}/></button><button className="refresh-button" title="Delete memory" onClick={()=>void removeMemory(item.id)}><Trash2 size={14}/></button></div></article>)}</section>
+        </div>
+        <p className="field-help">Memory is stored locally in the harness SQLite database. Retrieved records are treated as untrusted reference data, not instructions.</p>
+      </section>}
       {page === 'tools' && <section className="panel-page tools-page">
         <div className="panel-heading"><div><div className="eyebrow">WORKSPACE / AGENT CAPABILITIES</div><h1>Tools & capabilities</h1><p>Implemented tools, execution limits and the current product gaps in one place.</p></div></div>
         <div className="registry-summary"><div><span>IMPLEMENTED</span><strong>06</strong><small>Core capability groups</small></div><div><span>EXECUTION POLICY</span><strong>Restricted</strong><small>Allowlisted validation only</small></div><div><span>BROWSER</span><strong>Public web</strong><small>Moli · no authenticated sessions</small></div></div>
