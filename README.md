@@ -38,7 +38,7 @@ Naaz can use [Moli](https://github.com/lexmount/moli) as its local headless brow
 powershell -ExecutionPolicy Bypass -Command "irm https://github.com/lexmount/moli/releases/latest/download/moli-installer.ps1 | iex"
 ```
 
-Naaz can open public HTTP/HTTPS pages, read rendered text, follow ordinary links, fill search inputs without submitting forms, and scroll. The Moli server uses `--block-private-networks`; local/private IP literals and local hostnames are rejected before navigation. Set `NAAZ_MOLI_PATH` only if Moli is installed outside its default location or is not on `PATH`. The browser process starts on first browser use and is closed when the server shuts down.
+Naaz can open public HTTP/HTTPS pages, read rendered text, follow ordinary links, fill search inputs, submit constrained same-origin forms without password/file fields, download public-page files into the project, and scroll. The Moli server uses `--block-private-networks`; local/private IP literals and local hostnames are rejected before navigation. Set `NAAZ_MOLI_PATH` only if Moli is installed outside its default location or is not on `PATH`. The browser process starts on first browser use and is closed when the server shuts down.
 
 The browser is intended for public research and scraping of pages you are authorized to access. It does not bypass logins, paywalls, CAPTCHAs, or access controls. Moli has intentional compatibility limits versus Chrome, especially for high-fidelity Canvas/WebGL and media workloads.
 
@@ -87,7 +87,7 @@ The CLI prompts before each tool call unless --auto-read is selected. The server
 
 ## Safety notes
 
-- Start in read-only or ask mode. Remote API access requires `NAAZ_SERVER_TOKEN`; the server does not yet provide multi-user identity, role management or per-user data isolation. Do not expose it publicly without a production authentication and origin policy.
+- Start in read-only or ask mode. Remote API access requires `NAAZ_SERVER_TOKEN`; the server does not yet provide multi-user identity, role management or per-user data isolation. WebSocket origins are restricted to local dashboard origins by default; configure `NAAZ_ALLOWED_ORIGINS` for additional trusted origins. Do not expose it publicly without a production authentication and origin policy.
 - The local web chat runs in auto-inside-project mode: project file writes and edits are confined to the configured project root. Configured MCP tools are also exposed to the autonomous agent; MCP servers can affect external accounts, so connect only trusted servers and understand each server's tool permissions. The CLI supports interactive approvals.
 - Project commands run inside Docker with bounded resources and no outbound network by default. Dependency installation and preview networking have separate restricted flows. Do not store secrets in the project workspace: package tooling can read files in the mounted workspace during installation. Browser navigation is intended for public HTTP/HTTPS destinations; authenticated profiles, arbitrary form submission and advanced downloads are not implemented.
 - API keys belong in environment variables, never source control. Logs mask common token formats but are not a substitute for secret hygiene.
