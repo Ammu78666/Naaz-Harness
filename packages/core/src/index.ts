@@ -44,13 +44,16 @@ export class AgentRuntime extends EventEmitter {
           }
           prepared.push({call,args,handler});
         }
-        const results = await Promise.all(prepared.map(async item => ({item,result:await item.handler(item.args)})));
-        for (const {item,result} of results) {
+        const results = await Promise.all(prepared.map(async item => {
+          try { return {item,result:await item.handler(item.args),failed:false}; }
+          catch (error) { return {item,result:{error:maskSecrets(error instanceof Error?error.message:String(error))},failed:true}; }
+        }));
+        for (const {item,result,failed} of results) {
           messages.push({role:'tool',name:item.call.name,tool_call_id:item.call.id,content:JSON.stringify(result)});
-          this.emitEvent(sessionId,'tool.completed',{tool:item.call.name,result});
+          this.emitEvent(sessionId,'tool.completed',{tool:item.call.name,...(failed?{failed:true}:{}),result});
         }
       } else {
-        for(const call of reply.toolCalls){let args:unknown;try{args=JSON.parse(call.arguments);}catch{throw new Error(`Invalid JSON arguments for ${call.name}`);}const decision:Decision=decidePermission(call.name,this.config.permissionMode);this.emitEvent(sessionId,'tool.requested',{tool:call.name,args,decision});if(decision==='deny'){this.emitEvent(sessionId,'tool.denied',{tool:call.name,reason:'Permission policy'});messages.push({role:'tool',name:call.name,tool_call_id:call.id,content:'Denied by permission policy.'});continue;}if(decision==='ask'&&!(await options.approve?.(call.name,args))){this.emitEvent(sessionId,'tool.denied',{tool:call.name,reason:'Approval not granted'});messages.push({role:'tool',name:call.name,tool_call_id:call.id,content:'Not approved. Continue without this tool.'});continue;}const handler=this.handlers.get(call.name);if(!handler){messages.push({role:'tool',name:call.name,tool_call_id:call.id,content:'Unknown tool.'});continue;}const result=await handler(args);messages.push({role:'tool',name:call.name,tool_call_id:call.id,content:JSON.stringify(result)});this.emitEvent(sessionId,'tool.completed',{tool:call.name,result});}
+        for(const call of reply.toolCalls){let args:unknown;try{args=JSON.parse(call.arguments);}catch{throw new Error(`Invalid JSON arguments for ${call.name}`);}const decision:Decision=decidePermission(call.name,this.config.permissionMode);this.emitEvent(sessionId,'tool.requested',{tool:call.name,args,decision});if(decision==='deny'){this.emitEvent(sessionId,'tool.denied',{tool:call.name,reason:'Permission policy'});messages.push({role:'tool',name:call.name,tool_call_id:call.id,content:'Denied by permission policy.'});continue;}if(decision==='ask'&&!(await options.approve?.(call.name,args))){this.emitEvent(sessionId,'tool.denied',{tool:call.name,reason:'Approval not granted'});messages.push({role:'tool',name:call.name,tool_call_id:call.id,content:'Not approved. Continue without this tool.'});continue;}const handler=this.handlers.get(call.name);if(!handler){messages.push({role:'tool',name:call.name,tool_call_id:call.id,content:'Unknown tool.'});continue;}let result:unknown;let failed=false;try{result=await handler(args);}catch(error){failed=true;result={error:maskSecrets(error instanceof Error?error.message:String(error))};}messages.push({role:'tool',name:call.name,tool_call_id:call.id,content:JSON.stringify(result)});this.emitEvent(sessionId,'tool.completed',{tool:call.name,...(failed?{failed:true}:{}),result});}
       }
     }throw new Error('Maximum agent steps reached.');}catch(error){this.emitEvent(sessionId,'run.failed',{error:maskSecrets(error instanceof Error?error.message:String(error))});throw error;}
   }
