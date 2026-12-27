@@ -13,20 +13,20 @@ Updated: 2026-12-28
 - Automatic durable pre-edit checkpoints before agent write/edit operations; checkpoint create/list/restore controls and before/after change review are available in Runs & events. The UI requires review before rollback, and preview content is secret-masked.
 - Durable SQLite FTS5 memory with create/search/list/update/delete APIs, dashboard management, bounded automatic recall, agent-directed save/search tools, background extraction of explicit durable user facts/preferences, conservative lexical similarity duplicate detection, and exact duplicate prevention. Automatic extraction is heuristic; embedding-based semantic matching, summarization and intelligent compaction remain incomplete.
 - API protections: loopback-only by default, bearer-token requirement for remote clients, cross-site state-changing request rejection, and per-route request rate limits.
-- Typed agent lifecycle hooks for before/after run, before/after model requests, before/after tool calls, and run errors. Hooks are registered in-process and can be unregistered; hook failures on error reporting do not hide the original run failure.
-- Observability API: bounded event history and 30-day default run/model/tool aggregates, failure rates, duration averages, token usage and daily series. Cost estimates are returned only when explicit input/output USD-per-million-token rates are configured with `NAAZ_INPUT_PRICE_PER_1M_USD` and `NAAZ_OUTPUT_PRICE_PER_1M_USD`; otherwise cost is `null` (never guessed).
+- Typed agent lifecycle hooks for before/after run, before/after model requests, before/after tool calls, and run errors, plus a SQLite-persisted HTTPS webhook registry with dashboard CRUD, enable/disable controls, public-address DNS checks, redirect rejection and bounded dispatch timeouts.
+- Observability API and visual dashboard: bounded event history and 30-day default run/model/tool aggregates, failure rates, duration averages, token usage and daily series. Cost estimates are returned only when explicit input/output USD-per-million-token rates are configured with `NAAZ_INPUT_PRICE_PER_1M_USD` and `NAAZ_OUTPUT_PRICE_PER_1M_USD`; otherwise cost is `null` (never guessed).
 - Web chat can create/edit files inside the configured project root in `auto-inside-project` mode. The web agent can run only fixed validation commands; arbitrary shell commands are not exposed.
 - Moli public browser: page navigation, rendered text extraction, ordinary link following, search-field filling without form submission, scrolling, and bounded PNG screenshot capture (3 MB maximum).
 - Local rules and API-key settings, with keys excluded from settings responses and `.naaz/` ignored by Git.
-- React/Vite dashboard with chat, tools, runs, settings, skills, MCP connections, memory and checkpoint controls.
+- React/Vite dashboard with chat, tools, runs, settings, skills, MCP connections, memory, checkpoint controls, lifecycle webhook management and visual observability metrics.
 - CLI with doctor and chat, including interactive tool approval.
 - Deterministic safety/runtime evaluation runner available through `pnpm eval`, and wired into CI on Ubuntu and Windows.
 
 ## Not implemented
 - Automatic memory summarization and intelligent compaction; current automatic extraction is cue-based and duplicate detection uses lexical similarity, not embeddings.
-- Interactive provider OAuth flows and a persistent external hook/plugin registry. Lifecycle hooks currently run in-process only; they are not user-configurable from the dashboard.
+- Interactive provider OAuth flows and a vendor-maintained provider pricing catalogue. Cost estimation still requires explicitly configured rates.
 - Multi-user identity, roles, account management and per-user data isolation.
-- Browser E2E tests, model-quality evaluation datasets, provider-specific pricing catalog and a comprehensive visual observability dashboard. The observability API supports explicitly configured token rates, but no vendor pricing is bundled and no cost is inferred by default.
+- Browser E2E tests and model-quality evaluation datasets. No vendor pricing is bundled and no cost is inferred by default.
 - Full interactive browser/computer use: authenticated browser profiles, arbitrary form submission and advanced downloads. Screenshots are available for public Moli pages, but authenticated/computer-control workflows are not implemented.
 - Full multi-agent planning/orchestration. Current helper agents are read-only and task-scoped.
 - Autonomous self-modification. Daily CI detects regressions, but code changes remain task-driven and must pass verification.
