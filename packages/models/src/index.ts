@@ -157,7 +157,7 @@ export class GeminiAdapter implements ModelAdapter {
       await requestEventStream(streamUrl,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...(normalized.system?{systemInstruction:{parts:[{text:normalized.system}]}}:{}),contents,...(tools?{tools}:{})})},this.config.timeoutMs,input.signal,event=>{
         const candidates=event.candidates as Array<{content?:{parts?:Array<{text?:string;functionCall?:{name?:string;args?:unknown}}>};finishReason?:string}>|undefined;
         const parts=candidates?.[0]?.content?.parts??[];
-        for(let index=0;index<parts.length;index++){const part=parts[index];if(typeof part.text==='string'&&part.text){content+=part.text;input.onTextDelta?.(part.text);}if(part.functionCall?.name){const key=part.functionCall.name+':'+index;calls.set(key,{id:'gemini-'+key,name:part.functionCall.name,arguments:JSON.stringify(part.functionCall.args??{})});}}
+        for(let index=0;index<parts.length;index++){const part=parts[index];if(!part)continue;if(typeof part.text==='string'&&part.text){content+=part.text;input.onTextDelta?.(part.text);}if(part.functionCall?.name){const key=part.functionCall.name+':'+index;calls.set(key,{id:'gemini-'+key,name:part.functionCall.name,arguments:JSON.stringify(part.functionCall.args??{})});}}
         if(candidates?.[0]?.finishReason)finishReason=candidates[0].finishReason;
         const usage=event.usageMetadata as {promptTokenCount?:number;candidatesTokenCount?:number;totalTokenCount?:number}|undefined;
         if(usage){inputTokens=usage.promptTokenCount;outputTokens=usage.candidatesTokenCount;totalTokens=usage.totalTokenCount;}
