@@ -7,6 +7,7 @@ import { z } from 'zod';
 
 const execFileAsync = promisify(execFile);
 const MAX_OUTPUT = 20000;
+function dockerEnvironment():NodeJS.ProcessEnv { const env:NodeJS.ProcessEnv={};if(process.env.PATH)env.PATH=process.env.PATH;if(process.env.SYSTEMROOT)env.SYSTEMROOT=process.env.SYSTEMROOT;return env; }
 export const SandboxCommandSchema = z.object({
   command: z.string().trim().min(1).max(120),
   args: z.array(z.string().max(2000)).max(80).default([]),
@@ -78,7 +79,7 @@ export class DockerSandbox {
     try {
       const result = await execFileAsync(process.env.NAAZ_DOCKER_PATH?.trim() || 'docker', dockerArgs, {
         cwd: workspace, timeout: parsed.timeoutMs + 15000, maxBuffer: 2 * 1024 * 1024,
-        windowsHide: true, env: { PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT }
+        windowsHide: true, env: dockerEnvironment()
       });
       return {exitCode:0,stdout:maskSecrets(result.stdout).slice(0,MAX_OUTPUT),stderr:maskSecrets(result.stderr).slice(0,MAX_OUTPUT),runtime:parsed.runtime,network:parsed.network,containerized:true};
     } catch (error) {
@@ -103,7 +104,7 @@ export class DockerSandbox {
     const container='naaz-'+previewId;
     const network='naaz-net-'+previewId;
     const docker=process.env.NAAZ_DOCKER_PATH?.trim()||'docker';
-    const run=async(args:string[],timeoutMs=30000)=>execFileAsync(docker,args,{cwd:workspace,timeout:timeoutMs,maxBuffer:1024*1024,windowsHide:true,env:{PATH:process.env.PATH,SYSTEMROOT:process.env.SYSTEMROOT}});
+    const run=async(args:string[],timeoutMs=30000)=>execFileAsync(docker,args,{cwd:workspace,timeout:timeoutMs,maxBuffer:1024*1024,windowsHide:true,env:dockerEnvironment()});
     try{
       await run(['network','create','--internal',network]);
       const dockerArgs=buildPreviewDockerArgs(workspace,{...parsed,port},container,network);
