@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Bot, PanelLeft, Plus, Send, ShieldCheck, TerminalSquare, ChevronRight, Activity, FolderOpen, RefreshCw, Settings, KeyRound, Save, Upload, Cpu, Power, BookOpen, Search, Trash2, Pencil, X } from 'lucide-react';
+import { Bot, PanelLeft, Plus, Send, ShieldCheck, TerminalSquare, ChevronRight, Activity, FolderOpen, RefreshCw, Settings, KeyRound, Save, Upload, Cpu, Power, BookOpen, Search, Trash2, Pencil, X, Code2 } from 'lucide-react';
 
 type Message = { role: 'user' | 'assistant'; content: string };
 type Page = 'chat' | 'tools' | 'runs' | 'settings' | 'skills' | 'plugins' | 'memory' | 'hooks' | 'observability';
@@ -39,6 +39,7 @@ async function readJson<T>(response: Response): Promise<T> {
 export default function App() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [value, setValue] = useState('');
+  const [mode, setMode] = useState<'chat'|'code'>('chat');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('Connecting');
   const [session, setSession] = useState<string>();
@@ -183,6 +184,7 @@ export default function App() {
     setMessages([]);
     setSession(undefined);
     setValue('');
+    setMode('chat');
     setPage('chat');
   }
 
@@ -195,7 +197,7 @@ export default function App() {
     let streamed='';
     let hasStreamedMessage=false;
     try{
-      const response=await fetch('/api/chat/stream',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:prompt,sessionId:session})});
+      const response=await fetch('/api/chat/stream',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:prompt,sessionId:session,mode})});
       if(!response.ok)throw new Error((await readJson<{error?:string}>(response)).error??'Streaming request failed.');
       if(!response.body)throw new Error('The browser did not provide a readable response stream.');
       const reader=response.body.getReader();const decoder=new TextDecoder();let buffer='';let finalMessages:string[]=[];
@@ -251,12 +253,17 @@ export default function App() {
         <section className="content">
           {messages.length === 0 ? <div className="welcome">
             <div className="hero-icon"><Bot size={34}/></div>
-            <div className="eyebrow">PROJECT WORKSPACE</div>
-            <h1>What are we<br/><em>working on?</em></h1>
-            <p>Inspect the codebase, make project-scoped changes, run validation checks and use connected MCP tools from one workspace.</p>
+            <div className="eyebrow">{mode === 'code' ? 'NAAZ CODE WORKSPACE' : 'PROJECT WORKSPACE'}</div>
+            <h1>{mode === 'code' ? <>What should we<br/><em>build today?</em></> : <>What are we<br/><em>working on?</em></>}</h1>
+            <p>{mode === 'code' ? 'Build websites, apps, desktop software, developer tools and machine-learning projects from a blank folder or an existing codebase.' : 'Ask questions, explore your project, research ideas and work through technical problems.'}</p>
             <div className="suggestions">
-              <button onClick={() => setValue('Inspect this project and explain its architecture.')}><FolderOpen size={16}/> Explore my codebase</button>
-              <button onClick={() => setValue('Find bugs and suggest the highest-priority fixes.')}><ShieldCheck size={16}/> Review for issues</button>
+              {mode === 'code' ? <>
+                <button onClick={() => setValue('Build a complete responsive website from scratch in this workspace. First inspect the workspace, then plan, implement every required file, and verify the result with available checks.')}><Code2 size={16}/> Build a website</button>
+                <button onClick={() => setValue('Create a complete application from scratch. Inspect the workspace, choose a suitable stack based on installed tools, implement the application, and verify it.')}><TerminalSquare size={16}/> Build an application</button>
+              </> : <>
+                <button onClick={() => setValue('Inspect this project and explain its architecture.')}><FolderOpen size={16}/> Explore my codebase</button>
+                <button onClick={() => setValue('Find bugs and suggest the highest-priority fixes.')}><ShieldCheck size={16}/> Review for issues</button>
+              </>}
             </div>
           </div> : <div className="conversation">
             {messages.map((message, index) => <article className={`message ${message.role}`} key={index}>
@@ -266,12 +273,17 @@ export default function App() {
             {busy && <div className="thinking"><span/><span/><span/> Naaz is thinking…</div>}
           </div>}
         </section>
-        <footer><div className="composer">
+        <footer><div className={`composer ${mode === 'code' ? 'composer-code' : ''}`}>
+          <div className="composer-mode" role="group" aria-label="Conversation mode">
+            <button type="button" className={mode === 'chat' ? 'mode-active' : ''} aria-pressed={mode === 'chat'} onClick={() => setMode('chat')}>Chat</button>
+            <button type="button" className={mode === 'code' ? 'mode-active' : ''} aria-pressed={mode === 'code'} onClick={() => setMode('code')} title="Build websites, apps and software"><Code2 size={14}/> Code</button>
+            <span>{mode === 'code' ? 'Build & edit software' : 'General conversation'}</span>
+          </div>
           <textarea value={value} onChange={event => setValue(event.target.value)} onKeyDown={event => {
             if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(); }
-          }} placeholder="Ask Naaz to inspect, explain, or build…" rows={2}/>
+          }} placeholder={mode === 'code' ? 'Describe the website, app, software or ML project to build…' : 'Ask Naaz anything about your project…'} rows={2}/>
           <button aria-label="Send message" title="Send message" disabled={!value.trim() || busy} onClick={() => void send()}><Send size={17}/></button>
-        </div><div className="hint"><span>↵ to send · Shift + ↵ for new line</span><span><ShieldCheck size={13}/> Project-scoped writes, safe checks, and Moli web research are agent-enabled</span></div></footer>
+        </div><div className="hint"><span>↵ to send · Shift + ↵ for new line</span><span><ShieldCheck size={13}/> {mode === 'code' ? 'Code mode uses project-scoped editing and available validation tools; arbitrary shell execution remains restricted' : 'Project-aware answers, memory and public web research'}</span></div></footer>
       </>}
       {page === 'observability' && <section className="panel-page">
         <div className="panel-heading"><div><div className="eyebrow">RUNTIME TELEMETRY · LAST 30 DAYS</div><h1>Observability</h1><p>Agent runs, model activity, tool execution, failures, token usage and configured cost estimates.</p></div><button className="refresh-button" onClick={()=>void loadObservability()}><RefreshCw size={15}/> Refresh</button></div>
