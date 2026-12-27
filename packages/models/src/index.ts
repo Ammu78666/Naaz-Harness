@@ -145,11 +145,25 @@ export class AnthropicAdapter implements ModelAdapter {
 
 export class GeminiAdapter implements ModelAdapter {
   constructor(readonly config:ResolvedModelConfig){}
-  async complete(input:{messages:ChatMessage[];tools?:ToolSpec[];signal?:AbortSignal}):Promise<ModelReply>{
+  async complete(input:{messages:ChatMessage[];tools?:ToolSpec[];signal?:AbortSignal;onTextDelta?:(delta:string)=>void}):Promise<ModelReply>{
     const normalized=normalizeMessages(input.messages);
     const contents=toGeminiContents(input.messages);
     const tools=(input.tools??[]).length?[{functionDeclarations:(input.tools??[]).map(tool=>({name:tool.name,description:tool.description,parameters:tool.parameters}))}]:undefined;
     const url=this.config.baseUrl.replace(/\/$/,'')+'/models/'+encodeURIComponent(this.config.model)+':generateContent'+(this.config.apiKey?'?key='+encodeURIComponent(this.config.apiKey):'');
+    if(input.onTextDelta){
+      let content='';let finishReason='stop';let inputTokens:number|undefined;let outputTokens:number|undefined;let totalTokens:number|undefined;
+      const calls=new Map<string,ToolCall>();
+      const streamUrl=this.config.baseUrl.replace(/\\/$/,'')+'/models/'+encodeURIComponent(this.config.model)+':streamGenerateContent?alt=sse'+(this.config.apiKey?'&key='+encodeURIComponent(this.config.apiKey):'');
+      await requestEventStream(streamUrl,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...(normalized.system?{systemInstruction:{parts:[{text:normalized.system}]}}:{}),contents,...(tools?{tools}:{})})},this.config.timeoutMs,input.signal,event=>{
+        const candidates=event.candidates as Array<{content?:{parts?:Array<{text?:string;functionCall?:{name?:string;args?:unknown}}>};finishReason?:string}>|undefined;
+        const parts=candidates?.[0]?.content?.parts??[];
+        for(let index=0;index<parts.length;index++){const part=parts[index];if(typeof part.text==='string'&&part.text){content+=part.text;input.onTextDelta?.(part.text);}if(part.functionCall?.name){const key=part.functionCall.name+':'+index;calls.set(key,{id:'gemini-'+key,name:part.functionCall.name,arguments:JSON.stringify(part.functionCall.args??{})});}}
+        if(candidates?.[0]?.finishReason)finishReason=candidates[0].finishReason;
+        const usage=event.usageMetadata as {promptTokenCount?:number;candidatesTokenCount?:number;totalTokenCount?:number}|undefined;
+        if(usage){inputTokens=usage.promptTokenCount;outputTokens=usage.candidatesTokenCount;totalTokens=usage.totalTokenCount;}
+      });
+      return {content,toolCalls:[...calls.values()],finishReason,...(inputTokens!==undefined||outputTokens!==undefined||totalTokens!==undefined?{usage:{inputTokens,outputTokens,totalTokens}}:{})};
+    }
     const data=await requestJson(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...(normalized.system?{systemInstruction:{parts:[{text:normalized.system}]}}:{}),contents,...(tools?{tools}: {})})},this.config.timeoutMs,input.signal);
     const candidates=data.candidates as Array<{content?:{parts?:Array<{text?:string;functionCall?:{name?:string;args?:unknown}}>};finishReason?:string}>|undefined;
     const parts=candidates?.[0]?.content?.parts??[];
