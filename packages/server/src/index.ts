@@ -218,6 +218,56 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
   attachMcpTools(runtime);
 
   app.get('/health', async () => ({ ok: true, name: 'naaz-harness', version: '0.2.0', instanceId: process.env.NAAZ_DEV_INSTANCE_ID ?? null }));
+  app.get('/api/observability/summary', async (req) => {
+    const query=req.query as {since?:string};
+    const since=query.since&&Number.isFinite(Date.parse(query.since))?new Date(query.since).toISOString():new Date(Date.now()-30*24*60*60*1000).toISOString();
+    const rows=db.prepare('SELECT type,payload,created_at FROM events WHERE created_at>=? ORDER BY created_at DESC LIMIT 20000').all(since) as Array<{type:string;payload:string;created_at:string}>;
+    const metric={runs:0,failedRuns:0,modelRequests:0,modelDurationMs:0,modelDurationCount:0,toolCalls:0,failedTools:0,toolDurationMs:0,toolDurationCount:0,inputTokens:0,outputTokens:0,totalTokens:0};
+    const byDay=new Map<string,{runs:number;failures:number;modelRequests:number;toolCalls:number;inputTokens:number;outputTokens:number}>();
+    for(const row of rows){
+      let payload:Record<string,unknown>={};try{payload=JSON.parse(row.payload) as Record<string,unknown>;}catch{/* Ignore malformed historical event payloads. */}
+      const day=row.created_at.slice(0,10);const daily=byDay.get(day)??{runs:0,failures:0,modelRequests:0,toolCalls:0,inputTokens:0,outputTokens:0};
+      if(row.type==='run.started'){metric.runs++;daily.runs++;}
+      if(row.type==='run.failed'){metric.failedRuns++;daily.failures++;}
+      if(row.type==='model.completed'){
+        metric.modelRequests++;daily.modelRequests++;
+        if(typeof payload.durationMs==='number'){metric.modelDurationMs+=payload.durationMs;metric.modelDurationCount++;}
+        const usage=payload.usage&&typeof payload.usage==='object'?payload.usage as Record<string,unknown>:{};
+        const input=typeof usage.inputTokens==='number'?usage.inputTokens:0;
+        const output=typeof usage.outputTokens==='number'?usage.outputTokens:0;
+        metric.inputTokens+=input;metric.outputTokens+=output;metric.totalTokens+=typeof usage.totalTokens==='number'?usage.totalTokens:input+output;
+        daily.inputTokens+=input;daily.outputTokens+=output;
+      }
+      if(row.type==='tool.completed'){
+        metric.toolCalls++;daily.toolCalls++;
+        if(payload.failed===true)metric.failedTools++;
+        if(typeof payload.durationMs==='number'){metric.toolDurationMs+=payload.durationMs;metric.toolDurationCount++;}
+      }
+      byDay.set(day,daily);
+    }
+    const inputRate=Number(process.env.NAAZ_INPUT_PRICE_PER_1M_USD);
+    const outputRate=Number(process.env.NAAZ_OUTPUT_PRICE_PER_1M_USD);
+    const pricingConfigured=process.env.NAAZ_INPUT_PRICE_PER_1M_USD!==undefined&&process.env.NAAZ_OUTPUT_PRICE_PER_1M_USD!==undefined&&Number.isFinite(inputRate)&&Number.isFinite(outputRate)&&inputRate>=0&&outputRate>=0;
+    const estimatedCostUsd=pricingConfigured?(metric.inputTokens*inputRate+metric.outputTokens*outputRate)/1_000_000:null;
+    return {
+      since,generatedAt:new Date().toISOString(),metrics:{
+        ...metric,
+        averageModelDurationMs:metric.modelDurationCount?Math.round(metric.modelDurationMs/metric.modelDurationCount):null,
+        averageToolDurationMs:metric.toolDurationCount?Math.round(metric.toolDurationMs/metric.toolDurationCount):null,
+        runFailureRate:metric.runs?metric.failedRuns/metric.runs:null,
+        toolFailureRate:metric.toolCalls?metric.failedTools/metric.toolCalls:null,
+        estimatedCostUsd,
+        pricingConfigured
+      },
+      daily:[...byDay.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([date,values])=>({date,...values}))
+    };
+  });
+  app.get('/api/observability/events', async (req) => {
+    const query=req.query as {limit?:string;type?:string};
+    const limit=Math.max(1,Math.min(500,Number(query.limit)||100));
+    if(query.type)return db.prepare('SELECT id,session_id,type,payload,created_at FROM events WHERE type=? ORDER BY created_at DESC LIMIT ?').all(query.type,limit);
+    return db.prepare('SELECT id,session_id,type,payload,created_at FROM events ORDER BY created_at DESC LIMIT ?').all(limit);
+  });
   app.get('/api/settings', async () => ({ rules: settings.rules, hasApiKey: Boolean(effectiveApiKey()), modelMode: settings.modelMode ?? 'cloud', modelBaseUrl: settings.modelBaseUrl ?? '', modelName: settings.modelName ?? '', modelRuntime: settings.modelRuntime ?? null }));
   app.post('/api/local-model/connect', async (req, reply) => {
     const remoteAddress=req.raw.socket.remoteAddress;
