@@ -39,7 +39,7 @@ export class AgentRuntime extends EventEmitter {
     this.activeImplementationDelegates++;
     const excluded=new Set(['.git','.naaz','node_modules','dist','coverage','.venv','__pycache__']);
     const collect=async(directory:string,relative=''):Promise<Map<string,string>>=>{
-      const result=new Map<string,string>();
+      const result=new Map<string,string>();let totalBytes=0;
       const walk=async(current:string,prefix:string)=>{
         for(const entry of await fs.readdir(current,{withFileTypes:true})){
           if(excluded.has(entry.name))continue;
@@ -49,7 +49,7 @@ export class AgentRuntime extends EventEmitter {
           if(entry.isSymbolicLink())continue;
           if(entry.isDirectory())await walk(absolute,rel);
           else if(entry.isFile()){
-            const stat=await fs.stat(absolute);if(stat.size>1024*1024)continue;
+            const stat=await fs.stat(absolute);if(stat.size>1024*1024)continue;totalBytes+=stat.size;if(totalBytes>25*1024*1024)throw new Error('Implementation delegate workspace exceeds the 25 MB text-file limit.');
             const bytes=await fs.readFile(absolute);if(bytes.includes(0))continue;
             result.set(rel,bytes.toString('utf8'));if(result.size>1000)throw new Error('Implementation delegate workspace exceeds 1,000 text files.');
           }
@@ -58,13 +58,9 @@ export class AgentRuntime extends EventEmitter {
       await walk(directory,relative);return result;
     };
     try{
-      await fs.mkdir(path.dirname(workspace),{recursive:true});
-      await fs.cp(root,workspace,{recursive:true,dereference:false,filter:source=>{
-        const rel=path.relative(root,source);if(!rel)return true;
-        const parts=rel.split(path.sep);const name=parts.at(-1)??'';
-        return !parts.some(part=>excluded.has(part))&&!/^\\.env(?:\\.|$)/i.test(name)&&!/\.(?:pem|key|p12|pfx)$/i.test(name)&&!['id_rsa','id_ed25519'].includes(name);
-      }});
-      const baseline=await collect(workspace);
+      const baseline=await collect(root);
+      await fs.mkdir(workspace,{recursive:true});
+      for(const [file,content] of baseline){const target=path.join(workspace,...file.split('/'));await fs.mkdir(path.dirname(target),{recursive:true});await fs.writeFile(target,content,'utf8');}
       delegate=new AgentRuntime(this.model,{root:workspace,permissionMode:'auto-inside-project',maxSteps:8,delegateImplementation:false,systemPrompt:'You are an implementation specialist working in an isolated copy of the parent project. Implement only the assigned task and stay within the specified file/directory scopes. Inspect the project before editing, write complete working code, run available checks, and report exact changed files and test results. Never access secrets or attempt to escape the workspace. You cannot delegate further.'});
       const result=await delegate.run(input.task,{mode:'code',context:'IMPLEMENTATION DELEGATE ASSIGNMENT\nAllowed merge scopes: '+scopes.join(', ')+'\nOnly changes within these scopes can be merged back. Keep all edits inside those paths. Do not edit credentials, deployment secrets, or unrelated files.'});
       if(result.status!=='completed')throw new Error('Implementation delegate did not complete.');
