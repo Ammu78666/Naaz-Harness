@@ -7,7 +7,8 @@ type Message = { role: 'user' | 'assistant'; content: string };
 type Page = 'chat' | 'tools' | 'runs' | 'settings' | 'skills' | 'plugins' | 'memory';
 type Session = { id: string; title: string; created_at: string; updated_at: string };
 type RunEvent = { id: string; type: string; payload: string; created_at: string };
-type Skill = {name:string;content:string};\ntype MemoryRecord = {id:string;content:string;created_at:string};
+type Skill = {name:string;content:string};
+type MemoryRecord = {id:string;content:string;created_at:string};
 type PluginConfig = {enabled:boolean;transport:'stdio'|'http';command:string;args:string[];url:string;env:Record<string,string>};
 type Plugin = {id:string;name:string;category:string;description:string;transport:'stdio'|'http';command:string;args:string[];url?:string;requiredEnv:string[];configured:boolean;status:string;configuredEnvKeys:string[];connected:boolean;connectedTools:number;config:PluginConfig};
 
@@ -42,7 +43,8 @@ export default function App() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [selectedSession, setSelectedSession] = useState<string>();
   const [events, setEvents] = useState<RunEvent[]>([]);
-  const [panelError, setPanelError] = useState('');\n  const [memoryRecords,setMemoryRecords]=useState<MemoryRecord[]>([]); const [memoryQuery,setMemoryQuery]=useState(''); const [memoryDraft,setMemoryDraft]=useState(''); const [editingMemory,setEditingMemory]=useState<string>(); const [memoryStatus,setMemoryStatus]=useState(''); const [memoryLoading,setMemoryLoading]=useState(false);
+  const [panelError, setPanelError] = useState('');
+  const [memoryRecords,setMemoryRecords]=useState<MemoryRecord[]>([]); const [memoryQuery,setMemoryQuery]=useState(''); const [memoryDraft,setMemoryDraft]=useState(''); const [editingMemory,setEditingMemory]=useState<string>(); const [memoryStatus,setMemoryStatus]=useState(''); const [memoryLoading,setMemoryLoading]=useState(false);
   const [rules, setRules] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [hasApiKey, setHasApiKey] = useState(false);
