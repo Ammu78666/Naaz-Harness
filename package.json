@@ -15,7 +15,7 @@
     "naaz": "pnpm --filter @naaz/cli naaz",
     "format:check": "prettier --check .",
     "start": "pnpm --filter @naaz/server start",
-    "eval": "pnpm build && node scripts/eval.mjs",
+    "eval": "pnpm build && node --check scripts/eval-model.mjs && node scripts/eval.mjs",
     "eval:model": "pnpm build && node scripts/eval-model.mjs"
   },
   "devDependencies": {
