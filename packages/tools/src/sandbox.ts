@@ -56,7 +56,7 @@ export class DockerSandbox {
     try {
       const result = await execFileAsync(process.env.NAAZ_DOCKER_PATH?.trim() || 'docker', dockerArgs, {
         cwd: workspace, timeout: parsed.timeoutMs + 15000, maxBuffer: 2 * 1024 * 1024,
-        windowsHide: true, env: { PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT, DOCKER_HOST: process.env.DOCKER_HOST }
+        windowsHide: true, env: { PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT }
       });
       return {exitCode:0,stdout:maskSecrets(result.stdout).slice(0,MAX_OUTPUT),stderr:maskSecrets(result.stderr).slice(0,MAX_OUTPUT),runtime:parsed.runtime,network:parsed.network,containerized:true};
     } catch (error) {
@@ -72,9 +72,9 @@ export class DockerSandbox {
     const runtime = input.runtime ?? (input.manager === 'pip' ? 'python' : 'node');
     if ((input.manager === 'pip') !== (runtime === 'python')) throw new Error('pip requires the Python runtime; npm, pnpm and yarn require Node.');
     const command = input.manager === 'pip' ? 'pip' : input.manager === 'npm' ? 'npm' : 'corepack';
-    const args = input.manager === 'npm' ? ['install','--no-audit','--no-fund'] :
-      input.manager === 'pnpm' ? ['pnpm','install','--no-frozen-lockfile'] :
-      input.manager === 'yarn' ? ['yarn','install'] : ['install','--disable-pip-version-check','--target','.naaz/python-packages','-r','requirements.txt'];
+    const args = input.manager === 'npm' ? ['install','--no-audit','--no-fund','--ignore-scripts'] :
+      input.manager === 'pnpm' ? ['pnpm','install','--no-frozen-lockfile','--ignore-scripts'] :
+      input.manager === 'yarn' ? ['yarn','install','--ignore-scripts'] : ['install','--disable-pip-version-check','--only-binary=:all:','--target','.naaz/python-packages','-r','requirements.txt'];
     return this.run({command,args,cwd:input.cwd??'.',runtime,network:true,timeoutMs:input.timeoutMs??300000});
   }
 }
