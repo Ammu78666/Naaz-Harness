@@ -31,7 +31,7 @@ export class AgentRuntime extends EventEmitter {
   private async delegateImplementationTask(value:unknown):Promise<Record<string,unknown>>{
     const input=z.object({task:z.string().trim().min(10).max(4000),scope:z.array(z.string().trim().min(1).max(200)).min(1).max(20)}).strict().parse(value);
     if(this.activeImplementationDelegates>=3)throw new Error('At most three implementation delegates may run concurrently.');
-    const scopes=input.scope.map(scope=>scope.replace(/\\\\/g,'/').replace(/^\\.\\//,'').replace(/\\/$/,''));
+    const scopes=input.scope.map(scope=>scope.replace(/\\/g,'/').replace(/^\.\//,'').replace(/\/$/,''));
     if(scopes.some(scope=>!scope||scope==='.'||scope.startsWith('/')||scope.split('/').includes('..')))throw new Error('Delegate scopes must be project-relative paths without traversal.');
     this.activeImplementationDelegates++;
     const root=await fs.realpath(this.config.root);
@@ -44,7 +44,7 @@ export class AgentRuntime extends EventEmitter {
         for(const entry of await fs.readdir(current,{withFileTypes:true})){
           if(excluded.has(entry.name))continue;
           const rel=prefix?prefix+'/'+entry.name:entry.name;
-          if(/^\\.env(?:\\.|$)/i.test(entry.name)||/\\.(?:pem|key|p12|pfx)$/i.test(entry.name)||['id_rsa','id_ed25519'].includes(entry.name))continue;
+          if(/^\.env(?:\.|$)/i.test(entry.name)||/\.(?:pem|key|p12|pfx)$/i.test(entry.name)||['id_rsa','id_ed25519'].includes(entry.name))continue;
           const absolute=path.join(current,entry.name);
           if(entry.isSymbolicLink())continue;
           if(entry.isDirectory())await walk(absolute,rel);
@@ -62,7 +62,7 @@ export class AgentRuntime extends EventEmitter {
       await fs.cp(root,workspace,{recursive:true,dereference:false,filter:source=>{
         const rel=path.relative(root,source);if(!rel)return true;
         const parts=rel.split(path.sep);const name=parts.at(-1)??'';
-        return !parts.some(part=>excluded.has(part))&&!/^\\.env(?:\\.|$)/i.test(name)&&! /\\.(?:pem|key|p12|pfx)$/i.test(name)&&!['id_rsa','id_ed25519'].includes(name);
+        return !parts.some(part=>excluded.has(part))&&!/^\\.env(?:\\.|$)/i.test(name)&&!/\.(?:pem|key|p12|pfx)$/i.test(name)&&!['id_rsa','id_ed25519'].includes(name);
       }});
       const baseline=await collect(workspace);
       delegate=new AgentRuntime(this.model,{root:workspace,permissionMode:'auto-inside-project',maxSteps:8,delegateImplementation:false,systemPrompt:'You are an implementation specialist working in an isolated copy of the parent project. Implement only the assigned task and stay within the specified file/directory scopes. Inspect the project before editing, write complete working code, run available checks, and report exact changed files and test results. Never access secrets or attempt to escape the workspace. You cannot delegate further.'});
