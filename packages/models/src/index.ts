@@ -50,7 +50,7 @@ export class OpenAICompatibleAdapter implements ModelAdapter {
   constructor(readonly config: ResolvedModelConfig) {}
   async complete(input:{messages:ChatMessage[];tools?:ToolSpec[];signal?:AbortSignal}):Promise<ModelReply> {
     const routing=this.config.fallbackModels.length?{models:[this.config.model,...this.config.fallbackModels]}:{model:this.config.model};
-    const data=await requestJson(this.config.baseUrl.replace(/\\/$/,'')+'/chat/completions',{
+    const data=await requestJson(this.config.baseUrl.replace(/\/$/,'')+'/chat/completions',{
       method:'POST',headers:{'content-type':'application/json',...(this.config.apiKey?{authorization:'Bearer '+this.config.apiKey}:{})},
       body:JSON.stringify({...routing,messages:input.messages,...(input.tools?.length?{tools:input.tools.map(t=>({type:'function',function:{name:t.name,description:t.description,parameters:t.parameters}}))}:{}),tool_choice:'auto'})
     },this.config.timeoutMs,input.signal);
@@ -65,7 +65,7 @@ export class AnthropicAdapter implements ModelAdapter {
   async complete(input:{messages:ChatMessage[];tools?:ToolSpec[];signal?:AbortSignal}):Promise<ModelReply>{
     const normalized=normalizeMessages(input.messages);
     const tools=(input.tools??[]).map(tool=>({name:tool.name,description:tool.description,input_schema:tool.parameters}));
-    const data=await requestJson(this.config.baseUrl.replace(/\\/$/,'')+'/v1/messages',{
+    const data=await requestJson(this.config.baseUrl.replace(/\/$/,'')+'/v1/messages',{
       method:'POST',headers:{'content-type':'application/json','x-api-key':this.config.apiKey??'','anthropic-version':'2023-06-01'},
       body:JSON.stringify({model:this.config.model,max_tokens:8192,...(normalized.system?{system:normalized.system}:{}),messages:normalized.converted,...(tools.length?{tools}: {})})
     },this.config.timeoutMs,input.signal);
@@ -82,7 +82,7 @@ export class GeminiAdapter implements ModelAdapter {
     const normalized=normalizeMessages(input.messages);
     const contents=normalized.converted.map(message=>({role:message.role==='assistant'?'model':'user',parts:[{text:message.content}]}));
     const tools=(input.tools??[]).length?[{functionDeclarations:(input.tools??[]).map(tool=>({name:tool.name,description:tool.description,parameters:tool.parameters}))}]:undefined;
-    const url=this.config.baseUrl.replace(/\\/$/,'')+'/models/'+encodeURIComponent(this.config.model)+':generateContent'+(this.config.apiKey?'?key='+encodeURIComponent(this.config.apiKey):'');
+    const url=this.config.baseUrl.replace(/\/$/,'')+'/models/'+encodeURIComponent(this.config.model)+':generateContent'+(this.config.apiKey?'?key='+encodeURIComponent(this.config.apiKey):'');
     const data=await requestJson(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...(normalized.system?{systemInstruction:{parts:[{text:normalized.system}]}}:{}),contents,...(tools?{tools}: {})})},this.config.timeoutMs,input.signal);
     const candidates=data.candidates as Array<{content?:{parts?:Array<{text?:string;functionCall?:{name?:string;args?:unknown}}>};finishReason?:string}>|undefined;
     const parts=candidates?.[0]?.content?.parts??[];
