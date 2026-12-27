@@ -201,6 +201,11 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       child.once('error',error=>finish(new Error(command+': '+error.message)));
       child.once('close',code=>code===0?finish():finish(new Error(stderr.trim().slice(-1200)||stdout.trim().slice(-500)||command+' exited with code '+code)));
     });
+    const startBackground=(command:string,args:string[])=>new Promise<void>((resolve,reject)=>{
+      const child=spawn(command,args,{detached:true,stdio:'ignore',windowsHide:true,shell:false});
+      child.once('error',error=>reject(new Error(command+': '+error.message)));
+      child.once('spawn',()=>{child.unref();resolve();});
+    });
     const probe=async(url:string)=>{try{const response=await fetch(url,{signal:AbortSignal.timeout(2500)});if(!response.ok)return null;return await response.json() as {data?:Array<{id?:string}>;models?:Array<{name?:string}>};}catch{return null;}};
     const persist=async(baseUrl:string,modelName:string,modelRuntime:'lm-studio'|'ollama')=>{
       settings={...settings,modelMode:'local',modelBaseUrl:baseUrl,modelName,modelRuntime};
@@ -317,7 +322,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     }else diagnostics.push('LM Studio API did not become available at 127.0.0.1:1234.');
     let ollama=await probe('http://127.0.0.1:11434/api/tags');
     if(!ollama){
-      try{const child=spawn('ollama',['serve'],{detached:true,stdio:'ignore',windowsHide:true,shell:process.platform==='win32'});child.unref();}catch(error){diagnostics.push('Ollama start: '+(error instanceof Error?error.message:String(error)));}
+      try{await startBackground('ollama',['serve']);}catch(error){diagnostics.push('Ollama background start: '+(error instanceof Error?error.message:String(error)));}
       for(let i=0;i<15&&!ollama;i++){await wait(1000);ollama=await probe('http://127.0.0.1:11434/api/tags');}
     }
     let ollamaMatch=ollama?.models?.find(item=>item.name&&(normalized(item.name).includes(wanted)||wanted.includes(normalized(item.name))));
@@ -342,7 +347,10 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
         ollama=await probe('http://127.0.0.1:11434/api/tags');
         ollamaMatch=ollama?.models?.find(item=>item.name===contextModelName||item.name?.startsWith(contextModelName));
         if(ollamaMatch?.name)diagnostics.push('Configured Ollama model context to '+LOCAL_MODEL_CONTEXT_LENGTH+' tokens.');
-      }catch(error){diagnostics.push('Ollama context configuration: '+(error instanceof Error?error.message:String(error)));}
+      }catch(error){
+        ollamaMatch=undefined;
+        diagnostics.push('Ollama context configuration failed; refusing to connect with the old context size: '+(error instanceof Error?error.message:String(error)));
+      }
       finally{try{if(existsSync(modelfile))unlinkSync(modelfile);}catch{/* Best-effort temporary file cleanup. */}}
     }
     if(ollamaMatch?.name){
