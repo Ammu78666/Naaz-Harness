@@ -25,6 +25,28 @@ function normalizeMessages(messages:ChatMessage[]) {
   const converted=messages.filter(m=>m.role!=='system').map(m=>({role:m.role==='assistant'?'assistant':'user',content:m.content}));
   return {system,converted};
 }
+function parseToolArgs(value:string|undefined):unknown{try{return JSON.parse(value??'{}');}catch{return {};}}
+function toAnthropicMessages(messages:ChatMessage[]){
+  const result:Array<{role:'user'|'assistant';content:unknown[]}>=[];
+  const append=(role:'user'|'assistant',blocks:unknown[])=>{const last=result.at(-1);if(last?.role===role)last.content.push(...blocks);else result.push({role,content:blocks});};
+  for(const message of messages){if(message.role==='system')continue;if(message.role==='tool'){append('user',[{type:'tool_result',tool_use_id:message.tool_call_id??'unknown-tool',content:message.content}]);continue;}
+    const blocks:unknown[]=[];if(message.content)blocks.push({type:'text',text:message.content});
+    if(message.role==='assistant')for(const call of message.tool_calls??[]){const fn=call.function;blocks.push({type:'tool_use',id:call.id,name:fn.name,input:parseToolArgs(fn.arguments)});}
+    append(message.role==='assistant'?'assistant':'user',blocks.length?blocks:[{type:'text',text:''}]);
+  }
+  return result;
+}
+function toGeminiContents(messages:ChatMessage[]){
+  const result:Array<{role:'user'|'model';parts:unknown[]}>=[];
+  const append=(role:'user'|'model',parts:unknown[])=>{const last=result.at(-1);if(last?.role===role)last.parts.push(...parts);else result.push({role,parts});};
+  const toolNames=new Map((messages.flatMap(m=>m.tool_calls??[])).map(call=>[call.id,call.function.name]));
+  for(const message of messages){if(message.role==='system')continue;if(message.role==='tool'){append('user',[{functionResponse:{name:toolNames.get(message.tool_call_id??'')??message.name??'tool',response:{content:message.content}}}]);continue;}
+    const parts:unknown[]=[];if(message.content)parts.push({text:message.content});
+    if(message.role==='assistant')for(const call of message.tool_calls??[])parts.push({functionCall:{name:call.function.name,args:parseToolArgs(call.function.arguments)}});
+    append(message.role==='assistant'?'model':'user',parts.length?parts:[{text:''}]);
+  }
+  return result;
+}
 function parseOpenAIToolCalls(value:unknown):ToolCall[] {
   if(!Array.isArray(value))return [];
   return value.flatMap((item):ToolCall[]=>{
@@ -92,10 +114,11 @@ export class AnthropicAdapter implements ModelAdapter {
   constructor(readonly config:ResolvedModelConfig){}
   async complete(input:{messages:ChatMessage[];tools?:ToolSpec[];signal?:AbortSignal}):Promise<ModelReply>{
     const normalized=normalizeMessages(input.messages);
+    const messages=toAnthropicMessages(input.messages);
     const tools=(input.tools??[]).map(tool=>({name:tool.name,description:tool.description,input_schema:tool.parameters}));
     const data=await requestJson(this.config.baseUrl.replace(/\/$/,'')+'/v1/messages',{
       method:'POST',headers:{'content-type':'application/json','x-api-key':this.config.apiKey??'','anthropic-version':'2023-06-01'},
-      body:JSON.stringify({model:this.config.model,max_tokens:8192,...(normalized.system?{system:normalized.system}:{}),messages:normalized.converted,...(tools.length?{tools}: {})})
+      body:JSON.stringify({model:this.config.model,max_tokens:8192,...(normalized.system?{system:normalized.system}:{}),messages,...(tools.length?{tools}: {})})
     },this.config.timeoutMs,input.signal);
     const blocks=data.content as Array<{type?:string;text?:string;id?:string;name?:string;input?:unknown}>|undefined;
     const content=(blocks??[]).filter(b=>b.type==='text').map(b=>b.text??'').join('');
@@ -109,7 +132,7 @@ export class GeminiAdapter implements ModelAdapter {
   constructor(readonly config:ResolvedModelConfig){}
   async complete(input:{messages:ChatMessage[];tools?:ToolSpec[];signal?:AbortSignal}):Promise<ModelReply>{
     const normalized=normalizeMessages(input.messages);
-    const contents=normalized.converted.map(message=>({role:message.role==='assistant'?'model':'user',parts:[{text:message.content}]}));
+    const contents=toGeminiContents(input.messages);
     const tools=(input.tools??[]).length?[{functionDeclarations:(input.tools??[]).map(tool=>({name:tool.name,description:tool.description,parameters:tool.parameters}))}]:undefined;
     const url=this.config.baseUrl.replace(/\/$/,'')+'/models/'+encodeURIComponent(this.config.model)+':generateContent'+(this.config.apiKey?'?key='+encodeURIComponent(this.config.apiKey):'');
     const data=await requestJson(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...(normalized.system?{systemInstruction:{parts:[{text:normalized.system}]}}:{}),contents,...(tools?{tools}: {})})},this.config.timeoutMs,input.signal);
