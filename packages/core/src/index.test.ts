@@ -13,6 +13,23 @@ describe('AgentRuntime',()=>{
     expect(seen).toEqual(['run.started','model.requested','model.completed','assistant.message','run.completed']);
     await runtime.dispose();
   });
+  it('runs registered lifecycle hooks in order and supports unregistration',async()=>{
+    const root=await fs.mkdtemp(path.join(os.tmpdir(),'naaz-hooks-'));
+    try{
+      const runtime=new AgentRuntime(model as never,{root,permissionMode:'read-only',maxSteps:2});
+      const seen:string[]=[];
+      const remove=runtime.registerLifecycleHook('beforeRun',context=>{seen.push(context.stage);});
+      runtime.registerLifecycleHook('afterRun',context=>{seen.push(context.stage);});
+      await runtime.run('Say hello');
+      expect(seen).toEqual(['beforeRun','afterRun']);
+      remove();
+      seen.length=0;
+      await runtime.run('Say hello again');
+      expect(seen).toEqual(['afterRun']);
+      await runtime.dispose();
+    }finally{await fs.rm(root,{recursive:true,force:true});}
+  });
+
   it('adds bounded retrieved context as a separate system message',async()=>{
     const root=await fs.mkdtemp(path.join(os.tmpdir(),'naaz-context-'));
     let observed:Array<{role:string;content:string}>=[];
