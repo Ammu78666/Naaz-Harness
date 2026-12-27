@@ -33,10 +33,10 @@ export class AgentRuntime extends EventEmitter {
     if(this.activeImplementationDelegates>=3)throw new Error('At most three implementation delegates may run concurrently.');
     const scopes=input.scope.map(scope=>scope.replace(/\\/g,'/').replace(/^\.\//,'').replace(/\/$/,''));
     if(scopes.some(scope=>!scope||scope==='.'||scope.startsWith('/')||scope.split('/').includes('..')))throw new Error('Delegate scopes must be project-relative paths without traversal.');
-    this.activeImplementationDelegates++;
     const root=await fs.realpath(this.config.root);
     const workspace=path.join(root,'.naaz','agent-workspaces',randomUUID());
     let delegate:AgentRuntime|undefined;
+    this.activeImplementationDelegates++;
     const excluded=new Set(['.git','.naaz','node_modules','dist','coverage','.venv','__pycache__']);
     const collect=async(directory:string,relative=''):Promise<Map<string,string>>=>{
       const result=new Map<string,string>();
@@ -89,8 +89,7 @@ export class AgentRuntime extends EventEmitter {
       return {completed:true,changedFiles:allowed,ignoredFiles:ignored,checkpointId:checkpoint.id,summary:result.messages.filter(message=>message.role==='assistant').at(-1)?.content??'Implementation delegate completed.'};
     }finally{
       try{await delegate?.dispose();}catch{/* Workspace cleanup continues even if browser/container shutdown fails. */}
-      await fs.rm(workspace,{recursive:true,force:true});
-      this.activeImplementationDelegates--;
+      try{await fs.rm(workspace,{recursive:true,force:true});}finally{this.activeImplementationDelegates--;}
     }
   }
   async dispose(){await this.tools.dispose();}
