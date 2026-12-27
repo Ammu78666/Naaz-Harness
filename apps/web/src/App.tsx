@@ -228,7 +228,7 @@ export default function App() {
   return <div className={`shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
     <aside className="sidebar">
       <div className="brand">
-        <div className="logo">N</div>
+        <div className="logo"><img src="/naaz-harness-mark.png" alt="Naaz Harness logo"/></div>
         <div className="brand-copy"><b>naaz</b><small>HARNESS / LOCAL AGENT</small></div>
         <button className="icon-button collapse-button" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed(value => !value)}><PanelLeft size={17}/></button>
       </div>

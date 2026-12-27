@@ -474,3 +474,7 @@ footer{width:min(940px,calc(100% - 40px))}
   body:after{animation:none}
   *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
+
+/* Naaz Harness supplied brand mark */
+.logo{overflow:hidden;padding:2px;background:#172433}
+.logo img{display:block;width:100%;height:100%;object-fit:contain}
