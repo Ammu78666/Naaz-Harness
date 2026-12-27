@@ -21,6 +21,7 @@ export const ToolSchemas = {
  browser_type_search:z.object({selector:z.string().min(1).max(500),text:z.string().max(1000)}),
  browser_scroll:z.object({direction:z.enum(['up','down']),pixels:z.number().int().min(1).max(2000)}),
  browser_close:z.object({}),
+ browser_screenshot:z.object({fullPage:z.boolean().optional()}),
 };
 export class ProjectTools {
  private readonly browser = new MoliBrowser();
@@ -59,5 +60,6 @@ export class ProjectTools {
  async browser_type_search(input:{selector:string;text:string}) { return this.browser.typeSearch(ToolSchemas.browser_type_search.parse(input)); }
  async browser_scroll(input:{direction:'up'|'down';pixels:number}) { return this.browser.scroll(ToolSchemas.browser_scroll.parse(input)); }
  async browser_close() { return this.browser.close(); }
+ async browser_screenshot(input:{fullPage?:boolean}={}) { return this.browser.screenshot(ToolSchemas.browser_screenshot.parse(input)); }
  async dispose() { await this.browser.dispose(); }
 }
