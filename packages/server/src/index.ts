@@ -182,7 +182,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     const requested = parsed.data.modelName.toLowerCase();
     const wait = (ms:number) => new Promise(resolve => setTimeout(resolve, ms));
     const runCli = (command:string,args:string[],timeoutMs:number) => new Promise<string>((resolve,reject) => {
-      const child = spawn(command,args,{shell:process.platform === 'win32',windowsHide:true,stdio:['ignore','pipe','pipe']});
+      const child = spawn(command,args,{shell:process.platform === 'win32' && !command.includes('\\'),windowsHide:true,stdio:['ignore','pipe','pipe']});
       let stdout=''; let stderr=''; let settled=false;
       const finish=(error?:Error)=>{if(settled)return;settled=true;clearTimeout(timer);error?reject(error):resolve(stdout);};
       const timer=setTimeout(()=>{child.kill();finish(new Error(command+' timed out.'));},timeoutMs);
