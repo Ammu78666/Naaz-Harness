@@ -1,7 +1,7 @@
 import {describe,it,expect,vi,afterEach} from 'vitest';
 afterEach(()=>vi.unstubAllGlobals());
 import {buildServer} from './index.js';
-import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {mkdtempSync,mkdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const config={provider:'openai-compatible',baseUrl:'http://127.0.0.1:1/v1',model:'test'};
@@ -10,7 +10,6 @@ describe('HTTP server',()=>{
     const root=mkdtempSync(join(tmpdir(),'naaz-bundled-skills-'));
     try{
       const skillsDir=join(root,'skills');
-      const {mkdirSync}=await import('node:fs');
       mkdirSync(skillsDir,{recursive:true});
       writeFileSync(join(skillsDir,'software-builder.md'),'---\nname: software-builder\ndescription: Build complete software projects.\n---\nUse a real implementation workflow.','utf8');
       const app=await buildServer({root,databasePath:':memory:',modelConfig:config});
