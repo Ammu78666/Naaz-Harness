@@ -179,7 +179,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     });
     agent.registerTool('search_memory','Search durable local memory for project facts, decisions and previously saved procedures.',{type:'object',properties:{query:{type:'string',minLength:1,maxLength:500}},required:['query'],additionalProperties:false},async args=>{
       const input=z.object({query:z.string().trim().min(1).max(500)}).parse(args);
-      const terms=[...new Set(input.query.match(/[\\p{L}\\p{N}]{2,}/gu)??[])].slice(0,12);
+      const terms=[...new Set(input.query.match(/[\p{L}\p{N}]{2,}/gu)??[])].slice(0,12);
       if(!terms.length)return [];
       const expression=terms.map(term=>'"'+term.replace(/"/g,'""')+'"').join(' OR ');
       return db.prepare('SELECT id,content,created_at FROM memory_fts WHERE memory_fts MATCH ? ORDER BY rank LIMIT 10').all(expression);
