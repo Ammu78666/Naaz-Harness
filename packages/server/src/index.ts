@@ -228,15 +228,18 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
   const isPublicAddress = (address: string): boolean => {
     const version = isIP(address);
     if (version === 4) {
-      const [a, b, c] = address.split('.').map(Number);
-      if (![a, b, c].every(Number.isInteger)) return false;
+      const octets = address.split('.').map(Number);
+      if (octets.length !== 4 || !octets.every(Number.isInteger)) return false;
+      // Defaults make the tuple safe under noUncheckedIndexedAccess while
+      // the length check above guarantees these values came from the address.
+      const [a = 0, b = 0, c = 0] = octets;
       const blocked =
         a === 0 || a === 10 || a === 127 || a >= 224 ||
         (a === 100 && b >= 64 && b <= 127) ||
         (a === 169 && b === 254) ||
         (a === 172 && b >= 16 && b <= 31) ||
-        (a === 192 && (b === 0 || b === 168) ) ||
-        (a === 192 && b === 0 && c === 2) ||
+        (a === 192 && b === 0 && (c === 0 || c === 2)) ||
+        (a === 192 && b === 168) ||
         (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) ||
         (a === 203 && b === 0 && c === 113);
       return !blocked;
@@ -245,6 +248,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       const normalized = address.toLowerCase();
       if (normalized.startsWith('::ffff:')) return false;
       const first = parseInt(normalized.split(':')[0] || '0', 16);
+      // Only global-unicast 2000::/3 is eligible; documentation space is not.
       return (first & 0xe000) === 0x2000 && !normalized.startsWith('2001:db8:');
     }
     return false;
