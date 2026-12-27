@@ -24,6 +24,7 @@ describe("safety",()=>{
    expect(await fs.readFile(path.join(root,"keep.txt"),"utf8")).toBe("before");
    await expect(fs.readFile(path.join(root,"new.txt"),"utf8")).rejects.toThrow();
   }finally{await fs.rm(root,{recursive:true,force:true});}
+ });
 
  it("previews checkpoint file changes before restore",async()=>{
   const root=await fs.mkdtemp(path.join(os.tmpdir(),"naaz-checkpoint-preview-"));
@@ -39,8 +40,6 @@ describe("safety",()=>{
     {path:"new.txt",status:"created",before:"",after:"created"}
    ]);
   }finally{await fs.rm(root,{recursive:true,force:true});}
- });
-
  });
 
 });
