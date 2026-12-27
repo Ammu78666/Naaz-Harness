@@ -4,7 +4,7 @@ export type ChatMessage = { role: 'system'|'user'|'assistant'|'tool'; content: s
 export type ToolSpec = { name: string; description: string; parameters: Record<string, unknown> };
 export type ToolCall = { id: string; name: string; arguments: string };
 export type ModelReply = { content: string; toolCalls: ToolCall[]; finishReason: string; usage?: {inputTokens?:number|undefined;outputTokens?:number|undefined;totalTokens?:number|undefined} };
-export interface ModelAdapter { complete(input: { messages: ChatMessage[]; tools?: ToolSpec[]; signal?: AbortSignal }): Promise<ModelReply>; }
+export interface ModelAdapter { complete(input: { messages: ChatMessage[]; tools?: ToolSpec[]; signal?: AbortSignal; onTextDelta?: (delta:string)=>void }): Promise<ModelReply>; }
 export const ModelConfigSchema = z.object({
   provider:z.enum(['openai-compatible','ollama','anthropic','gemini']),
   baseUrl:z.string().url(),
@@ -46,11 +46,38 @@ async function requestJson(url:string,init:RequestInit,timeoutMs:number,signal?:
   } finally {clearTimeout(timer);signal?.removeEventListener('abort',abort);}
 }
 
+
+async function requestEventStream(url:string,init:RequestInit,timeoutMs:number,signal:AbortSignal|undefined,onEvent:(event:Record<string,unknown>)=>void):Promise<void>{
+  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),timeoutMs);const abort=()=>controller.abort();signal?.addEventListener('abort',abort,{once:true});
+  try{
+    const response=await fetch(url,{...init,signal:controller.signal});
+    if(!response.ok)throw new Error('Model request failed ('+response.status+'): '+(await response.text()).slice(0,500));
+    if(!response.body)throw new Error('Model provider did not return a readable event stream.');
+    const reader=response.body.getReader();const decoder=new TextDecoder();let buffer='';
+    const consume=(line:string)=>{const trimmed=line.trim();if(!trimmed.startsWith('data:'))return;const data=trimmed.slice(5).trim();if(!data||data==='[DONE]')return;try{onEvent(JSON.parse(data) as Record<string,unknown>);}catch{throw new Error('Model provider returned malformed streaming event data.');}};
+    while(true){const {done,value}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const lines=buffer.split(/\\r?\\n/);buffer=lines.pop()??'';for(const line of lines)consume(line);}
+    buffer+=decoder.decode();if(buffer)consume(buffer);
+  }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
+}
+
 export class OpenAICompatibleAdapter implements ModelAdapter {
   constructor(readonly config: ResolvedModelConfig) {}
-  async complete(input:{messages:ChatMessage[];tools?:ToolSpec[];signal?:AbortSignal}):Promise<ModelReply> {
+  async complete(input:{messages:ChatMessage[];tools?:ToolSpec[];signal?:AbortSignal;onTextDelta?:(delta:string)=>void}):Promise<ModelReply> {
     const routing=this.config.fallbackModels.length?{models:[this.config.model,...this.config.fallbackModels]}:{model:this.config.model};
-    const data=await requestJson(this.config.baseUrl.replace(/\/$/,'')+'/chat/completions',{
+    const url=this.config.baseUrl.replace(/\\/$/,'')+'/chat/completions';
+    if(input.onTextDelta){
+      let content='';let finishReason='stop';const calls=new Map<number,{id:string;name:string;arguments:string}>();let usage:ModelReply['usage'];
+      await requestEventStream(url,{method:'POST',headers:{'content-type':'application/json',...(this.config.apiKey?{authorization:'Bearer '+this.config.apiKey}:{})},body:JSON.stringify({...routing,messages:input.messages,...(input.tools?.length?{tools:input.tools.map(t=>({type:'function',function:{name:t.name,description:t.description,parameters:t.parameters}}))}:{}),tool_choice:'auto',stream:true,stream_options:{include_usage:true}})},this.config.timeoutMs,input.signal,event=>{
+        const choices=event.choices as Array<{delta?:{content?:string|null;tool_calls?:Array<{index:number;id?:string;function?:{name?:string;arguments?:string}}>};finish_reason?:string}>|undefined;
+        const choice=choices?.[0];const delta=choice?.delta;
+        if(typeof delta?.content==='string'&&delta.content){content+=delta.content;input.onTextDelta?.(delta.content);}
+        for(const call of delta?.tool_calls??[]){const current=calls.get(call.index)??{id:call.id??'tool-'+call.index,name:'',arguments:''};if(call.id)current.id=call.id;if(call.function?.name)current.name+=call.function.name;if(call.function?.arguments)current.arguments+=call.function.arguments;calls.set(call.index,current);}
+        if(choice?.finish_reason)finishReason=choice.finish_reason;
+        const u=event.usage as {prompt_tokens?:number;completion_tokens?:number;total_tokens?:number}|undefined;if(u)usage={inputTokens:u.prompt_tokens,outputTokens:u.completion_tokens,totalTokens:u.total_tokens};
+      });
+      return {content,toolCalls:[...calls.values()].filter(call=>call.name).map(call=>({...call,arguments:call.arguments||'{}'})),finishReason,...(usage?{usage}:{})};
+    }
+    const data=await requestJson(url,{
       method:'POST',headers:{'content-type':'application/json',...(this.config.apiKey?{authorization:'Bearer '+this.config.apiKey}:{})},
       body:JSON.stringify({...routing,messages:input.messages,...(input.tools?.length?{tools:input.tools.map(t=>({type:'function',function:{name:t.name,description:t.description,parameters:t.parameters}}))}:{}),tool_choice:'auto'})
     },this.config.timeoutMs,input.signal);
