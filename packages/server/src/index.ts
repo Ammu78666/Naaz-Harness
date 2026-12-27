@@ -322,7 +322,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     }
     let ollamaMatch=ollama?.models?.find(item=>item.name&&(normalized(item.name).includes(wanted)||wanted.includes(normalized(item.name))));
     if(ollama&&!ollamaMatch&&modelFile){
-      const ollamaName='naaz-'+parsed.data.modelName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,64);
+      const ollamaName='naaz-'+parsed.data.modelName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,56)+'-ctx16k';
       const modelfile=resolve(root,'.naaz','local-model-'+randomUUID()+'.Modelfile');
       try{
         writeFileSync(modelfile,'FROM '+JSON.stringify(modelFile)+String.fromCharCode(10)+'PARAMETER num_ctx '+LOCAL_MODEL_CONTEXT_LENGTH+String.fromCharCode(10),{encoding:'utf8',mode:0o600});
@@ -331,6 +331,18 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
         ollamaMatch=ollama?.models?.find(item=>item.name===ollamaName||item.name?.startsWith(ollamaName));
         diagnostics.push('Imported GGUF into Ollama: '+basename(modelFile));
       }catch(error){diagnostics.push('Ollama GGUF import: '+(error instanceof Error?error.message:String(error)));}
+      finally{try{if(existsSync(modelfile))unlinkSync(modelfile);}catch{/* Best-effort temporary file cleanup. */}}
+    }
+    if(ollama&&ollamaMatch?.name&&!ollamaMatch.name.endsWith('-ctx16k')){
+      const contextModelName='naaz-'+parsed.data.modelName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,56)+'-ctx16k';
+      const modelfile=resolve(root,'.naaz','local-model-context-'+randomUUID()+'.Modelfile');
+      try{
+        writeFileSync(modelfile,'FROM '+JSON.stringify(ollamaMatch.name)+String.fromCharCode(10)+'PARAMETER num_ctx '+LOCAL_MODEL_CONTEXT_LENGTH+String.fromCharCode(10),{encoding:'utf8',mode:0o600});
+        await runCli('ollama',['create',contextModelName,'-f',modelfile],600000);
+        ollama=await probe('http://127.0.0.1:11434/api/tags');
+        ollamaMatch=ollama?.models?.find(item=>item.name===contextModelName||item.name?.startsWith(contextModelName));
+        if(ollamaMatch?.name)diagnostics.push('Configured Ollama model context to '+LOCAL_MODEL_CONTEXT_LENGTH+' tokens.');
+      }catch(error){diagnostics.push('Ollama context configuration: '+(error instanceof Error?error.message:String(error)));}
       finally{try{if(existsSync(modelfile))unlinkSync(modelfile);}catch{/* Best-effort temporary file cleanup. */}}
     }
     if(ollamaMatch?.name){
