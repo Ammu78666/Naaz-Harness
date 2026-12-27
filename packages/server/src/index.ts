@@ -261,13 +261,13 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     const response=await fetch(url,{method:'POST',headers:{'content-type':'application/json','user-agent':'Naaz-Harness-Lifecycle/1.0'},body:JSON.stringify(payload),redirect:'error',signal:AbortSignal.timeout(5000)});
     if(!response.ok)throw new Error('Lifecycle webhook returned HTTP '+response.status+'.');
   };
-  const attachPersistentLifecycleHooks = (instance:AgentRuntime) => {
+  function attachPersistentLifecycleHooks(instance: AgentRuntime): void {
     const hooks=db.prepare('SELECT id,name,stage,url FROM lifecycle_hooks WHERE enabled=1').all() as Array<{id:string;name:string;stage:typeof lifecycleStages[number];url:string}>;
     for(const hook of hooks)instance.registerLifecycleHook(hook.stage,async context=>{
       try{await dispatchLifecycleWebhook(hook.url,{hookId:hook.id,name:hook.name,stage:context.stage,sessionId:context.sessionId,timestamp:context.timestamp,data:context.data});}
       catch(error){app.log.warn({hookId:hook.id,err:error},'Persistent lifecycle webhook failed.');}
     });
-  };
+  }
   const attachEvents = (instance: AgentRuntime) => instance.on('event', event => {
     db.prepare('INSERT INTO events(id,session_id,type,payload,created_at) VALUES(?,?,?,?,?)')
       .run(event.id, event.sessionId, event.type, JSON.stringify(event.data), event.timestamp);
