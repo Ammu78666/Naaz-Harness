@@ -536,7 +536,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
   app.get('/api/memory', async (req, reply) => {
     const query = (req.query as { q?: string }).q?.trim();
     if (!query) return db.prepare('SELECT id,content,created_at FROM memory_fts ORDER BY created_at DESC LIMIT 100').all();
-    const terms = [...new Set(query.match(/[\\p{L}\\p{N}]{2,}/gu) ?? [])].slice(0, 12);
+    const terms = [...new Set(query.match(/[\p{L}\p{N}]{2,}/gu) ?? [])].slice(0, 12);
     if (!terms.length) return [];
     const expression = terms.map(term => '"' + term.replace(/"/g, '""') + '"').join(' OR ');
     try { return db.prepare('SELECT id,content,created_at FROM memory_fts WHERE memory_fts MATCH ? ORDER BY rank LIMIT 20').all(expression); }
@@ -572,10 +572,10 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       if (!effectiveApiKey() && settings.modelMode !== 'local' && (process.env.NAAZ_PROVIDER ?? 'openai-compatible') === 'openai-compatible') {
         return reply.code(503).send({ sessionId, error: 'API key is missing. Open Settings in Naaz and add your OpenRouter API key.', statusCode: 503 });
       }
-      const terms = [...new Set(parsed.data.message.match(/[\\p{L}\\p{N}]{2,}/gu) ?? [])].slice(0, 12);
+      const terms = [...new Set(parsed.data.message.match(/[\p{L}\p{N}]{2,}/gu) ?? [])].slice(0, 12);
       const memoryExpression = terms.map(term => '"' + term.replace(/"/g, '""') + '"').join(' OR ');
       const memories = memoryExpression ? db.prepare('SELECT content FROM memory_fts WHERE memory_fts MATCH ? ORDER BY rank LIMIT 6').all(memoryExpression) as Array<{content:string}> : [];
-      const memoryContext = memories.map((item,index)=>'['+(index+1)+'] '+item.content).join('\\n').slice(0,6000);
+      const memoryContext = memories.map((item,index)=>'['+(index+1)+'] '+item.content).join('\n').slice(0,6000);
       const result = await runtime.run(parsed.data.message, { sessionId, approve: async () => false, ...(memoryContext ? {context:memoryContext} : {}) });
       return { sessionId, status: result.status, messages: result.messages.filter(m => m.role === 'assistant').map(m => maskSecrets(m.content)) };
     } catch (error) {
