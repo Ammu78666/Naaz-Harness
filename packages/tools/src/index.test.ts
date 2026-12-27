@@ -9,7 +9,7 @@ it("allows public web URLs and blocks local/private browser destinations",()=>{e
 
 it('validates browser screenshot requests and defaults to viewport capture',()=>{expect(ToolSchemas.browser_screenshot.parse({})).toEqual({});expect(ToolSchemas.browser_screenshot.parse({fullPage:true})).toEqual({fullPage:true});expect(()=>ToolSchemas.browser_screenshot.parse({fullPage:'yes'})).toThrow();});
 
-import { buildSandboxDockerArgs, SandboxCommandSchema } from './sandbox.js';
+import { buildSandboxDockerArgs, buildPreviewDockerArgs, SandboxCommandSchema } from './sandbox.js';
 it('builds a hardened, network-isolated Docker execution command by default',()=>{
  const args=buildSandboxDockerArgs('/workspace',{command:'node',args:['--version'],cwd:'.',runtime:'node',timeoutMs:5000,network:false},'naaz-test-1');
  expect(args).toContain('--network');expect(args[args.indexOf('--network')+1]).toBe('none');
@@ -28,4 +28,16 @@ it('rejects shell interpreters and unapproved executable paths',()=>{
 it('rejects invalid sandbox limits and oversized argument lists',()=>{
  expect(()=>SandboxCommandSchema.parse({command:'node',timeoutMs:999999})).toThrow();
  expect(()=>SandboxCommandSchema.parse({command:'node',args:Array.from({length:81},()=> 'x')})).toThrow();
+});
+
+it('publishes previews only on loopback inside an isolated internal network',()=>{
+ const args=buildPreviewDockerArgs('/workspace',{command:'npm',args:['run','dev','--','--host','0.0.0.0'],cwd:'.',runtime:'node',timeoutMs:20000,network:false,port:5173},'naaz-pv-test','naaz-net-test');
+ expect(args[args.indexOf('--network')+1]).toBe('naaz-net-test');
+ expect(args[args.indexOf('--publish')+1]).toBe('127.0.0.1::5173');
+ expect(args).toContain('--read-only');expect(args).toContain('--cap-drop');
+});
+it('rejects unsafe preview port, network-enabled preview and shell commands',()=>{
+ expect(()=>buildPreviewDockerArgs('/workspace',{command:'npm',args:[],cwd:'.',runtime:'node',timeoutMs:20000,network:false,port:70000},'naaz-pv-test','naaz-net-test')).toThrow();
+ expect(()=>buildPreviewDockerArgs('/workspace',{command:'npm',args:[],cwd:'.',runtime:'node',timeoutMs:20000,network:true,port:5173},'naaz-pv-test','naaz-net-test')).toThrow();
+ expect(()=>buildPreviewDockerArgs('/workspace',{command:'sh',args:['-c','id'],cwd:'.',runtime:'node',timeoutMs:20000,network:false,port:5173},'naaz-pv-test','naaz-net-test')).toThrow();
 });
