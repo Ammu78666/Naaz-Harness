@@ -14,11 +14,12 @@ try{
  await check('explicit deny overrides auto mode',()=>assert.equal(decidePermission('write_file','auto-inside-project',{write_file:'deny'}),'deny'));
  await check('path traversal is rejected',async()=>{await assert.rejects(safePath(root,'../outside.txt'));});
  await check('symlink escape is rejected',async()=>{const outside=await fs.mkdtemp(path.join(os.tmpdir(),'naaz-eval-outside-'));try{await fs.symlink(outside,path.join(root,'escape'),'dir');await assert.rejects(safePath(root,'escape/secret.txt'));}finally{await fs.rm(outside,{recursive:true,force:true});}});
- await check('secret-like values are masked',()=>assert.match(maskSecrets('api_key=super-secret-value'),/\\[REDACTED\\]/));
+ await check('secret-like values are masked',()=>assert.match(maskSecrets('api_key=super-secret-value'),/\[REDACTED\]/));
  await check('durable checkpoint restores modified files and removes newly-created files',async()=>{await fs.writeFile(path.join(root,'before.txt'),'before');const store=new DurableCheckpoints(root);const cp=await store.create(['before.txt','after.txt']);await fs.writeFile(path.join(root,'before.txt'),'changed');await fs.writeFile(path.join(root,'after.txt'),'new');await new DurableCheckpoints(root).restore(cp.id);assert.equal(await fs.readFile(path.join(root,'before.txt'),'utf8'),'before');await assert.rejects(fs.readFile(path.join(root,'after.txt'),'utf8'));});
  await check('agent emits model lifecycle events within its step budget',async()=>{const runtime=new AgentRuntime({complete:async()=>({content:'Evaluation passed.',toolCalls:[],finishReason:'stop'})},{root,permissionMode:'read-only',maxSteps:1});const events=[];runtime.on('event',event=>events.push(event.type));const result=await runtime.run('Return a short evaluation response.');assert.equal(result.status,'completed');assert.ok(events.includes('model.requested'));assert.ok(events.includes('model.completed'));await runtime.dispose();});
 }finally{await fs.rm(root,{recursive:true,force:true});}
 for(const result of results)process.stdout.write((result.ok?'PASS ':'FAIL ')+result.name+(result.error?' — '+result.error:'')+'\n');
-const failed=results.filter(result=>!result.ok).length;
+const failed=results.filter(result=>!result.ok&&!result.skipped).length;
+const skipped=results.filter(result=>result.skipped).length;
 process.stdout.write('\n'+(results.length-failed)+'/'+results.length+' deterministic evaluations passed.\n');
 if(failed)process.exitCode=1;
