@@ -11,6 +11,7 @@ import { basename, dirname, resolve } from 'node:path';
 import { AgentRuntime } from '@naaz/core';
 import { createModelAdapter, ModelConfigSchema, parseFallbackModels } from '@naaz/models';
 import { maskSecrets, DurableCheckpoints } from '@naaz/safety';
+import { compactMemoryFact, extractDurableMemoryCandidates, isSemanticallyDuplicate, MAX_AUTOMATIC_MEMORIES } from './memory-learning.js';
 
 const LOCAL_MODEL_CONTEXT_LENGTH = 16384;
 
@@ -196,6 +197,29 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     return agent;
   };
   let runtime = createRuntime();
+  const learnMemoryInBackground = (message: string) => {
+    const candidates = extractDurableMemoryCandidates(message);
+    if (!candidates.length) return;
+    setImmediate(() => {
+      try {
+        const existing = db.prepare('SELECT content FROM memory_fts ORDER BY created_at DESC LIMIT ?').all(MAX_AUTOMATIC_MEMORIES) as Array<{content:string}>;
+        const known = existing.map(item => item.content);
+        const insert = db.prepare('INSERT INTO memory_fts(id,content,created_at) VALUES(?,?,?)');
+        const now = new Date().toISOString();
+        for (const candidate of candidates) {
+          const content = compactMemoryFact(maskSecrets(candidate));
+          if (isSemanticallyDuplicate(content, known)) continue;
+          insert.run(randomUUID(), content, now);
+          known.push(content);
+        }
+        const excess = db.prepare('SELECT id FROM memory_fts ORDER BY created_at DESC LIMIT -1 OFFSET ?').all(MAX_AUTOMATIC_MEMORIES) as Array<{id:string}>;
+        const remove = db.prepare('DELETE FROM memory_fts WHERE id=?');
+        for (const item of excess) remove.run(item.id);
+      } catch (error) {
+        app.log.warn({ err: error }, 'Background memory learning failed; chat response remains unaffected.');
+      }
+    });
+  };
   const attachEvents = (instance: AgentRuntime) => instance.on('event', event => {
     db.prepare('INSERT INTO events(id,session_id,type,payload,created_at) VALUES(?,?,?,?,?)')
       .run(event.id, event.sessionId, event.type, JSON.stringify(event.data), event.timestamp);
@@ -693,6 +717,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       const memories=memoryExpression?db.prepare('SELECT content FROM memory_fts WHERE memory_fts MATCH ? ORDER BY rank LIMIT 6').all(memoryExpression) as Array<{content:string}>:[];
       const memoryContext=memories.map((item,index)=>'['+(index+1)+'] '+item.content).join('\n').slice(0,6000);
       const result=await activeRuntime.run(parsed.data.message,{sessionId,approve:async()=>false,...(memoryContext?{context:memoryContext}:{})});
+      if(result.status==='completed')learnMemoryInBackground(parsed.data.message);
       send({type:'done',sessionId,status:result.status,messages:result.messages.filter(message=>message.role==='assistant').map(message=>maskSecrets(message.content))});
     }catch(error){send({type:'error',sessionId,error:'Chat request failed: '+maskSecrets(error instanceof Error?error.message:String(error))});}
     finally{activeRuntime.off('event',listener);if(!reply.raw.destroyed)reply.raw.end();}
@@ -714,6 +739,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       const memories = memoryExpression ? db.prepare('SELECT content FROM memory_fts WHERE memory_fts MATCH ? ORDER BY rank LIMIT 6').all(memoryExpression) as Array<{content:string}> : [];
       const memoryContext = memories.map((item,index)=>'['+(index+1)+'] '+item.content).join('\n').slice(0,6000);
       const result = await runtime.run(parsed.data.message, { sessionId, approve: async () => false, ...(memoryContext ? {context:memoryContext} : {}) });
+      if(result.status==='completed')learnMemoryInBackground(parsed.data.message);
       return { sessionId, status: result.status, messages: result.messages.filter(m => m.role === 'assistant').map(m => maskSecrets(m.content)) };
     } catch (error) {
       req.log.error({ err: error, sessionId }, 'Chat request failed');
