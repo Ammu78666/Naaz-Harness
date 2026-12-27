@@ -21,9 +21,7 @@ Updated: 2026-12-28
 - Deterministic safety/runtime evaluation runner available through `pnpm eval`, and wired into CI on Ubuntu and Windows.
 
 ## Not implemented
-
 - Automatic background memory fact extraction, summarization, semantic deduplication and compaction. Current learning is agent-directed, with exact duplicate prevention.
-
 - Lifecycle hooks and interactive provider OAuth flows.
 - Multi-user identity, roles, account management and per-user data isolation.
 - Browser E2E tests, model-quality evaluation datasets, cost/pricing analytics and a comprehensive observability dashboard. Provider token counts and model/tool durations are recorded, but cost is not calculated.
