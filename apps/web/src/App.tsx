@@ -152,6 +152,9 @@ export default function App() {
     if (page === 'plugins') void loadPlugins();
   }, [page]);
   useEffect(() => {
+    if (page === 'memory') void loadMemory('');
+  }, [page]);
+  useEffect(() => {
     if (page === 'runs') void loadSessions();
   }, [page]);
   useEffect(() => {
