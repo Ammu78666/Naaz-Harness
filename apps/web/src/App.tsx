@@ -46,7 +46,7 @@ export default function App() {
   const [rules, setRules] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [hasApiKey, setHasApiKey] = useState(false);
-  const [modelMode,setModelMode]=useState<'cloud'|'local'>('cloud'); const [localModelName,setLocalModelName]=useState('qwen3-4b-instruct-2507-heretic-Q4_K_M'); const [localModelStatus,setLocalModelStatus]=useState(''); const [connectingLocalModel,setConnectingLocalModel]=useState(false);
+  const [modelMode,setModelMode]=useState<'cloud'|'local'>('cloud'); const [localModelName,setLocalModelName]=useState('qwen3-4b-instruct-2507-heretic-Q4_K_M'); const [localModelPath,setLocalModelPath]=useState(''); const [localModelStatus,setLocalModelStatus]=useState(''); const [connectingLocalModel,setConnectingLocalModel]=useState(false);
   const [settingsStatus, setSettingsStatus] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
   const [skills,setSkills]=useState<Skill[]>([]); const [skillsLoading,setSkillsLoading]=useState(false); const [skillName,setSkillName]=useState(''); const [skillContent,setSkillContent]=useState(''); const [skillStatus,setSkillStatus]=useState(''); const [plugins,setPlugins]=useState<Plugin[]>([]);
@@ -68,7 +68,7 @@ export default function App() {
     catch { setSettingsStatus('Could not load settings.'); }
   }
 
-  async function connectLocalModel(){setConnectingLocalModel(true);setLocalModelStatus('Starting local runtime and loading model…');try{const r=await fetch('/api/local-model/connect',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({modelName:localModelName.trim()})});const d=await readJson<{error?:string;modelName?:string;modelRuntime?:string}>(r);if(!r.ok)throw new Error(d.error??'Could not connect local model.');setModelMode('local');setLocalModelName(d.modelName??localModelName);setLocalModelStatus('Connected to '+(d.modelRuntime==='lm-studio'?'LM Studio':'Ollama')+'. New Naaz chats will use this local model.');await loadSettings();}catch(e){setLocalModelStatus(e instanceof Error?e.message:'Could not connect local model.');}finally{setConnectingLocalModel(false);}}
+  async function connectLocalModel(){setConnectingLocalModel(true);setLocalModelStatus('Starting local runtime and loading model…');try{const r=await fetch('/api/local-model/connect',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({modelName:localModelName.trim(),...(localModelPath.trim()?{modelPath:localModelPath.trim()}:{})})});const d=await readJson<{error?:string;modelName?:string;modelRuntime?:string}>(r);if(!r.ok)throw new Error(d.error??'Could not connect local model.');setModelMode('local');setLocalModelName(d.modelName??localModelName);setLocalModelStatus('Connected to '+(d.modelRuntime==='lm-studio'?'LM Studio':'Ollama')+'. New Naaz chats will use this local model.');await loadSettings();}catch(e){setLocalModelStatus(e instanceof Error?e.message:'Could not connect local model.');}finally{setConnectingLocalModel(false);}}
   async function saveSettings() {
     setSavingSettings(true); setSettingsStatus('');
     try {
@@ -270,7 +270,7 @@ export default function App() {
             <div className="key-state"><span className={modelMode==='local'?'key-dot connected':'key-dot'}/>{modelMode==='local'?'Local model active':'No local model selected'}</div>
             <label htmlFor="local-model-name">Installed model identifier</label>
             <input id="local-model-name" className="settings-input" value={localModelName} onChange={e=>setLocalModelName(e.target.value)} placeholder="qwen3-4b-instruct-2507-heretic-Q4_K_M"/>
-            <small className="field-help">Naaz checks LM Studio and Ollama, starts the available local server, loads the matching model, and switches chat to its local API. The model must already be imported into one of those runtimes.</small>
+            <label htmlFor="local-model-path">GGUF file path (optional)</label><input id="local-model-path" className="settings-input" value={localModelPath} onChange={e=>setLocalModelPath(e.target.value)} placeholder="C:\\Users\\YourName\\Downloads\\model.gguf"/><small className="field-help">Naaz automatically searches Downloads, Desktop, Documents, .lmstudio/models, models, AI and LLM. If the file is elsewhere, paste its full .gguf path here. Naaz imports a copy into LM Studio, loads it and connects the local API.</small>
             <div className="settings-actions"><button className="save-settings" onClick={()=>void connectLocalModel()} disabled={connectingLocalModel||!localModelName.trim()}><Power size={15}/>{connectingLocalModel?'Starting & connecting…':'Start & connect local model'}</button>{modelMode==='local'&&<button className="refresh-button" onClick={()=>{setModelMode('cloud');setSettingsStatus('Cloud mode selected. Save settings to apply it.');}}>Use cloud model</button>}</div>
             {localModelStatus&&<p className="settings-status" role="status">{localModelStatus}</p>}
           </article>
