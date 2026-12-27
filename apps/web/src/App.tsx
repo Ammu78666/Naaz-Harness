@@ -8,7 +8,8 @@ type Page = 'chat' | 'tools' | 'runs' | 'settings' | 'skills' | 'plugins' | 'mem
 type Session = { id: string; title: string; created_at: string; updated_at: string };
 type RunEvent = { id: string; type: string; payload: string; created_at: string };
 type Skill = {name:string;content:string};
-type MemoryRecord = {id:string;content:string;created_at:string};\ntype Checkpoint={id:string;createdAt:string;label:string;files:string[]};
+type MemoryRecord = {id:string;content:string;created_at:string};
+type Checkpoint={id:string;createdAt:string;label:string;files:string[]};
 type PluginConfig = {enabled:boolean;transport:'stdio'|'http';command:string;args:string[];url:string;env:Record<string,string>};
 type Plugin = {id:string;name:string;category:string;description:string;transport:'stdio'|'http';command:string;args:string[];url?:string;requiredEnv:string[];configured:boolean;status:string;configuredEnvKeys:string[];connected:boolean;connectedTools:number;config:PluginConfig};
 
@@ -44,7 +45,8 @@ export default function App() {
   const [selectedSession, setSelectedSession] = useState<string>();
   const [events, setEvents] = useState<RunEvent[]>([]);
   const [panelError, setPanelError] = useState('');
-  const [memoryRecords,setMemoryRecords]=useState<MemoryRecord[]>([]); const [memoryQuery,setMemoryQuery]=useState(''); const [memoryDraft,setMemoryDraft]=useState(''); const [editingMemory,setEditingMemory]=useState<string>(); const [memoryStatus,setMemoryStatus]=useState(''); const [memoryLoading,setMemoryLoading]=useState(false);\n  const [checkpoints,setCheckpoints]=useState<Checkpoint[]>([]); const [checkpointFiles,setCheckpointFiles]=useState(''); const [checkpointLabel,setCheckpointLabel]=useState(''); const [checkpointStatus,setCheckpointStatus]=useState(''); const [checkpointLoading,setCheckpointLoading]=useState(false);
+  const [memoryRecords,setMemoryRecords]=useState<MemoryRecord[]>([]); const [memoryQuery,setMemoryQuery]=useState(''); const [memoryDraft,setMemoryDraft]=useState(''); const [editingMemory,setEditingMemory]=useState<string>(); const [memoryStatus,setMemoryStatus]=useState(''); const [memoryLoading,setMemoryLoading]=useState(false);
+  const [checkpoints,setCheckpoints]=useState<Checkpoint[]>([]); const [checkpointFiles,setCheckpointFiles]=useState(''); const [checkpointLabel,setCheckpointLabel]=useState(''); const [checkpointStatus,setCheckpointStatus]=useState(''); const [checkpointLoading,setCheckpointLoading]=useState(false);
   const [rules, setRules] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [hasApiKey, setHasApiKey] = useState(false);
