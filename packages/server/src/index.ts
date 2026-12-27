@@ -179,13 +179,18 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     if(remoteAddress && !['127.0.0.1','::1','::ffff:127.0.0.1'].includes(remoteAddress))return reply.code(403).send({error:'Local model controls are available only from this computer.'});
     const parsed = LocalModelConnectSchema.safeParse(req.body ?? {});
     if (!parsed.success) return reply.code(400).send({ error: 'Enter a valid local model identifier and optional GGUF file path.' });
+    if(parsed.data.modelPath){
+      const supplied=resolve(parsed.data.modelPath);
+      if(!supplied.toLowerCase().endsWith('.gguf'))return reply.code(400).send({error:'The supplied model path must point to a .gguf file.'});
+      if(!existsSync(supplied))return reply.code(400).send({error:'The supplied GGUF file does not exist: '+supplied});
+    }
     const requested = parsed.data.modelName.toLowerCase();
     const normalized = (value:string) => value.toLowerCase().replace(/\.gguf$/i,'').replace(/[^a-z0-9]/g,'');
     const wanted = normalized(requested);
     const diagnostics:string[]=[];
     const wait = (ms:number) => new Promise(resolve => setTimeout(resolve, ms));
     const runCli = (command:string,args:string[],timeoutMs:number) => new Promise<string>((resolve,reject) => {
-      const child = spawn(command,args,{shell:process.platform === 'win32' && !command.includes('\\'),windowsHide:true,stdio:['ignore','pipe','pipe']});
+      const child = spawn(command,args,{shell:false,windowsHide:true,stdio:['ignore','pipe','pipe']});
       let stdout=''; let stderr=''; let settled=false;
       const finish=(error?:Error)=>{if(settled)return;settled=true;clearTimeout(timer);error?reject(error):resolve(stdout);};
       const timer=setTimeout(()=>{child.kill();finish(new Error(command+' timed out after '+Math.round(timeoutMs/1000)+' seconds.'));},timeoutMs);
