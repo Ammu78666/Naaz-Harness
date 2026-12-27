@@ -31,7 +31,7 @@ export class AgentRuntime extends EventEmitter {
   private async delegateImplementationTask(value:unknown):Promise<Record<string,unknown>>{
     const input=z.object({task:z.string().trim().min(10).max(4000),scope:z.array(z.string().trim().min(1).max(200)).min(1).max(20)}).strict().parse(value);
     if(this.activeImplementationDelegates>=3)throw new Error('At most three implementation delegates may run concurrently.');
-    const scopes=input.scope.map(scope=>scope.replace(/\\/g,'/').replace(/^\.\//,'').replace(/\/$/,''));
+    const scopes=input.scope.map(scope=>{let normalized=scope.split(String.fromCharCode(92)).join('/');if(normalized.startsWith('./'))normalized=normalized.slice(2);if(normalized.endsWith('/'))normalized=normalized.slice(0,-1);return normalized;});
     if(scopes.some(scope=>!scope||scope==='.'||scope.startsWith('/')||scope.split('/').includes('..')))throw new Error('Delegate scopes must be project-relative paths without traversal.');
     const root=await fs.realpath(this.config.root);
     const workspace=path.join(root,'.naaz','agent-workspaces',randomUUID());
