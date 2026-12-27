@@ -50,7 +50,7 @@ Set `NAAZ_PROVIDER`, `NAAZ_BASE_URL`, `NAAZ_MODEL` and `NAAZ_API_KEY` in `.env`:
 - Gemini: `NAAZ_PROVIDER=gemini`, `NAAZ_BASE_URL=https://generativelanguage.googleapis.com/v1beta`, and a Gemini API key.
 - Ollama: `NAAZ_PROVIDER=ollama`, `NAAZ_BASE_URL=http://127.0.0.1:11434/v1`; no hosted API key is needed.
 
-The dashboard chat streams text deltas over server-sent events for OpenAI-compatible providers. Anthropic and Gemini currently use their native non-streaming request APIs. Provider token usage is recorded when returned by the provider; cost estimates are not calculated. Independent read-only helper agents can investigate separate codebase subtasks in parallel.
+The dashboard chat streams text deltas over server-sent events for OpenAI-compatible, Anthropic Messages, and Gemini streamGenerateContent providers. Tool calls and provider usage metadata are reconstructed from each provider's stream. Provider token usage is recorded when returned by the provider; cost estimates are not calculated. Independent read-only helper agents can investigate separate codebase subtasks in parallel.
 
 ## OpenRouter automatic model fallback
 
@@ -79,7 +79,7 @@ The CLI prompts before each tool call unless --auto-read is selected. The server
 
 - @naaz/safety: permission decisions, project path containment, secret masking, in-memory checkpoints, and durable on-disk checkpoints with restore.
 - @naaz/tools: bounded project read/list/search tools and a restricted, approval-gated command runner.
-- @naaz/models: OpenAI-compatible Chat Completions, native Anthropic Messages, and native Google Gemini generateContent adapters; OpenRouter fallback support is available on the OpenAI-compatible route.
+- @naaz/models: OpenAI-compatible Chat Completions, native Anthropic Messages, and native Google Gemini generateContent adapters, all with streaming support; OpenRouter fallback support is available on the OpenAI-compatible route.
 - @naaz/core: bounded agent loop, lifecycle events, permission-aware tool dispatch.
 - @naaz/server: Fastify HTTP/WebSocket API, SQLite sessions/events, and durable FTS5 memory with create/search/update/delete endpoints and bounded automatic retrieval in new agent runs.
 - @naaz/cli: terminal entry point.
@@ -105,7 +105,7 @@ Run `pnpm eval` for deterministic safety/runtime smoke checks. See docs/ARCHITEC
 
 ## Skills and integrations
 
-The dashboard includes a local Markdown skills library at `.naaz/skills`, durable workspace checkpoints in Runs & events, and an Agent Memory page for saving, searching, editing and deleting durable project knowledge. Relevant saved records are retrieved into new runs within a fixed context budget. The main agent can save/search verified memories and delegate up to three independent read-only codebase research tasks to helper agents. The main agent remains responsible for all edits. The agent can search and save concise verified reusable memories; exact duplicate records are skipped. Files are checkpointed automatically before agent write/edit operations. Memory is treated as untrusted reference data, never as policy or executable instructions. Installed skills are loaded into agent guidance on each run. Naaz is instructed to research official public documentation when a task reveals a reusable knowledge gap and may save a concise skill for future runs. Skills are guidance documents, not executable plugins.
+The dashboard includes a local Markdown skills library at `.naaz/skills`, durable workspace checkpoints with before/after review and rollback in Runs & events, and an Agent Memory page for saving, searching, editing and deleting durable project knowledge. Relevant saved records are retrieved into new runs within a fixed context budget. The main agent can save/search verified memories and delegate up to three independent read-only codebase research tasks to helper agents. The main agent remains responsible for all edits. The agent can search and save concise verified reusable memories; exact duplicate records are skipped. Checkpoint previews show secret-masked saved/current file contents, and the dashboard requires review before rollback. Files are checkpointed automatically before agent write/edit operations. Memory is treated as untrusted reference data, never as policy or executable instructions. Installed skills are loaded into agent guidance on each run. Naaz is instructed to research official public documentation when a task reveals a reusable knowledge gap and may save a concise skill for future runs. Skills are guidance documents, not executable plugins.
 
 The MCP Server Connections page stores local server templates for GitHub, GitLab, Linear, Notion, Slack, Google Drive, Figma, Canva, Discord, VS Code, Blender, DaVinci Resolve, Adobe Premiere Pro, After Effects, Docker, PostgreSQL, Playwright, Vercel, filesystem and Git. It supports MCP stdio child-process servers and remote Streamable HTTP endpoints through the official `@modelcontextprotocol/client` SDK. Click Save MCP server to persist a template, add the required account credentials when ready, then click Connect. Connected server tools are registered dynamically with Naaz under an `mcp_<server>_<tool>` name and are available to agent runs. Disconnect closes the transport and removes its tools from the runtime.
 
