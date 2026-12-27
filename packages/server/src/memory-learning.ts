@@ -32,7 +32,7 @@ export function isSemanticallyDuplicate(candidate: string, existing: string[]): 
     let overlap = 0;
     for (const word of left) if (right.has(word)) overlap++;
     const union = new Set([...left, ...right]).size;
-    return overlap / union >= 0.72 || (Math.min(left.size, right.size) >= 3 && overlap / Math.min(left.size, right.size) >= 0.9);
+    return overlap / union >= 0.6 || (Math.min(left.size, right.size) >= 3 && overlap / Math.min(left.size, right.size) >= 0.75);
   });
 }
 export function compactMemoryFact(value: string): string { return value.replace(/\s+/g, ' ').trim().slice(0, 500); }
