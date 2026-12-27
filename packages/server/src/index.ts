@@ -535,9 +535,27 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
   });
   app.get('/api/memory', async (req, reply) => {
     const query = (req.query as { q?: string }).q?.trim();
-    if (!query) return reply.code(400).send({ error: 'A q search parameter is required.' });
-    try { return db.prepare('SELECT id,content,created_at FROM memory_fts WHERE memory_fts MATCH ? ORDER BY rank LIMIT 20').all(query); }
+    if (!query) return db.prepare('SELECT id,content,created_at FROM memory_fts ORDER BY created_at DESC LIMIT 100').all();
+    const terms = [...new Set(query.match(/[\\p{L}\\p{N}]{2,}/gu) ?? [])].slice(0, 12);
+    if (!terms.length) return [];
+    const expression = terms.map(term => '"' + term.replace(/"/g, '""') + '"').join(' OR ');
+    try { return db.prepare('SELECT id,content,created_at FROM memory_fts WHERE memory_fts MATCH ? ORDER BY rank LIMIT 20').all(expression); }
     catch { return reply.code(400).send({ error: 'Invalid memory search query.' }); }
+  });
+  app.put('/api/memory/:id', async (req, reply) => {
+    const id = (req.params as {id:string}).id;
+    const parsed = MemorySchema.safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
+    const exists = db.prepare('SELECT id FROM memory_fts WHERE id=?').get(id);
+    if (!exists) return reply.code(404).send({ error: 'Memory record not found.' });
+    db.prepare('UPDATE memory_fts SET content=?,created_at=? WHERE id=?').run(maskSecrets(parsed.data.content), new Date().toISOString(), id);
+    return { ok: true, id };
+  });
+  app.delete('/api/memory/:id', async (req, reply) => {
+    const id = (req.params as {id:string}).id;
+    const result = db.prepare('DELETE FROM memory_fts WHERE id=?').run(id);
+    if (!result.changes) return reply.code(404).send({ error: 'Memory record not found.' });
+    return { ok: true, id };
   });
   app.get('/api/sessions/:id/events', async req => {
     const { id } = req.params as { id: string };
@@ -554,7 +572,11 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       if (!effectiveApiKey() && settings.modelMode !== 'local' && (process.env.NAAZ_PROVIDER ?? 'openai-compatible') === 'openai-compatible') {
         return reply.code(503).send({ sessionId, error: 'API key is missing. Open Settings in Naaz and add your OpenRouter API key.', statusCode: 503 });
       }
-      const result = await runtime.run(parsed.data.message, { sessionId, approve: async () => false });
+      const terms = [...new Set(parsed.data.message.match(/[\\p{L}\\p{N}]{2,}/gu) ?? [])].slice(0, 12);
+      const memoryExpression = terms.map(term => '"' + term.replace(/"/g, '""') + '"').join(' OR ');
+      const memories = memoryExpression ? db.prepare('SELECT content FROM memory_fts WHERE memory_fts MATCH ? ORDER BY rank LIMIT 6').all(memoryExpression) as Array<{content:string}> : [];
+      const memoryContext = memories.map((item,index)=>'['+(index+1)+'] '+item.content).join('\\n').slice(0,6000);
+      const result = await runtime.run(parsed.data.message, { sessionId, approve: async () => false, ...(memoryContext ? {context:memoryContext} : {}) });
       return { sessionId, status: result.status, messages: result.messages.filter(m => m.role === 'assistant').map(m => maskSecrets(m.content)) };
     } catch (error) {
       req.log.error({ err: error, sessionId }, 'Chat request failed');
