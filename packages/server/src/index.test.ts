@@ -1,10 +1,25 @@
 import {describe,it,expect,vi,afterEach} from 'vitest';
-afterEach(()=>vi.unstubAllGlobals());
+afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();});
 import {buildServer,isAllowedWebSocketOrigin} from './index.js';
 import {mkdtempSync,mkdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const config={provider:'openai-compatible',baseUrl:'http://127.0.0.1:1/v1',model:'test'};
+describe('local API authentication',()=>{
+  it('can require the bearer token for loopback requests',async()=>{
+    vi.stubEnv('NAAZ_SERVER_TOKEN','local-test-token');
+    vi.stubEnv('NAAZ_REQUIRE_LOCAL_AUTH','1');
+    const root=mkdtempSync(join(tmpdir(),'naaz-local-auth-'));
+    const app=await buildServer({root,databasePath:':memory:',modelConfig:config});
+    try{
+      const denied=await app.inject({method:'GET',url:'/health'});
+      expect(denied.statusCode).toBe(403);
+      const allowed=await app.inject({method:'GET',url:'/health',headers:{authorization:'Bearer local-test-token'}});
+      expect(allowed.statusCode).toBe(200);
+    }finally{await app.close();rmSync(root,{recursive:true,force:true});}
+  });
+});
+
 describe('WebSocket origin policy',()=>{
   it('allows local dashboard origins, configured trusted origins and non-browser clients',()=>{expect(isAllowedWebSocketOrigin(undefined)).toBe(true);expect(isAllowedWebSocketOrigin('http://localhost:5173')).toBe(true);expect(isAllowedWebSocketOrigin('https://dashboard.example.com','https://dashboard.example.com')).toBe(true);expect(isAllowedWebSocketOrigin('https://attacker.example','https://dashboard.example.com')).toBe(false);});
 });
