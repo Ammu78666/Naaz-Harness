@@ -175,6 +175,8 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
   app.get('/health', async () => ({ ok: true, name: 'naaz-harness', version: '0.2.0', instanceId: process.env.NAAZ_DEV_INSTANCE_ID ?? null }));
   app.get('/api/settings', async () => ({ rules: settings.rules, hasApiKey: Boolean(effectiveApiKey()), modelMode: settings.modelMode ?? 'cloud', modelBaseUrl: settings.modelBaseUrl ?? '', modelName: settings.modelName ?? '', modelRuntime: settings.modelRuntime ?? null }));
   app.post('/api/local-model/connect', async (req, reply) => {
+    const remoteAddress=req.raw.socket.remoteAddress;
+    if(remoteAddress && !['127.0.0.1','::1','::ffff:127.0.0.1'].includes(remoteAddress))return reply.code(403).send({error:'Local model controls are available only from this computer.'});
     const parsed = LocalModelConnectSchema.safeParse(req.body ?? {});
     if (!parsed.success) return reply.code(400).send({ error: 'Enter a valid local model identifier (letters, numbers, dots, underscores, slashes, colons or hyphens).' });
     const requested = parsed.data.modelName.toLowerCase();
@@ -197,16 +199,19 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       await runtime.dispose();runtime=createRuntime();attachEvents(runtime);attachMcpTools(runtime);
       return {ok:true,connected:true,modelName,modelRuntime,baseUrl};
     };
+    const home=process.env.USERPROFILE??process.env.HOME??'';
+    const lmsCandidates=[resolve(home,'.lmstudio','bin',process.platform==='win32'?'lms.exe':'lms'),resolve(home,'.cache','lm-studio','bin',process.platform==='win32'?'lms.exe':'lms')];
+    const lmsCommand=lmsCandidates.find(candidate=>existsSync(candidate))??'lms';
     const lmUrl='http://127.0.0.1:1234/v1';
     let lm=await probe(lmUrl+'/models');
     if(!lm){
-      try{await runCli('lms',['server','start','--port','1234'],20000);}catch{/* Try the running server and other local runtimes below. */}
+      try{await runCli(lmsCommand,['server','start','--port','1234'],20000);}catch{/* Try the running server and other local runtimes below. */}
       for(let i=0;i<20&&!lm;i++){await wait(1000);lm=await probe(lmUrl+'/models');}
     }
     if(lm){
       let match=lm.data?.find(item=>item.id?.toLowerCase().includes(requested)||requested.includes((item.id??'').toLowerCase()));
       if(!match){
-        try{await runCli('lms',['load',parsed.data.modelName,'-y'],180000);}catch{/* Continue to Ollama if LM Studio cannot load this identifier. */}
+        try{let modelKey=parsed.data.modelName;const listing=await runCli(lmsCommand,['ls','--json'],15000);const downloaded=JSON.parse(listing) as Array<{modelKey?:string;displayName?:string;path?:string}>;const found=downloaded.find(item=>[item.modelKey,item.displayName,item.path].some(value=>value?.toLowerCase().includes(requested)));if(found?.modelKey)modelKey=found.modelKey;await runCli(lmsCommand,['load',modelKey,'-y'],180000);}catch{/* Continue to Ollama if LM Studio cannot load this identifier. */}
         for(let i=0;i<120&&!match;i++){await wait(1000);lm=await probe(lmUrl+'/models');match=lm?.data?.find(item=>item.id?.toLowerCase().includes(requested)||requested.includes((item.id??'').toLowerCase()));}
       }
       if(match?.id)return persist(lmUrl,match.id,'lm-studio');
