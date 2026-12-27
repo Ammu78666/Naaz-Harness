@@ -245,9 +245,11 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       }
       byDay.set(day,daily);
     }
-    const inputRate=Number(process.env.NAAZ_INPUT_PRICE_PER_1M_USD);
-    const outputRate=Number(process.env.NAAZ_OUTPUT_PRICE_PER_1M_USD);
-    const pricingConfigured=process.env.NAAZ_INPUT_PRICE_PER_1M_USD!==undefined&&process.env.NAAZ_OUTPUT_PRICE_PER_1M_USD!==undefined&&Number.isFinite(inputRate)&&Number.isFinite(outputRate)&&inputRate>=0&&outputRate>=0;
+    const inputRateRaw=process.env.NAAZ_INPUT_PRICE_PER_1M_USD?.trim();
+    const outputRateRaw=process.env.NAAZ_OUTPUT_PRICE_PER_1M_USD?.trim();
+    const inputRate=inputRateRaw?Number(inputRateRaw):Number.NaN;
+    const outputRate=outputRateRaw?Number(outputRateRaw):Number.NaN;
+    const pricingConfigured=Boolean(inputRateRaw&&outputRateRaw)&&Number.isFinite(inputRate)&&Number.isFinite(outputRate)&&inputRate>=0&&outputRate>=0;
     const estimatedCostUsd=pricingConfigured?(metric.inputTokens*inputRate+metric.outputTokens*outputRate)/1_000_000:null;
     return {
       since,generatedAt:new Date().toISOString(),metrics:{
