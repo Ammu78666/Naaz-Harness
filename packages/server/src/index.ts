@@ -584,7 +584,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       const now = new Date().toISOString();
       db.prepare('INSERT INTO sessions(id,title,created_at,updated_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET updated_at=excluded.updated_at')
         .run(sessionId, parsed.data.message.slice(0, 100), now, now);
-      if (!effectiveApiKey() && settings.modelMode !== 'local' && (process.env.NAAZ_PROVIDER ?? 'openai-compatible') === 'openai-compatible') {
+      if (!effectiveApiKey() && settings.modelMode !== 'local' && (process.env.NAAZ_PROVIDER ?? 'openai-compatible') !== 'ollama') {
         return reply.code(503).send({ sessionId, error: 'API key is missing. Open Settings in Naaz and add your OpenRouter API key.', statusCode: 503 });
       }
       const terms = [...new Set(parsed.data.message.match(/[\p{L}\p{N}]{2,}/gu) ?? [])].slice(0, 12);
