@@ -40,6 +40,7 @@ describe('AgentRuntime',()=>{
     observed=[];
     await runtime.run('Explain what a website is',{mode:'chat'});
     expect(observed.some(message=>message.role==='system'&&message.content.includes('CODE MODE'))).toBe(false);
+    expect(observed.some(message=>message.role==='system'&&message.content.includes('CHAT MODE — GENERAL ASSISTANT'))).toBe(true);
     await runtime.dispose();
     await fs.rm(root,{recursive:true,force:true});
   });
