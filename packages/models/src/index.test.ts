@@ -17,6 +17,7 @@ describe('model adapter configuration',()=>{
   it('sends primary and fallback model IDs to OpenRouter in priority order',async()=>{
     const fetchMock=vi.fn().mockResolvedValue(new Response(JSON.stringify({
       model:'google/gemini-flash',
+      usage:{prompt_tokens:17,completion_tokens:5,total_tokens:22},
       choices:[{message:{content:'fallback worked'},finish_reason:'stop'}]
     }),{status:200,headers:{'content-type':'application/json'}}));
     vi.stubGlobal('fetch',fetchMock);
@@ -29,7 +30,7 @@ describe('model adapter configuration',()=>{
       timeoutMs:1000
     });
     const reply=await adapter.complete({messages:[{role:'user',content:'hello'}]});
-    expect(reply.content).toBe('fallback worked');
+    expect(reply.content).toBe('fallback worked');\n    expect(reply.usage).toEqual({inputTokens:17,outputTokens:5,totalTokens:22});
     const [,request]=fetchMock.mock.calls[0] as [string,RequestInit];
     const body=JSON.parse(String(request.body));
     expect(body.models).toEqual(['openai/primary-model','google/gemini-flash','meta-llama/llama-3']);
@@ -62,11 +63,11 @@ describe('model adapter configuration',()=>{
   });
 
   it('uses the native Anthropic Messages API and maps tool-use blocks',async()=>{
-    const fetchMock=vi.fn().mockResolvedValue(new Response(JSON.stringify({content:[{type:'text',text:'Working'},{type:'tool_use',id:'tool-1',name:'read_file',input:{path:'README.md'}}],stop_reason:'tool_use'}),{status:200}));
+    const fetchMock=vi.fn().mockResolvedValue(new Response(JSON.stringify({content:[{type:'text',text:'Working'},{type:'tool_use',id:'tool-1',name:'read_file',input:{path:'README.md'}}],stop_reason:'tool_use',usage:{input_tokens:11,output_tokens:7}}),{status:200}));
     vi.stubGlobal('fetch',fetchMock);
     const adapter=createModelAdapter({provider:'anthropic',baseUrl:'https://api.anthropic.com',model:'claude-test',apiKey:'anthropic-test',timeoutMs:1000});
     const reply=await adapter.complete({messages:[{role:'system',content:'Be safe'},{role:'user',content:'Read README'}],tools:[{name:'read_file',description:'Read a file',parameters:{type:'object'}}]});
-    expect(reply.content).toBe('Working');
+    expect(reply.content).toBe('Working');\n    expect(reply.usage).toEqual({inputTokens:11,outputTokens:7,totalTokens:18});
     expect(reply.toolCalls).toEqual([{id:'tool-1',name:'read_file',arguments:'{"path":"README.md"}'}]);
     const [url,request]=fetchMock.mock.calls[0] as [string,RequestInit];
     expect(url).toBe('https://api.anthropic.com/v1/messages');
@@ -76,11 +77,11 @@ describe('model adapter configuration',()=>{
     expect(body.tools[0].input_schema).toEqual({type:'object'});
   });
   it('uses the native Gemini generateContent API and maps function calls',async()=>{
-    const fetchMock=vi.fn().mockResolvedValue(new Response(JSON.stringify({candidates:[{content:{parts:[{text:'Checking'},{functionCall:{name:'list_files',args:{path:'.'}}}]},finishReason:'STOP'}]}),{status:200}));
+    const fetchMock=vi.fn().mockResolvedValue(new Response(JSON.stringify({candidates:[{content:{parts:[{text:'Checking'},{functionCall:{name:'list_files',args:{path:'.'}}}]},finishReason:'STOP'}],usageMetadata:{promptTokenCount:9,candidatesTokenCount:4,totalTokenCount:13}})),{status:200}));
     vi.stubGlobal('fetch',fetchMock);
     const adapter=createModelAdapter({provider:'gemini',baseUrl:'https://generativelanguage.googleapis.com/v1beta',model:'gemini-test',apiKey:'gemini-test',timeoutMs:1000});
     const reply=await adapter.complete({messages:[{role:'system',content:'Be safe'},{role:'user',content:'List files'}],tools:[{name:'list_files',description:'List files',parameters:{type:'object'}}]});
-    expect(reply.content).toBe('Checking');
+    expect(reply.content).toBe('Checking');\n    expect(reply.usage).toEqual({inputTokens:9,outputTokens:4,totalTokens:13});
     expect(reply.toolCalls[0]).toMatchObject({name:'list_files',arguments:'{"path":"."}'});
     const [url,request]=fetchMock.mock.calls[0] as [string,RequestInit];
     expect(url).toContain('/models/gemini-test:generateContent?key=gemini-test');
