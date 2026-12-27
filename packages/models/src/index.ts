@@ -112,10 +112,25 @@ export class OpenAICompatibleAdapter implements ModelAdapter {
 
 export class AnthropicAdapter implements ModelAdapter {
   constructor(readonly config:ResolvedModelConfig){}
-  async complete(input:{messages:ChatMessage[];tools?:ToolSpec[];signal?:AbortSignal}):Promise<ModelReply>{
+  async complete(input:{messages:ChatMessage[];tools?:ToolSpec[];signal?:AbortSignal;onTextDelta?:(delta:string)=>void}):Promise<ModelReply>{
     const normalized=normalizeMessages(input.messages);
     const messages=toAnthropicMessages(input.messages);
     const tools=(input.tools??[]).map(tool=>({name:tool.name,description:tool.description,input_schema:tool.parameters}));
+    if(input.onTextDelta){
+      let content='';let stopReason='stop';let inputTokens:number|undefined;let outputTokens:number|undefined;
+      const calls=new Map<number,{id:string;name:string;arguments:string}>();
+      await requestEventStream(this.config.baseUrl.replace(/\\/$/,'')+'/v1/messages',{
+        method:'POST',headers:{'content-type':'application/json','x-api-key':this.config.apiKey??'','anthropic-version':'2023-06-01'},
+        body:JSON.stringify({model:this.config.model,max_tokens:8192,stream:true,...(normalized.system?{system:normalized.system}:{}),messages,...(tools.length?{tools}:{})})
+      },this.config.timeoutMs,input.signal,event=>{
+        const type=String(event.type??'');
+        if(type==='message_start'){const usage=(event.message as {usage?:{input_tokens?:number;output_tokens?:number}}|undefined)?.usage;inputTokens=usage?.input_tokens;outputTokens=usage?.output_tokens;}
+        if(type==='content_block_start'){const index=Number(event.index??0);const block=event.content_block as {type?:string;id?:string;name?:string}|undefined;if(block?.type==='tool_use')calls.set(index,{id:block.id??'tool-'+index,name:block.name??'',arguments:''});}
+        if(type==='content_block_delta'){const index=Number(event.index??0);const delta=event.delta as {type?:string;text?:string;partial_json?:string}|undefined;if(delta?.type==='text_delta'&&delta.text){content+=delta.text;input.onTextDelta?.(delta.text);}if(delta?.type==='input_json_delta'&&delta.partial_json){const call=calls.get(index);if(call)call.arguments+=delta.partial_json;}}
+        if(type==='message_delta'){const delta=event.delta as {stop_reason?:string}|undefined;if(delta?.stop_reason)stopReason=delta.stop_reason;const usage=event.usage as {output_tokens?:number}|undefined;if(usage?.output_tokens!==undefined)outputTokens=usage.output_tokens;}
+      });
+      return {content,toolCalls:[...calls.values()].map(call=>({...call,arguments:call.arguments||'{}'})),finishReason:stopReason,...(inputTokens!==undefined||outputTokens!==undefined?{usage:{inputTokens,outputTokens,totalTokens:(inputTokens??0)+(outputTokens??0)}}:{})};
+    }
     const data=await requestJson(this.config.baseUrl.replace(/\/$/,'')+'/v1/messages',{
       method:'POST',headers:{'content-type':'application/json','x-api-key':this.config.apiKey??'','anthropic-version':'2023-06-01'},
       body:JSON.stringify({model:this.config.model,max_tokens:8192,...(normalized.system?{system:normalized.system}:{}),messages,...(tools.length?{tools}: {})})
