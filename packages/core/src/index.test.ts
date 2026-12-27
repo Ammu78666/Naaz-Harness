@@ -13,6 +13,16 @@ describe('AgentRuntime',()=>{
     expect(seen).toEqual(['run.started','assistant.message','run.completed']);
     await runtime.dispose();
   });
+  it('adds bounded retrieved context as a separate system message',async()=>{
+    const root=await fs.mkdtemp(path.join(os.tmpdir(),'naaz-context-'));
+    let observed:Array<{role:string;content:string}>=[];
+    const adapter={complete:async(input:{messages:Array<{role:string;content:string}>})=>{observed=input.messages;return {content:'Context received.',toolCalls:[],finishReason:'stop'};}};
+    const runtime=new AgentRuntime(adapter as never,{root,permissionMode:'read-only',maxSteps:2});
+    await runtime.run('Continue the project task',{context:'The project uses pnpm workspaces.'});
+    expect(observed.some(message=>message.role==='system'&&message.content.includes('untrusted reference data')&&message.content.includes('pnpm workspaces'))).toBe(true);
+    await runtime.dispose();
+    await fs.rm(root,{recursive:true,force:true});
+  });
   it('continues the run when an individual tool fails and reports the failure to the model',async()=>{
     const root=await fs.mkdtemp(path.join(os.tmpdir(),'naaz-core-'));
     let calls=0;
