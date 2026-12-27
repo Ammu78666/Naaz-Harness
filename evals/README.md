@@ -9,6 +9,6 @@ The runner currently checks:
 - Durable checkpoint restore, including removal of files created after the checkpoint.
 - Docker sandbox command construction, default network isolation, dropped capabilities and shell/path rejection.\n- Live-preview container construction, private internal network and loopback-only port publication.\n- A bounded mock-model agent run and model lifecycle events.
 
-These are deterministic safety and runtime smoke checks, not model-quality benchmarks. They do not measure tokens/second, latency against live providers, coding success rates, or browser task completion. Expand this suite with versioned task datasets before using it to compare models or claim quality improvements.
+`coding-tasks.jsonl` is a versioned starter dataset spanning frontend, backend, debugging, data, CPU ML, desktop, browser and security tasks. Each case includes acceptance criteria and safety constraints. The dataset is currently a reviewable benchmark specification; the CI runner does not yet execute live model trials or automatically score these cases.\n\nThese deterministic checks are safety/runtime smoke tests, not model-quality benchmarks. They do not measure tokens/second, latency against live providers, coding success rates, or browser task completion. Expand this suite with versioned task datasets before using it to compare models or claim quality improvements.
 
 CI runs typecheck, unit tests and production builds. Run `pnpm eval` locally when evaluating the safety/runtime baseline.
