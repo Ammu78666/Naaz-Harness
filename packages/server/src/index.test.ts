@@ -1,4 +1,5 @@
-import {describe,it,expect} from 'vitest';
+import {describe,it,expect,vi,afterEach} from 'vitest';
+afterEach(()=>vi.unstubAllGlobals());
 import {buildServer} from './index.js';
 import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -118,6 +119,31 @@ describe('HTTP server',()=>{
       expect(csrf.statusCode).toBe(403);
       await app.close();
     }finally{if(previous===undefined)delete process.env.NAAZ_CHAT_RATE_LIMIT_PER_MINUTE;else process.env.NAAZ_CHAT_RATE_LIMIT_PER_MINUTE=previous;rmSync(root,{recursive:true,force:true});}
+  });
+
+
+  it('streams model deltas to the chat SSE endpoint',async()=>{
+    const previous={key:process.env.NAAZ_API_KEY,base:process.env.NAAZ_BASE_URL,model:process.env.NAAZ_MODEL,provider:process.env.NAAZ_PROVIDER};
+    process.env.NAAZ_API_KEY='test-stream-key';process.env.NAAZ_BASE_URL='https://example.test/v1';process.env.NAAZ_MODEL='test-model';process.env.NAAZ_PROVIDER='openai-compatible';
+    const chunks='data: '+JSON.stringify({choices:[{delta:{content:'Hello live'}}]})+'\n\n'+'data: [DONE]\n\n';
+    vi.stubGlobal('fetch',vi.fn().mockResolvedValue(new Response(chunks,{status:200,headers:{'content-type':'text/event-stream'}})));
+    const root=mkdtempSync(join(tmpdir(),'naaz-sse-'));
+    try{
+      const app=await buildServer({root,databasePath:':memory:'});
+      const response=await app.inject({method:'POST',url:'/api/chat/stream',payload:{message:'Say hello'}});
+      expect(response.statusCode).toBe(200);
+      expect(response.headers['content-type']).toContain('text/event-stream');
+      expect(response.body).toContain('assistant.delta');
+      expect(response.body).toContain('Hello live');
+      expect(response.body).toContain('"type":"done"');
+      await app.close();
+    }finally{
+      if(previous.key===undefined)delete process.env.NAAZ_API_KEY;else process.env.NAAZ_API_KEY=previous.key;
+      if(previous.base===undefined)delete process.env.NAAZ_BASE_URL;else process.env.NAAZ_BASE_URL=previous.base;
+      if(previous.model===undefined)delete process.env.NAAZ_MODEL;else process.env.NAAZ_MODEL=previous.model;
+      if(previous.provider===undefined)delete process.env.NAAZ_PROVIDER;else process.env.NAAZ_PROVIDER=previous.provider;
+      rmSync(root,{recursive:true,force:true});
+    }
   });
 
   it('returns JSON diagnostics for malformed HTTP request bodies',async()=>{
