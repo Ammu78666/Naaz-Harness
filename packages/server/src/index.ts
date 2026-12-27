@@ -601,17 +601,17 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     const activeRuntime=runtime;
     reply.hijack();
     reply.raw.writeHead(200,{'content-type':'text/event-stream; charset=utf-8','cache-control':'no-cache, no-transform','connection':'keep-alive','x-accel-buffering':'no'});
-    const send=(event:Record<string,unknown>)=>{if(!reply.raw.destroyed)reply.raw.write('data: '+JSON.stringify(event)+'\\n\\n');};
+    const send=(event:Record<string,unknown>)=>{if(!reply.raw.destroyed)reply.raw.write('data: '+JSON.stringify(event)+'\n\n');};
     const listener=(event:{sessionId:string;type:string;data:Record<string,unknown>;timestamp:string})=>{if(event.sessionId===sessionId)send({type:event.type,data:event.data,timestamp:event.timestamp,sessionId});};
     activeRuntime.on('event',listener);
     try{
       const now=new Date().toISOString();
       db.prepare('INSERT INTO sessions(id,title,created_at,updated_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET updated_at=excluded.updated_at').run(sessionId,parsed.data.message.slice(0,100),now,now);
       if(!effectiveApiKey()&&settings.modelMode!=='local'&&(process.env.NAAZ_PROVIDER??'openai-compatible')!=='ollama'){send({type:'error',error:'API key is missing. Open Settings and configure the selected model provider.'});return;}
-      const terms=[...new Set(parsed.data.message.match(/[\\p{L}\\p{N}]{2,}/gu)??[])].slice(0,12);
+      const terms=[...new Set(parsed.data.message.match(/[\p{L}\p{N}]{2,}/gu)??[])].slice(0,12);
       const memoryExpression=terms.map(term=>'"'+term.replace(/"/g,'""')+'"').join(' OR ');
       const memories=memoryExpression?db.prepare('SELECT content FROM memory_fts WHERE memory_fts MATCH ? ORDER BY rank LIMIT 6').all(memoryExpression) as Array<{content:string}>:[];
-      const memoryContext=memories.map((item,index)=>'['+(index+1)+'] '+item.content).join('\\n').slice(0,6000);
+      const memoryContext=memories.map((item,index)=>'['+(index+1)+'] '+item.content).join('\n').slice(0,6000);
       const result=await activeRuntime.run(parsed.data.message,{sessionId,approve:async()=>false,...(memoryContext?{context:memoryContext}:{})});
       send({type:'done',sessionId,status:result.status,messages:result.messages.filter(message=>message.role==='assistant').map(message=>maskSecrets(message.content))});
     }catch(error){send({type:'error',sessionId,error:'Chat request failed: '+maskSecrets(error instanceof Error?error.message:String(error))});}
