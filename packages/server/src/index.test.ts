@@ -22,13 +22,13 @@ describe('HTTP server',()=>{
       expect(saved.json()).toMatchObject({ok:true,rules,hasApiKey:true});
       expect(saved.body).not.toContain('secret-test-key');
       const loaded=await app.inject({method:'GET',url:'/api/settings'});
-      expect(loaded.json()).toEqual({rules,hasApiKey:true});
+      expect(loaded.json()).toMatchObject({rules,hasApiKey:true,modelMode:'cloud'});
       expect(readFileSync(join(root,'.naaz','settings.json'),'utf8')).toContain(rules);
       await app.close();
 
       const restarted=await buildServer({root,databasePath:':memory:',modelConfig:config});
       const afterRestart=await restarted.inject({method:'GET',url:'/api/settings'});
-      expect(afterRestart.json()).toEqual({rules,hasApiKey:true});
+      expect(afterRestart.json()).toMatchObject({rules,hasApiKey:true,modelMode:'cloud'});
       await restarted.close();
     } finally {
       rmSync(root,{recursive:true,force:true});
