@@ -94,7 +94,7 @@ export class DurableCheckpoints {
       const missing='\\\\u0000NAAZ_MISSING';
       const wasMissing=before===missing;const isMissing=after===missing;
       const status:'unchanged'|'modified'|'created'|'deleted'=wasMissing?(isMissing?'unchanged':'created'):(isMissing?'deleted':before===after?'unchanged':'modified');
-      files.push({path:relative,status,before:wasMissing?'':before.slice(0,20000),after:isMissing?'':after.slice(0,20000)});
+      files.push({path:relative,status,before:maskSecrets(wasMissing?'':before.slice(0,20000)),after:maskSecrets(isMissing?'':after.slice(0,20000))});
     }
     return {id:snapshot.id,createdAt:snapshot.createdAt,label:snapshot.label,files};
   }
