@@ -17,7 +17,7 @@ const synonymGroups = [
 ];
 const synonymMap = new Map(synonymGroups.flatMap(group => group.map(word => [word, group[0]] as const)));
 function words(value: string): string[] {
-  return (value.toLowerCase().match(/[\\p{L}\\p{N}]{2,}/gu) ?? []).filter(word => !stopWords.has(word)).map(word => synonymMap.get(word) ?? word);
+  return (value.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? []).filter(word => !stopWords.has(word)).map(word => synonymMap.get(word) ?? word);
 }
 function vector(value: string, documentFrequency: Map<string, number>, documentCount: number): Map<string, number> {
   const tokens = words(value);
