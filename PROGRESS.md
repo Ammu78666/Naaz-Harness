@@ -17,11 +17,11 @@ Updated: 2026-12-28
 
 ## Not implemented
 - Native Anthropic/Gemini streaming transport remains unimplemented; both providers currently use request/response mode.
-- Memory summarization, automatic background fact extraction, semantic deduplication and compaction; helper agents; lifecycle hooks; and live OAuth flows. Agent-directed memory search/save, exact duplicate prevention, CRUD and bounded retrieval are implemented. Markdown skills are installable and loaded as agent guidance; MCP client connections are implemented.
-- Reviewable diff/patch approval UI remains unimplemented. Automatic durable pre-edit checkpoints now wrap agent write/edit tools; checkpoint create/list/restore controls are available in Runs & events. OpenAI-compatible SSE token streaming and the live chat UI are implemented.
+- Memory summarization, automatic background fact extraction, semantic deduplication and compaction; automatic background fact extraction, semantic deduplication and compaction; lifecycle hooks; and live OAuth flows. Agent-directed memory search/save, exact duplicate prevention, CRUD and bounded retrieval are implemented. Markdown skills are installable and loaded as agent guidance; MCP client connections are implemented.
+- Reviewable diff/patch approval UI remains unimplemented. Automatic durable pre-edit checkpoints now wrap agent write/edit tools; checkpoint create/list/restore controls are available in Runs & events. OpenAI-compatible SSE token streaming and the live chat UI are implemented. Bounded read-only helper agents and parallel delegation are implemented.
 - Multi-user identity, roles and account management remain unimplemented. The API now defaults to loopback-only access, requires a bearer token for remote clients, blocks cross-site state-changing browser requests, and applies per-route request rate limits.
 - Browser E2E tests, model-quality evaluation datasets, cost analytics and comprehensive observability dashboards, and a full interactive browser terminal. Provider token counts are recorded in model lifecycle events. A deterministic safety/agent smoke evaluation runner is available through `pnpm eval`.
-- Full interactive browser/computer use (screenshots, arbitrary form submission, authenticated browser profiles, and advanced downloads) and multi-agent orchestration. Moli's bounded public research browser is implemented.
+- Full interactive browser/computer use (screenshots, arbitrary form submission, authenticated browser profiles, and advanced downloads) and full multi-agent planning/orchestration. Bounded read-only helper agents (up to three concurrent research tasks) are implemented. Moli's bounded public research browser is implemented.
 - Autonomous self-modification. Daily CI can detect regressions, but code changes remain task-driven and must pass verification.
 
 ## Verification
