@@ -97,6 +97,10 @@ describe('model adapter configuration',()=>{
     const body=JSON.parse(String(request.body));
     expect(body.system).toBe('Be safe');
     expect(body.tools[0].input_schema).toEqual({type:'object'});
+    await adapter.complete({messages:[{role:'assistant',content:'',tool_calls:[{id:'tool-1',type:'function',function:{name:'read_file',arguments:'{"path":"README.md"}'}}]},{role:'tool',name:'read_file',tool_call_id:'tool-1',content:'README content'},{role:'user',content:'Summarize it'}]});
+    const followup=JSON.parse(String((fetchMock.mock.calls[1] as [string,RequestInit])[1].body));
+    expect(followup.messages[0].content[0]).toMatchObject({type:'tool_use',id:'tool-1',name:'read_file'});
+    expect(followup.messages[1].content[0]).toMatchObject({type:'tool_result',tool_use_id:'tool-1'});
   });
   it('uses the native Gemini generateContent API and maps function calls',async()=>{
     const fetchMock=vi.fn().mockResolvedValue(new Response(JSON.stringify({candidates:[{content:{parts:[{text:'Checking'},{functionCall:{name:'list_files',args:{path:'.'}}}]},finishReason:'STOP'}],usageMetadata:{promptTokenCount:9,candidatesTokenCount:4,totalTokenCount:13}}),{status:200}));
@@ -111,6 +115,10 @@ describe('model adapter configuration',()=>{
     const body=JSON.parse(String(request.body));
     expect(body.systemInstruction.parts[0].text).toBe('Be safe');
     expect(body.tools[0].functionDeclarations[0].name).toBe('list_files');
+    await adapter.complete({messages:[{role:'assistant',content:'',tool_calls:[{id:'tool-2',type:'function',function:{name:'list_files',arguments:'{"path":"."}'}}]},{role:'tool',name:'list_files',tool_call_id:'tool-2',content:'["README.md"]'},{role:'user',content:'Continue'}]});
+    const followup=JSON.parse(String((fetchMock.mock.calls[1] as [string,RequestInit])[1].body));
+    expect(followup.contents[0].parts[0].functionCall.name).toBe('list_files');
+    expect(followup.contents[1].parts[0].functionResponse.name).toBe('list_files');
   });
 
 });
