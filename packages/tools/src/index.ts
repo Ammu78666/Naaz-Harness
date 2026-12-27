@@ -60,6 +60,6 @@ export class ProjectTools {
  async browser_type_search(input:{selector:string;text:string}) { return this.browser.typeSearch(ToolSchemas.browser_type_search.parse(input)); }
  async browser_scroll(input:{direction:'up'|'down';pixels:number}) { return this.browser.scroll(ToolSchemas.browser_scroll.parse(input)); }
  async browser_close() { return this.browser.close(); }
- async browser_screenshot(input:{fullPage?:boolean}={}) { return this.browser.screenshot(ToolSchemas.browser_screenshot.parse(input)); }
+ async browser_screenshot(input:{fullPage?:boolean}={}) { return this.browser.screenshot({fullPage:input.fullPage??false}); }
  async dispose() { await this.browser.dispose(); }
 }
