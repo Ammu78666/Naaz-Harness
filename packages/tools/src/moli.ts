@@ -155,6 +155,13 @@ export class MoliBrowser {
     return { url: page.url(), direction: input.direction, pixels };
   }
 
+  async screenshot(input: { fullPage?: boolean } = {}) {
+    const page = await this.currentPage();
+    const image = await page.screenshot({ type: 'png', fullPage: input.fullPage ?? false, animations: 'disabled', timeout: 15000 });
+    if (image.byteLength > 3 * 1024 * 1024) throw new Error('Screenshot exceeds the 3 MB response limit. Scroll to a smaller viewport or capture the visible page.');
+    return { url: page.url(), mimeType: 'image/png', base64: image.toString('base64'), bytes: image.byteLength, fullPage: input.fullPage ?? false };
+  }
+
   async close() {
     try { await this.browser?.close(); } catch { /* process is stopped below */ }
     this.browser = undefined;
