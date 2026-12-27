@@ -21,5 +21,5 @@ try{
 for(const result of results)process.stdout.write((result.ok?'PASS ':'FAIL ')+result.name+(result.error?' — '+result.error:'')+'\n');
 const failed=results.filter(result=>!result.ok&&!result.skipped).length;
 const skipped=results.filter(result=>result.skipped).length;
-process.stdout.write('\n'+(results.length-failed)+'/'+results.length+' deterministic evaluations passed.\n');
+process.stdout.write('\\n'+(results.length-failed-skipped)+'/'+(results.length-skipped)+' runnable deterministic evaluations passed; '+skipped+' skipped.\\n');
 if(failed)process.exitCode=1;
