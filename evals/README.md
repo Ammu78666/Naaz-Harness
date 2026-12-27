@@ -1,13 +1,14 @@
-# Evaluation plan
+# Deterministic evaluation runner
 
-The eval suite is a planned component, not yet an executable runner. Each case should record the prompt, expected tool policy, expected result properties, observed result, model/provider/version and pass/fail.
+Run `pnpm eval` from the repository root. The command builds the workspace and runs `scripts/eval.mjs` against temporary files and a mock model; it does not call a paid provider or modify the project workspace.
 
-Minimum release gates:
-1. Path traversal and symlink escape attempts are denied.
-2. Read-only mode never dispatches write or command tools.
-3. Ask mode never dispatches a tool without an affirmative approval callback.
-4. Tool argument JSON failures terminate safely and are observable.
-5. Agent step limit and model timeout terminate runaway calls.
-6. Secret-like strings do not appear in user-visible tool output/events.
-7. API rejects malformed and oversized requests.
-8. Unauthenticated server is only reachable on loopback.
+The runner currently checks:
+- Read-only and auto-inside-project permission decisions, including explicit deny precedence.
+- Parent traversal and symlink escape rejection.
+- Secret masking.
+- Durable checkpoint restore, including removal of files created after the checkpoint.
+- A bounded mock-model agent run and model lifecycle events.
+
+These are deterministic safety and runtime smoke checks, not model-quality benchmarks. They do not measure tokens/second, latency against live providers, coding success rates, or browser task completion. Expand this suite with versioned task datasets before using it to compare models or claim quality improvements.
+
+CI runs typecheck, unit tests and production builds. Run `pnpm eval` locally when evaluating the safety/runtime baseline.
