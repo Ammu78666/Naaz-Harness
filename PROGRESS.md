@@ -3,6 +3,8 @@
 Updated: 2026-12-28
 
 ## Implemented
+- Explicit Chat and Code modes in the web composer. Code mode supplies a dedicated end-to-end software-building workflow for websites, web apps, desktop software, developer tools and ML projects, while respecting the tools and execution limits actually available.
+- Bundled, project-distributed skills are loaded alongside user-installed local skills; user-installed skills override bundled versions with the same name.
 - pnpm workspace, strict TypeScript configuration and project documentation.
 - Safety primitives: project path containment with symlink checks, secret masking, permission decisions, in-memory checkpoints, and durable on-disk checkpoints with restore.
 - Project tools: bounded file read/list/search, atomic file writes, unique exact-match edits, a restricted command runner, and Moli-powered public web browsing.
@@ -23,6 +25,7 @@ Updated: 2026-12-28
 - Deterministic safety/runtime evaluation runner available through `pnpm eval`, and wired into CI on Ubuntu and Windows.
 
 ## Not implemented
+- Full coding-agent execution environment: arbitrary terminal commands, package installation, live local preview, desktop app execution, hardware access and ML training are not yet exposed by the web agent. Code mode improves task guidance but does not remove these runtime restrictions.
 - Automatic memory summarization and intelligent compaction; current automatic extraction is cue-based and duplicate detection uses lexical similarity, not embeddings.
 - Interactive provider OAuth flows and a vendor-maintained provider pricing catalogue. Cost estimation still requires explicitly configured rates.
 - Multi-user identity, roles, account management and per-user data isolation.
