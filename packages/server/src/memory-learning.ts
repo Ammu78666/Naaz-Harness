@@ -8,9 +8,16 @@ const sensitivePatterns = [
   /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i,
   /\b(?:\+?\d[\d .()-]{7,}\d)\b/
 ];
-const stopWords = new Set(['that','this','with','from','your','have','will','please','into','about','when','what','where','which','their','there','then','than','also','just','only','some','more','very','been','being','were','them','they','you','our','the','and','for','are','but','not']);
+const stopWords = new Set(['i','me','my','we','us','our','that','this','with','from','your','have','will','please','into','about','when','what','where','which','their','there','then','than','also','just','only','some','more','very','been','being','were','them','they','you','the','and','for','are','but','not','prefer','like','give','written','in','of']);
+const synonymGroups = [
+  ['brief','concise','short'],
+  ['answer','answers','response','responses','reply','replies'],
+  ['plain','simple'],
+  ['application','applications','app','apps'],
+];
+const synonymMap = new Map(synonymGroups.flatMap(group => group.map(word => [word, group[0]] as const)));
 function words(value: string): string[] {
-  return (value.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? []).filter(word => !stopWords.has(word));
+  return (value.toLowerCase().match(/[\\p{L}\\p{N}]{2,}/gu) ?? []).filter(word => !stopWords.has(word)).map(word => synonymMap.get(word) ?? word);
 }
 function vector(value: string, documentFrequency: Map<string, number>, documentCount: number): Map<string, number> {
   const tokens = words(value);
@@ -42,7 +49,7 @@ export function extractDurableMemoryCandidates(message: string): string[] {
   }
   return candidates;
 }
-/** TF-IDF cosine similarity gives a more useful semantic approximation than raw token overlap. */
+/** TF-IDF cosine similarity with a small transparent synonym map; this is not an embedding model. */
 export function isSemanticallyDuplicate(candidate: string, existing: string[]): boolean {
   const docs = [candidate, ...existing];
   const documentFrequency = new Map<string, number>();
