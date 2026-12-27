@@ -67,9 +67,9 @@ The CLI prompts before each tool call unless --auto-read is selected. The server
 
 ## Packages
 
-- @naaz/safety: permission decisions, project path containment, secret masking, in-memory checkpoints.
+- @naaz/safety: permission decisions, project path containment, secret masking, in-memory checkpoints, and durable on-disk checkpoints with restore.
 - @naaz/tools: bounded project read/list/search tools and a restricted, approval-gated command runner.
-- @naaz/models: OpenAI-compatible Chat Completions adapter with OpenRouter model fallback support.
+- @naaz/models: OpenAI-compatible Chat Completions, native Anthropic Messages, and native Google Gemini generateContent adapters; OpenRouter fallback support is available on the OpenAI-compatible route.
 - @naaz/core: bounded agent loop, lifecycle events, permission-aware tool dispatch.
 - @naaz/server: Fastify HTTP/WebSocket API, SQLite sessions/events, and durable FTS5 memory with create/search/update/delete endpoints and bounded automatic retrieval in new agent runs.
 - @naaz/cli: terminal entry point.
@@ -91,7 +91,7 @@ pnpm test
 pnpm build
 ```
 
-See docs/ARCHITECTURE.md, docs/SECURITY.md, and PROGRESS.md.
+Run `pnpm eval` for deterministic safety/runtime smoke checks. See docs/ARCHITECTURE.md, docs/SECURITY.md, evals/README.md, and PROGRESS.md.
 
 ## Skills and integrations
 
