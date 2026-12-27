@@ -215,9 +215,9 @@ export default function App() {
         <section className="content">
           {messages.length === 0 ? <div className="welcome">
             <div className="hero-icon"><Bot size={34}/></div>
-            <div className="eyebrow">YOUR LOCAL AI ENGINEERING PARTNER</div>
-            <h1>Build something<br/><em>remarkable.</em></h1>
-            <p>Naaz can inspect and change your project, run safe checks, and research public websites with its Moli headless browser.</p>
+            <div className="eyebrow">PROJECT WORKSPACE</div>
+            <h1>What are we<br/><em>working on?</em></h1>
+            <p>Inspect the codebase, make project-scoped changes, run validation checks and use connected MCP tools from one workspace.</p>
             <div className="suggestions">
               <button onClick={() => setValue('Inspect this project and explain its architecture.')}><FolderOpen size={16}/> Explore my codebase</button>
               <button onClick={() => setValue('Find bugs and suggest the highest-priority fixes.')}><ShieldCheck size={16}/> Review for issues</button>
@@ -238,30 +238,32 @@ export default function App() {
         </div><div className="hint"><span>↵ to send · Shift + ↵ for new line</span><span><ShieldCheck size={13}/> Project-scoped writes, safe checks, and Moli web research are agent-enabled</span></div></footer>
       </>}
       {page === 'tools' && <section className="panel-page tools-page">
-        <div className="panel-heading"><div><div className="eyebrow">NAAZ AGENT / CAPABILITY REGISTRY</div><h1>Tools & terminal</h1><p>The working set Naaz uses to understand a project, make scoped changes, verify results and research public information.</p></div><div className="tool-registry-mark"><span className="registry-led"/><span>LOCAL TOOL REGISTRY</span><b>ACTIVE</b></div></div>
-        <div className="tool-overview">
-          <div className="tool-overview-copy"><div className="tool-kicker">AGENT OPERATING LOOP</div><h2>From project context<br/><em>to verified changes.</em></h2><p>Naaz combines workspace access, controlled execution and browser research. Each capability has a defined boundary.</p><div className="tool-overview-foot"><span><i/> WORKSPACE SCOPED</span><span>POLICY CONTROLLED</span></div></div>
-          <div className="agent-flow" aria-label="Agent workflow">
-            <div className="flow-heading"><span>EXECUTION SEQUENCE</span><span>01 — 04</span></div>
-            <div className="flow-step"><b>01</b><span><strong>Inspect</strong><small>Read files and map the project</small></span><FolderOpen size={18}/></div>
-            <div className="flow-connector"/>
-            <div className="flow-step"><b>02</b><span><strong>Locate</strong><small>Search code and relevant text</small></span><Activity size={18}/></div>
-            <div className="flow-connector"/>
-            <div className="flow-step"><b>03</b><span><strong>Modify</strong><small>Create or edit project files</small></span><ShieldCheck size={18}/></div>
-            <div className="flow-connector"/>
-            <div className="flow-step"><b>04</b><span><strong>Verify</strong><small>Run approved validation commands</small></span><TerminalSquare size={18}/></div>
-          </div>
-        </div>
-        <div className="tool-section-heading"><div><span className="tool-kicker">AVAILABLE IN THIS WORKSPACE</span><h2>Capability modules</h2></div><span className="tool-count">06 MODULES / 04 GROUPS</span></div>
+        <div className="panel-heading"><div><div className="eyebrow">WORKSPACE / AGENT CAPABILITIES</div><h1>Tools & capabilities</h1><p>Implemented tools, execution limits and the current product gaps in one place.</p></div></div>
+        <div className="registry-summary"><div><span>IMPLEMENTED</span><strong>06</strong><small>Core capability groups</small></div><div><span>EXECUTION POLICY</span><strong>Restricted</strong><small>Allowlisted validation only</small></div><div><span>BROWSER</span><strong>Public web</strong><small>Moli · no authenticated sessions</small></div></div>
+        <div className="tool-section-heading"><div><span className="tool-kicker">AVAILABLE NOW</span><h2>Implemented capabilities</h2></div></div>
         <div className="capability-grid">
-          <article className="capability-card capability-featured"><div className="capability-top"><span>01 / WORKSPACE</span><span className="capability-state"><i/> AVAILABLE</span></div><div className="capability-icon"><FolderOpen size={22}/></div><h3>Read & inspect files</h3><p>Read UTF-8 files from the configured project root to understand source code, configuration and documentation.</p><div className="capability-meta"><span>READ ACCESS</span><span>PROJECT ROOT ONLY</span></div></article>
-          <article className="capability-card"><div className="capability-top"><span>02 / WORKSPACE</span><span className="capability-state"><i/> AVAILABLE</span></div><div className="capability-icon"><FolderOpen size={22}/></div><h3>Browse project files</h3><p>List project files while excluding dependency and build folders.</p><div className="capability-meta"><span>FILE DISCOVERY</span><span>FILTERED RESULTS</span></div></article>
-          <article className="capability-card"><div className="capability-top"><span>03 / SEARCH</span><span className="capability-state"><i/> AVAILABLE</span></div><div className="capability-icon"><Activity size={22}/></div><h3>Search source text</h3><p>Find matching text across project files to trace symbols, settings and implementation details.</p><div className="capability-meta"><span>CODE SEARCH</span><span>PROJECT ROOT ONLY</span></div></article>
-          <article className="capability-card capability-restricted"><div className="capability-top"><span>04 / EXECUTION</span><span className="capability-state amber"><i/> RESTRICTED</span></div><div className="capability-icon"><TerminalSquare size={22}/></div><h3>Validation commands</h3><p>Run a fixed allowlist of safe validation commands. Unrestricted shell access is disabled.</p><div className="capability-meta"><span>ALLOWLIST ONLY</span><span>NO OPEN SHELL</span></div></article>
-          <article className="capability-card"><div className="capability-top"><span>05 / WORKSPACE</span><span className="capability-state"><i/> AVAILABLE</span></div><div className="capability-icon"><ShieldCheck size={22}/></div><h3>Scoped file editing</h3><p>Create and edit files inside the configured project folder. Changes stay within the workspace boundary.</p><div className="capability-meta"><span>READ / WRITE</span><span>PROJECT SCOPED</span></div></article>
-          <article className="capability-card capability-browser"><div className="capability-top"><span>06 / RESEARCH</span><span className="capability-state"><i/> AVAILABLE</span></div><div className="capability-icon"><Activity size={22}/></div><h3>Moli web browser</h3><p>Open public websites, read rendered page text, follow links, fill search inputs without submitting forms, and scroll. Private networks are blocked.</p><div className="capability-meta"><span>HEADLESS BROWSER</span><span>PUBLIC WEB ONLY</span></div></article>
+          <article className="capability-card"><div className="capability-top"><span>WORKSPACE / READ</span><span className="capability-state">Implemented</span></div><div className="capability-icon"><FolderOpen size={19}/></div><h3>Read and browse files</h3><p>Read UTF-8 files and list project files while excluding common dependency and build directories.</p><div className="capability-meta"><span>PROJECT ROOT</span><span>BOUNDED OUTPUT</span></div></article>
+          <article className="capability-card"><div className="capability-top"><span>SEARCH</span><span className="capability-state">Implemented</span></div><div className="capability-icon"><Activity size={19}/></div><h3>Search source text</h3><p>Search text across the project with bounded results and concurrent file reads.</p><div className="capability-meta"><span>MAX 500 FILES SCANNED</span><span>BOUNDED BATCHES</span></div></article>
+          <article className="capability-card"><div className="capability-top"><span>WORKSPACE / WRITE</span><span className="capability-state">Implemented</span></div><div className="capability-icon"><Save size={19}/></div><h3>Create and edit files</h3><p>Write files and apply unique exact-match edits within the configured project root.</p><div className="capability-meta"><span>PATH CONFINED</span><span>NO DIFF REVIEW UI</span></div></article>
+          <article className="capability-card"><div className="capability-top"><span>VALIDATION</span><span className="capability-state restricted">Restricted</span></div><div className="capability-icon"><TerminalSquare size={19}/></div><h3>Safe validation commands</h3><p>Run the fixed command allowlist for typecheck, tests, build, Git checks and version checks. No arbitrary shell in web chat.</p><div className="capability-meta"><span>ALLOWLIST ONLY</span><span>NOT A SANDBOX</span></div></article>
+          <article className="capability-card"><div className="capability-top"><span>WEB RESEARCH</span><span className="capability-state">Implemented</span></div><div className="capability-icon"><Activity size={19}/></div><h3>Moli public browser</h3><p>Open public pages, extract rendered text, follow links, fill search fields and scroll. Private networks are blocked.</p><div className="capability-meta"><span>PUBLIC URLS</span><span>NO FORM SUBMIT</span></div></article>
+          <article className="capability-card"><div className="capability-top"><span>INTEGRATIONS</span><span className="capability-state">Implemented</span></div><div className="capability-icon"><Bot size={19}/></div><h3>Skills and MCP servers</h3><p>Load local Markdown skills and connect configured MCP stdio or Streamable HTTP servers to expose external tools.</p><div className="capability-meta"><span>LOCAL SKILLS</span><span>CONNECTED MCP TOOLS</span></div></article>
         </div>
-        <div className="tool-security-strip"><ShieldCheck size={18}/><div><b>Boundaries are intentional.</b><span>Workspace file access stays project-scoped, command execution is allowlisted, and browser access blocks private networks.</span></div><span className="security-stamp">NAAZ / POLICY</span></div>
+        <div className="missing-panel">
+          <div className="missing-heading"><div><span className="tool-kicker">PRODUCT ROADMAP / VERIFIED GAPS</span><h2>What is still missing</h2><p>These are not available as complete features in the current repository. They are shown as gaps, not marketed as working.</p></div><span className="missing-count">NOT SHIPPED</span></div>
+          <div className="missing-grid">
+            <article><b>01</b><div><h3>Streaming responses</h3><p>Token-by-token output and live progress instead of waiting for the complete model response.</p><small>IMPACT · LOWER PERCEIVED LATENCY</small></div></article>
+            <article><b>02</b><div><h3>Durable memory</h3><p>Retrieval, summarization, compaction, and user controls to inspect, correct and delete stored memories.</p><small>IMPACT · LONG-RUN TASK CONTINUITY</small></div></article>
+            <article><b>03</b><div><h3>Diff review and rollback</h3><p>Review proposed file changes before applying them, create durable checkpoints and restore prior versions.</p><small>IMPACT · SAFER AUTONOMOUS EDITING</small></div></article>
+            <article><b>04</b><div><h3>Full browser / computer use</h3><p>Authenticated browser profiles, screenshots, controlled button/form actions and robust downloads.</p><small>IMPACT · END-TO-END WEB TASKS</small></div></article>
+            <article><b>05</b><div><h3>Multi-agent orchestration</h3><p>Delegate independent tasks to helper agents, coordinate results and enforce shared budgets and permissions.</p><small>IMPACT · PARALLEL COMPLEX WORK</small></div></article>
+            <article><b>06</b><div><h3>Model provider adapters</h3><p>Native Anthropic and Google Gemini adapters alongside the current OpenAI-compatible adapter.</p><small>IMPACT · PROVIDER CHOICE AND RESILIENCE</small></div></article>
+            <article><b>07</b><div><h3>Evaluation and observability</h3><p>Repeatable agent benchmarks, browser end-to-end tests, traces, latency/token metrics and failure analysis.</p><small>IMPACT · MEASURABLE QUALITY AND SPEED</small></div></article>
+            <article><b>08</b><div><h3>Production access controls</h3><p>Authentication, rate limiting, origin/CSRF protections and a reviewable approval flow for sensitive actions.</p><small>IMPACT · SAFE SHARED DEPLOYMENTS</small></div></article>
+            <article><b>09</b><div><h3>Hooks and lifecycle automation</h3><p>Pre/post tool hooks and configurable task lifecycle actions for linting, policy checks and notifications.</p><small>IMPACT · REPEATABLE ENGINEERING WORKFLOWS</small></div></article>
+          </div>
+          <div className="roadmap-note"><ShieldCheck size={17}/><span><strong>Priority order:</strong> streaming + observability first, then durable checkpoints/diff review, memory, and stronger access controls before any public deployment.</span></div>
+        </div>
       </section>}
       {page === 'settings' && <section className="panel-page settings-page">
         <div className="panel-heading"><div><div className="eyebrow">PERSONALIZE YOUR AGENT</div><h1>Rules & API key</h1><p>Set instructions Naaz should follow and manage the model key for this local workspace.</p></div></div>
