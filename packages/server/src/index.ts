@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync, readdirS
 import { basename, dirname, resolve } from 'node:path';
 import { AgentRuntime } from '@naaz/core';
 import { createModelAdapter, ModelConfigSchema, parseFallbackModels } from '@naaz/models';
-import { maskSecrets } from '@naaz/safety';
+import { maskSecrets, DurableCheckpoints } from '@naaz/safety';
 
 const LOCAL_MODEL_CONTEXT_LENGTH = 16384;
 
@@ -66,6 +66,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
   });
   await app.register(websocket);
   const root = resolve(opts.root ?? process.cwd());
+  const checkpoints = new DurableCheckpoints(root);
   const db = openDatabase(opts.databasePath ?? '.naaz/naaz.sqlite');
   const settingsPath = resolve(root, '.naaz/settings.json');
   const skillsPath = resolve(root, '.naaz/skills'); mkdirSync(skillsPath, { recursive: true });
@@ -525,6 +526,20 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     return { ok: true, rules: settings.rules, hasApiKey: Boolean(effectiveApiKey()) };
   });
 
+  app.get('/api/checkpoints', async () => checkpoints.list());
+  app.post('/api/checkpoints', async (req,reply) => {
+    const parsed=z.object({files:z.array(z.string().min(1).max(500)).min(1).max(200),label:z.string().max(120).optional()}).safeParse(req.body);
+    if(!parsed.success)return reply.code(400).send({error:parsed.error.flatten()});
+    try{return await checkpoints.create(parsed.data.files,parsed.data.label);}catch(error){return reply.code(400).send({error:maskSecrets(error instanceof Error?error.message:String(error))});}
+  });
+  app.post('/api/checkpoints/:id/restore', async (req,reply) => {
+    const id=(req.params as {id:string}).id;
+    try{return {ok:true,...await checkpoints.restore(id)};}catch(error){return reply.code(400).send({error:maskSecrets(error instanceof Error?error.message:String(error))});}
+  });
+  app.delete('/api/checkpoints/:id', async (req,reply) => {
+    const id=(req.params as {id:string}).id;
+    try{await checkpoints.remove(id);return {ok:true,id};}catch(error){return reply.code(404).send({error:'Checkpoint not found.'});}
+  });
   app.get('/api/sessions', async () => db.prepare('SELECT id,title,created_at,updated_at FROM sessions ORDER BY updated_at DESC LIMIT 100').all());
   app.post('/api/memory', async (req, reply) => {
     const parsed = MemorySchema.safeParse(req.body);
