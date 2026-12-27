@@ -18,8 +18,8 @@ export const SandboxCommandSchema = z.object({
 export type SandboxCommand = z.infer<typeof SandboxCommandSchema>;
 const IMAGES = { node: 'node:22-bookworm-slim', python: 'python:3.12-slim' } as const;
 const EXECUTABLES: Record<SandboxCommand['runtime'], Set<string>> = {
-  node: new Set(['node','npm','npx','corepack','pnpm','yarn','vite','tsc','eslint','prettier','electron-builder','electron-forge']),
-  python: new Set(['python','python3','pip','pytest','ruff','uv','jupyter','mypy'])
+  node: new Set(['node','npm','npx','corepack','pnpm','yarn','vite','next','webpack-dev-server','tsc','eslint','prettier','electron','electron-builder','electron-forge']),
+  python: new Set(['python','python3','pip','pytest','ruff','uv','jupyter','jupyter-lab','mypy','streamlit','uvicorn','flask','gunicorn','gradio'])
 };
 
 export function buildSandboxDockerArgs(root: string, input: SandboxCommand, name: string): string[] {
