@@ -123,4 +123,47 @@ describe('model adapter configuration',()=>{
     expect(followup.contents[1].parts[0].functionResponse.name).toBe('list_files');
   });
 
+  it('streams native Anthropic text and tool argument deltas',async()=>{
+    const events=[
+      {type:'message_start',message:{usage:{input_tokens:12}}},
+      {type:'content_block_start',index:1,content_block:{type:'tool_use',id:'tool-live',name:'read_file',input:{}}},
+      {type:'content_block_delta',index:0,delta:{type:'text_delta',text:'Live answer'}},
+      {type:'content_block_delta',index:1,delta:{type:'input_json_delta',partial_json:'{"path":"README.md"}'}},
+      {type:'message_delta',delta:{stop_reason:'tool_use'},usage:{output_tokens:6}}
+    ];
+    const body=events.map(event=>'event: '+event.type+'\\ndata: '+JSON.stringify(event)+'\\n\\n').join('');
+    const fetchMock=vi.fn().mockResolvedValue(new Response(body,{status:200,headers:{'content-type':'text/event-stream'}}));
+    vi.stubGlobal('fetch',fetchMock);
+    const adapter=createModelAdapter({provider:'anthropic',baseUrl:'https://api.anthropic.com',model:'claude-test',apiKey:'test',timeoutMs:1000});
+    const deltas:string[]=[];
+    const reply=await adapter.complete({messages:[{role:'user',content:'stream'}],onTextDelta:delta=>deltas.push(delta)});
+    expect(deltas).toEqual(['Live answer']);
+    expect(reply.content).toBe('Live answer');
+    expect(reply.toolCalls).toEqual([{id:'tool-live',name:'read_file',arguments:'{"path":"README.md"}'}]);
+    expect(reply.usage?.totalTokens).toBe(18);
+    const [url,request]=fetchMock.mock.calls[0] as [string,RequestInit];
+    expect(url).toBe('https://api.anthropic.com/v1/messages');
+    expect(JSON.parse(String(request.body)).stream).toBe(true);
+  });
+
+  it('streams native Gemini text and function calls',async()=>{
+    const body=[
+      'data: '+JSON.stringify({candidates:[{content:{parts:[{text:'Live '}]}}]})+'\\n\\n',
+      'data: '+JSON.stringify({candidates:[{content:{parts:[{text:'answer'},{functionCall:{name:'list_files',args:{path:'.'}}}]},finishReason:'STOP'}],usageMetadata:{promptTokenCount:8,candidatesTokenCount:5,totalTokenCount:13}})+'\\n\\n'
+    ].join('');
+    const fetchMock=vi.fn().mockResolvedValue(new Response(body,{status:200,headers:{'content-type':'text/event-stream'}}));
+    vi.stubGlobal('fetch',fetchMock);
+    const adapter=createModelAdapter({provider:'gemini',baseUrl:'https://generativelanguage.googleapis.com/v1beta',model:'gemini-test',apiKey:'test',timeoutMs:1000});
+    const deltas:string[]=[];
+    const reply=await adapter.complete({messages:[{role:'user',content:'stream'}],onTextDelta:delta=>deltas.push(delta)});
+    expect(deltas).toEqual(['Live ','answer']);
+    expect(reply.content).toBe('Live answer');
+    expect(reply.toolCalls[0]).toMatchObject({name:'list_files',arguments:'{"path":"."}'});
+    expect(reply.usage?.totalTokens).toBe(13);
+    const [url,request]=fetchMock.mock.calls[0] as [string,RequestInit];
+    expect(url).toContain(':streamGenerateContent?alt=sse&key=test');
+    expect(JSON.parse(String(request.body)).contents[0].parts[0].text).toBe('stream');
+  });
+
+
 });
