@@ -2,6 +2,9 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { createServer, isIP } from 'node:net';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import fs from 'node:fs/promises';
+import { createWriteStream } from 'node:fs';
+import { Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import path from 'node:path';
 import { safePath } from '@naaz/safety';
 
@@ -162,9 +165,10 @@ export class MoliBrowser {
     const locator=page.locator(input.selector).first();
     const [download]=await Promise.all([page.waitForEvent('download',{timeout:30000}),locator.click({timeout:15000})]);
     validateBrowserUrl(download.url());
-    await download.saveAs(target);
+    const source=await download.createReadStream();if(!source)throw new Error('The browser download stream is unavailable.');
+    let bytes=0;const limiter=new Transform({transform(chunk:Buffer,_encoding,callback){bytes+=chunk.length;if(bytes>25*1024*1024)callback(new Error('Downloaded file exceeds the 25 MB limit.'));else callback(null,chunk);}});
+    try{await pipeline(source,limiter,createWriteStream(target,{flags:'wx'}));}catch(error){await fs.rm(target,{force:true});throw error;}
     const stat=await fs.stat(target);
-    if(stat.size>25*1024*1024){await fs.rm(target,{force:true});throw new Error('Downloaded file exceeds the 25 MB limit and was removed.');}
     return {path:input.path,filename:download.suggestedFilename(),bytes:stat.size,downloaded:true};
   }
   async submitForm(input:{formSelector:string;fields:Record<string,string>;submitSelector?:string}) {
