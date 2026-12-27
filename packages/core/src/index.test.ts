@@ -1,4 +1,37 @@
 import {describe,it,expect} from 'vitest';
 import {AgentRuntime} from './index.js';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 const model={complete:async()=>({content:'Done.',toolCalls:[],finishReason:'stop'})};
-describe('AgentRuntime',()=>{it('completes a text-only run and emits lifecycle events',async()=>{const runtime=new AgentRuntime(model as never,{root:process.cwd(),permissionMode:'read-only',maxSteps:2});const seen:string[]=[];runtime.on('event',e=>seen.push(e.type));const result=await runtime.run('Say hello');expect(result.status).toBe('completed');expect(seen).toEqual(['run.started','assistant.message','run.completed']);});});
+describe('AgentRuntime',()=>{
+  it('completes a text-only run and emits lifecycle events',async()=>{
+    const runtime=new AgentRuntime(model as never,{root:process.cwd(),permissionMode:'read-only',maxSteps:2});
+    const seen:string[]=[];runtime.on('event',e=>seen.push(e.type));
+    const result=await runtime.run('Say hello');
+    expect(result.status).toBe('completed');
+    expect(seen).toEqual(['run.started','assistant.message','run.completed']);
+    await runtime.dispose();
+  });
+  it('continues the run when an individual tool fails and reports the failure to the model',async()=>{
+    const root=await fs.mkdtemp(path.join(os.tmpdir(),'naaz-core-'));
+    let calls=0;
+    const adapter={complete:async(input:{messages:Array<{role:string;content:string}>})=>{
+      calls++;
+      if(calls===1)return {content:'',finishReason:'tool_calls',toolCalls:[{id:'missing-1',name:'read_file',arguments:JSON.stringify({path:'does-not-exist.txt'})}]};
+      const toolMessage=input.messages.find(message=>message.role==='tool');
+      expect(toolMessage?.content).toContain('ENOENT');
+      return {content:'I recovered from the missing file.',toolCalls:[],finishReason:'stop'};
+    }};
+    const runtime=new AgentRuntime(adapter as never,{root,permissionMode:'auto-read',maxSteps:3});
+    const events:Array<{type:string;data:Record<string,unknown>}>=[];
+    runtime.on('event',event=>events.push({type:event.type,data:event.data}));
+    const result=await runtime.run('Read the missing file and continue');
+    expect(result.status).toBe('completed');
+    expect(calls).toBe(2);
+    expect(events.some(event=>event.type==='tool.completed'&&event.data.failed===true)).toBe(true);
+    expect(events.at(-1)?.type).toBe('run.completed');
+    await runtime.dispose();
+    await fs.rm(root,{recursive:true,force:true});
+  });
+});
