@@ -18,6 +18,13 @@ import { compactMemoryFact, extractDurableMemoryCandidates, isSemanticallyDuplic
 
 const LOCAL_MODEL_CONTEXT_LENGTH = 16384;
 
+export function isAllowedWebSocketOrigin(origin:string|undefined,configured=process.env.NAAZ_ALLOWED_ORIGINS??''):boolean {
+  if(!origin)return true;
+  const defaults=['http://localhost:5173','http://127.0.0.1:5173','http://localhost:4317','http://127.0.0.1:4317'];
+  const allowed=new Set([...defaults,...configured.split(',').map(value=>value.trim()).filter(Boolean)]);
+  return allowed.has(origin);
+}
+
 function openDatabase(filename: string) {
   if (filename !== ':memory:') mkdirSync(dirname(resolve(filename)), { recursive: true });
   const db = new Database(filename);
@@ -69,6 +76,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     const remote=request.raw.socket.remoteAddress??'unknown';
     const loopback=['127.0.0.1','::1','::ffff:127.0.0.1'].includes(remote);
     const serverToken=process.env.NAAZ_SERVER_TOKEN?.trim();
+    if(request.url==='/ws'&&!isAllowedWebSocketOrigin(request.headers.origin))return reply.code(403).send({error:'WebSocket origin is not allowed. Configure NAAZ_ALLOWED_ORIGINS for trusted dashboard origins.'});
     if(!loopback&&(!serverToken||request.headers.authorization!=='Bearer '+serverToken))return reply.code(403).send({error:'Remote API access is disabled or the server token is invalid.'});
     if(['POST','PUT','PATCH','DELETE'].includes(request.method)&&request.headers['sec-fetch-site']==='cross-site')return reply.code(403).send({error:'Cross-site state-changing requests are blocked.'});
     if(!request.url.startsWith('/api/'))return;
@@ -844,13 +852,16 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       return reply.code(502).send({ sessionId, error: 'Chat request failed: ' + detail, statusCode: 502 });
     }
   });
-  app.get('/ws', { websocket: true }, socket => {
+  app.get('/ws', { websocket: true }, (socket, request) => {
+    if(!isAllowedWebSocketOrigin(request.headers.origin)){socket.close(1008,'Origin not allowed');return;}
     socket.send(JSON.stringify({ type: 'connected', at: new Date().toISOString() }));
+    let messageCount=0;let messageWindow=Date.now()+60000;
     socket.on('message', async (raw: unknown) => {
       try {
+        const now=Date.now();if(now>=messageWindow){messageCount=0;messageWindow=now+60000;}messageCount++;if(messageCount>30){socket.send(JSON.stringify({type:'error',message:'WebSocket message rate limit exceeded.'}));return;}
         const msg = JSON.parse(String(raw)) as { type?: string; message?: string };
         if (msg.type === 'ping') { socket.send(JSON.stringify({ type: 'pong' })); return; }
-        if (msg.type === 'chat' && msg.message) {
+        if (msg.type === 'chat' && typeof msg.message==='string' && msg.message.length>0 && msg.message.length<=20000) {
           const result = await runtime.run(msg.message, { approve: async () => false });
           socket.send(JSON.stringify({ type: 'result', sessionId: result.sessionId, messages: result.messages.filter(m => m.role === 'assistant').map(m => m.content) }));
         }
