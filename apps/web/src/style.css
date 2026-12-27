@@ -238,3 +238,12 @@ footer{width:min(920px,calc(100% - 48px));margin-bottom:20px}
 .memory-actions .refresh-button{min-width:32px;min-height:30px;padding:6px;display:grid;place-items:center}
 @media(max-width:900px){.memory-layout{grid-template-columns:1fr}}
 @media(max-width:767px){.memory-list{padding:12px}.memory-search{flex-wrap:wrap}.memory-search input{flex-basis:calc(100% - 35px)}}
+
+.checkpoint-panel{margin-bottom:18px}
+.checkpoint-panel .settings-textarea{min-height:82px}
+.checkpoint-list{display:grid;gap:8px;margin-top:14px}
+.checkpoint-item{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px;border:1px solid var(--line-soft);border-radius:5px;background:rgba(12,24,34,.55)}
+.checkpoint-item>div{min-width:0;flex:1}
+.checkpoint-item b{display:block;color:var(--offwhite);font:20px/1.2 var(--display)}
+.checkpoint-item small{display:block;margin-top:5px;color:var(--static);font:9px var(--mono)}
+.checkpoint-item p{margin:6px 0 0;color:#b8c2c0;font:10px/1.5 var(--mono);overflow-wrap:anywhere}
