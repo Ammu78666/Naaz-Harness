@@ -1,4 +1,5 @@
 import path from "node:path";
+import { randomUUID } from 'node:crypto';
 import fs from "node:fs/promises";
 import { z } from "zod";
 
@@ -50,4 +51,34 @@ export class Checkpoints {
     const snapshot=this.snapshots.get(id); if(!snapshot) throw new Error("Checkpoint not found.");
     for(const [file,content] of snapshot){const p=await safePath(root,file); if(content==="\u0000NAAZ_MISSING") await fs.rm(p,{force:true}); else {await fs.mkdir(path.dirname(p),{recursive:true}); await fs.writeFile(p,content,"utf8");}}
   }
+}
+
+export type DurableCheckpointInfo={id:string;createdAt:string;files:string[];label:string};
+type DurableSnapshot={id:string;createdAt:string;label:string;files:Record<string,string>};
+export class DurableCheckpoints {
+  private readonly directory:string;
+  constructor(readonly root:string){this.directory=path.resolve(root,'.naaz','checkpoints');}
+  private async ensure(){await fs.mkdir(this.directory,{recursive:true});}
+  async create(files:string[],label='Workspace checkpoint'):Promise<DurableCheckpointInfo>{
+    if(!files.length||files.length>200)throw new Error('A checkpoint must include between 1 and 200 files.');
+    await this.ensure();
+    const snapshot:DurableSnapshot={id:randomUUID(),createdAt:new Date().toISOString(),label:label.slice(0,120),files:{}};
+    for(const file of [...new Set(files)]){const target=await safePath(this.root,file);try{snapshot.files[file]=await fs.readFile(target,'utf8');}catch(error){if((error as NodeJS.ErrnoException).code==='ENOENT')snapshot.files[file]='\\u0000NAAZ_MISSING';else throw error;}}
+    const destination=path.join(this.directory,snapshot.id+'.json');
+    await fs.writeFile(destination,JSON.stringify(snapshot),{encoding:'utf8',flag:'wx',mode:0o600});
+    return {id:snapshot.id,createdAt:snapshot.createdAt,files:Object.keys(snapshot.files),label:snapshot.label};
+  }
+  async list():Promise<DurableCheckpointInfo[]>{
+    await this.ensure();const entries=await fs.readdir(this.directory,{withFileTypes:true});const result:DurableCheckpointInfo[]=[];
+    for(const entry of entries){if(!entry.isFile()||!entry.name.endsWith('.json'))continue;try{const data=JSON.parse(await fs.readFile(path.join(this.directory,entry.name),'utf8')) as DurableSnapshot;if(typeof data.id==='string'&&typeof data.createdAt==='string'&&data.files&&typeof data.files==='object')result.push({id:data.id,createdAt:data.createdAt,label:String(data.label??'Workspace checkpoint'),files:Object.keys(data.files)});}catch{/* Ignore corrupt checkpoint files; never restore them. */}}
+    return result.sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,100);
+  }
+  async restore(id:string):Promise<DurableCheckpointInfo>{
+    if(!/^[0-9a-f-]{36}$/i.test(id))throw new Error('Invalid checkpoint ID.');
+    const file=path.join(this.directory,id+'.json');const snapshot=JSON.parse(await fs.readFile(file,'utf8')) as DurableSnapshot;
+    if(snapshot.id!==id||!snapshot.files||typeof snapshot.files!=='object')throw new Error('Checkpoint data is invalid.');
+    for(const [relative,content] of Object.entries(snapshot.files)){const target=await safePath(this.root,relative);if(content==='\\u0000NAAZ_MISSING')await fs.rm(target,{force:true});else{await fs.mkdir(path.dirname(target),{recursive:true});const temp=target+'.naaz-restore-'+randomUUID()+'.tmp';try{await fs.writeFile(temp,content,{encoding:'utf8',flag:'wx'});await fs.rename(temp,target);}catch(error){await fs.rm(temp,{force:true});throw error;}}}
+    return {id:snapshot.id,createdAt:snapshot.createdAt,label:snapshot.label,files:Object.keys(snapshot.files)};
+  }
+  async remove(id:string):Promise<void>{if(!/^[0-9a-f-]{36}$/i.test(id))throw new Error('Invalid checkpoint ID.');await fs.rm(path.join(this.directory,id+'.json'));}
 }
