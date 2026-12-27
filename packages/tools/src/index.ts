@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { z } from "zod";
 import { safePath, maskSecrets } from "@naaz/safety";
 import { MoliBrowser } from './moli.js';
+import { DockerSandbox, SandboxCommandSchema } from './sandbox.js';
 const execFileAsync=promisify(execFile);
 const cap=(s:string)=>maskSecrets(s).slice(0,20000);
 export const ToolSchemas = {
@@ -15,6 +16,8 @@ export const ToolSchemas = {
  write_file:z.object({path:z.string().min(1),content:z.string().max(1000000)}),
  edit_file:z.object({path:z.string().min(1),oldText:z.string().min(1),newText:z.string().max(1000000)}),
  run_command:z.object({command:z.string().min(1).max(300)}),
+ run_project_command:SandboxCommandSchema,
+ install_dependencies:z.object({manager:z.enum(['npm','pnpm','yarn','pip']),runtime:z.enum(['node','python']).optional(),cwd:z.string().max(500).optional(),timeoutMs:z.number().int().min(1000).max(300000).optional()}),
  browser_open:z.object({url:z.string().url()}),
  browser_read:z.object({}),
  browser_click_link:z.object({selector:z.string().min(1).max(500)}),
@@ -25,7 +28,8 @@ export const ToolSchemas = {
 };
 export class ProjectTools {
  private readonly browser = new MoliBrowser();
- constructor(readonly root:string){}
+ private readonly sandbox: DockerSandbox;
+ constructor(readonly root:string){this.sandbox=new DockerSandbox(root);}
  async read_file(input:{path:string}) {const p=await safePath(this.root,input.path); return cap(await fs.readFile(p,"utf8"));}
  async list_files(input:{path?:string,max?:number}={}) {const base=await safePath(this.root,input.path??"."); const out:string[]=[]; const walk=async(d:string)=>{if(out.length>=(input.max??150))return; for(const e of await fs.readdir(d,{withFileTypes:true})){if(["node_modules",".git","dist"].includes(e.name))continue; const p=path.join(d,e.name); if(e.isDirectory())await walk(p); else if(e.isFile())out.push(path.relative(this.root,p)); if(out.length>=(input.max??150))break;}}; await walk(base); return out;}
  async search_text(input:{query:string;max?:number}) {
@@ -54,6 +58,8 @@ export class ProjectTools {
  async write_file(input:{path:string;content:string}) {const p=await safePath(this.root,input.path);await fs.mkdir(path.dirname(p),{recursive:true});const temp=p+".naaz-"+randomUUID()+".tmp";try{await fs.writeFile(temp,input.content,{encoding:'utf8',flag:'wx'});await fs.rename(temp,p);}catch(error){await fs.rm(temp,{force:true});throw error;}return {path:input.path,bytes:Buffer.byteLength(input.content),written:true};}
  async edit_file(input:{path:string;oldText:string;newText:string}) {const p=await safePath(this.root,input.path);const original=await fs.readFile(p,'utf8');const first=original.indexOf(input.oldText);if(first<0)throw new Error('Target text was not found.');if(original.indexOf(input.oldText,first+input.oldText.length)>=0)throw new Error('Target text is ambiguous; provide a unique match.');const updated=original.slice(0,first)+input.newText+original.slice(first+input.oldText.length);await this.write_file({path:input.path,content:updated});return {path:input.path,edited:true};}
  async run_command(command:string,approved:boolean) {if(!approved)throw new Error("Command requires explicit approval."); const safeCommands=new Set(["pnpm typecheck","pnpm test","pnpm build","git status --short","git diff --check","git diff --stat","node --version","pnpm --version"]); if(!safeCommands.has(command.trim()))throw new Error("Command is not in the Naaz safe command allowlist."); const parts=command.trim().split(/\s+/); const {stdout,stderr}=await execFileAsync(parts[0]!,parts.slice(1),{cwd:this.root,timeout:120000,maxBuffer:2*1024*1024,env:{...process.env,CI:"1"}}); return cap(stdout+"\n"+stderr);}
+ async run_project_command(input:unknown) { return this.sandbox.run(SandboxCommandSchema.parse(input)); }
+ async install_dependencies(input:unknown) { return this.sandbox.installDependencies(ToolSchemas.install_dependencies.parse(input)); }
  async browser_open(input:{url:string}) { return this.browser.open(ToolSchemas.browser_open.parse(input)); }
  async browser_read() { return this.browser.read(); }
  async browser_click_link(input:{selector:string}) { return this.browser.clickLink(ToolSchemas.browser_click_link.parse(input)); }
