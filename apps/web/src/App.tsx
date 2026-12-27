@@ -237,16 +237,31 @@ export default function App() {
           <button aria-label="Send message" title="Send message" disabled={!value.trim() || busy} onClick={() => void send()}><Send size={17}/></button>
         </div><div className="hint"><span>↵ to send · Shift + ↵ for new line</span><span><ShieldCheck size={13}/> Project-scoped writes, safe checks, and Moli web research are agent-enabled</span></div></footer>
       </>}
-      {page === 'tools' && <section className="panel-page">
-        <div className="panel-heading"><div><div className="eyebrow">PROJECT CAPABILITIES</div><h1>Tools & terminal</h1><p>These are the project tools currently available to the Naaz agent.</p></div></div>
-        <div className="tool-grid">
-          <article className="tool-card"><FolderOpen/><h3>Read files</h3><p>Read UTF-8 files inside the configured project root.</p><small>Available to web chat</small></article>
-          <article className="tool-card"><FolderOpen/><h3>List files</h3><p>Browse project files while excluding dependency and build folders.</p><small>Available to web chat</small></article>
-          <article className="tool-card"><Activity/><h3>Search text</h3><p>Find matching text across project files.</p><small>Available to web chat</small></article>
-          <article className="tool-card"><TerminalSquare/><h3>Validation commands</h3><p>Naaz can run a fixed set of safe validation commands; unrestricted shell access is disabled.</p><small>Restricted allowlist</small></article>
-          <article className="tool-card"><ShieldCheck/><h3>File editing</h3><p>Naaz can create and edit files inside the configured project folder.</p><small>Agent-enabled · project-scoped</small></article>
-          <article className="tool-card"><Activity/><h3>Moli web browser</h3><p>Open public websites, read rendered page text, follow links, fill search inputs without submitting forms, and scroll.</p><small>Local headless browser · private networks blocked</small></article>
+      {page === 'tools' && <section className="panel-page tools-page">
+        <div className="panel-heading"><div><div className="eyebrow">NAAZ AGENT / CAPABILITY REGISTRY</div><h1>Tools & terminal</h1><p>The working set Naaz uses to understand a project, make scoped changes, verify results and research public information.</p></div><div className="tool-registry-mark"><span className="registry-led"/><span>LOCAL TOOL REGISTRY</span><b>ACTIVE</b></div></div>
+        <div className="tool-overview">
+          <div className="tool-overview-copy"><div className="tool-kicker">AGENT OPERATING LOOP</div><h2>From project context<br/><em>to verified changes.</em></h2><p>Naaz combines workspace access, controlled execution and browser research. Each capability has a defined boundary.</p><div className="tool-overview-foot"><span><i/> WORKSPACE SCOPED</span><span>POLICY CONTROLLED</span></div></div>
+          <div className="agent-flow" aria-label="Agent workflow">
+            <div className="flow-heading"><span>EXECUTION SEQUENCE</span><span>01 — 04</span></div>
+            <div className="flow-step"><b>01</b><span><strong>Inspect</strong><small>Read files and map the project</small></span><FolderOpen size={18}/></div>
+            <div className="flow-connector"/>
+            <div className="flow-step"><b>02</b><span><strong>Locate</strong><small>Search code and relevant text</small></span><Activity size={18}/></div>
+            <div className="flow-connector"/>
+            <div className="flow-step"><b>03</b><span><strong>Modify</strong><small>Create or edit project files</small></span><ShieldCheck size={18}/></div>
+            <div className="flow-connector"/>
+            <div className="flow-step"><b>04</b><span><strong>Verify</strong><small>Run approved validation commands</small></span><TerminalSquare size={18}/></div>
+          </div>
         </div>
+        <div className="tool-section-heading"><div><span className="tool-kicker">AVAILABLE IN THIS WORKSPACE</span><h2>Capability modules</h2></div><span className="tool-count">06 MODULES / 04 GROUPS</span></div>
+        <div className="capability-grid">
+          <article className="capability-card capability-featured"><div className="capability-top"><span>01 / WORKSPACE</span><span className="capability-state"><i/> AVAILABLE</span></div><div className="capability-icon"><FolderOpen size={22}/></div><h3>Read & inspect files</h3><p>Read UTF-8 files from the configured project root to understand source code, configuration and documentation.</p><div className="capability-meta"><span>READ ACCESS</span><span>PROJECT ROOT ONLY</span></div></article>
+          <article className="capability-card"><div className="capability-top"><span>02 / WORKSPACE</span><span className="capability-state"><i/> AVAILABLE</span></div><div className="capability-icon"><FolderOpen size={22}/></div><h3>Browse project files</h3><p>List project files while excluding dependency and build folders.</p><div className="capability-meta"><span>FILE DISCOVERY</span><span>FILTERED RESULTS</span></div></article>
+          <article className="capability-card"><div className="capability-top"><span>03 / SEARCH</span><span className="capability-state"><i/> AVAILABLE</span></div><div className="capability-icon"><Activity size={22}/></div><h3>Search source text</h3><p>Find matching text across project files to trace symbols, settings and implementation details.</p><div className="capability-meta"><span>CODE SEARCH</span><span>PROJECT ROOT ONLY</span></div></article>
+          <article className="capability-card capability-restricted"><div className="capability-top"><span>04 / EXECUTION</span><span className="capability-state amber"><i/> RESTRICTED</span></div><div className="capability-icon"><TerminalSquare size={22}/></div><h3>Validation commands</h3><p>Run a fixed allowlist of safe validation commands. Unrestricted shell access is disabled.</p><div className="capability-meta"><span>ALLOWLIST ONLY</span><span>NO OPEN SHELL</span></div></article>
+          <article className="capability-card"><div className="capability-top"><span>05 / WORKSPACE</span><span className="capability-state"><i/> AVAILABLE</span></div><div className="capability-icon"><ShieldCheck size={22}/></div><h3>Scoped file editing</h3><p>Create and edit files inside the configured project folder. Changes stay within the workspace boundary.</p><div className="capability-meta"><span>READ / WRITE</span><span>PROJECT SCOPED</span></div></article>
+          <article className="capability-card capability-browser"><div className="capability-top"><span>06 / RESEARCH</span><span className="capability-state"><i/> AVAILABLE</span></div><div className="capability-icon"><Activity size={22}/></div><h3>Moli web browser</h3><p>Open public websites, read rendered page text, follow links, fill search inputs without submitting forms, and scroll. Private networks are blocked.</p><div className="capability-meta"><span>HEADLESS BROWSER</span><span>PUBLIC WEB ONLY</span></div></article>
+        </div>
+        <div className="tool-security-strip"><ShieldCheck size={18}/><div><b>Boundaries are intentional.</b><span>Workspace file access stays project-scoped, command execution is allowlisted, and browser access blocks private networks.</span></div><span className="security-stamp">NAAZ / POLICY</span></div>
       </section>}
       {page === 'settings' && <section className="panel-page settings-page">
         <div className="panel-heading"><div><div className="eyebrow">PERSONALIZE YOUR AGENT</div><h1>Rules & API key</h1><p>Set instructions Naaz should follow and manage the model key for this local workspace.</p></div></div>
