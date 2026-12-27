@@ -59,6 +59,24 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       return reply;
     }
   });
+  const rateBuckets=new Map<string,{count:number;resetAt:number}>();
+  const defaultRateLimit=Math.max(10,Math.min(1000,Number(process.env.NAAZ_RATE_LIMIT_PER_MINUTE)||120));
+  app.addHook('onRequest',async(request,reply)=>{
+    const remote=request.raw.socket.remoteAddress??'unknown';
+    const loopback=['127.0.0.1','::1','::ffff:127.0.0.1'].includes(remote);
+    const serverToken=process.env.NAAZ_SERVER_TOKEN?.trim();
+    if(!loopback&&(!serverToken||request.headers.authorization!=='Bearer '+serverToken))return reply.code(403).send({error:'Remote API access is disabled or the server token is invalid.'});
+    if(['POST','PUT','PATCH','DELETE'].includes(request.method)&&request.headers['sec-fetch-site']==='cross-site')return reply.code(403).send({error:'Cross-site state-changing requests are blocked.'});
+    if(!request.url.startsWith('/api/'))return;
+    const now=Date.now();const key=remote+' '+request.method+' '+request.url.split('?')[0];
+    let bucket=rateBuckets.get(key);
+    if(!bucket||bucket.resetAt<=now){bucket={count:0,resetAt:now+60000};rateBuckets.set(key,bucket);}
+    bucket.count++;
+    const limit=request.url.startsWith('/api/chat')?Math.max(1,Math.min(60,Number(process.env.NAAZ_CHAT_RATE_LIMIT_PER_MINUTE)||12)):defaultRateLimit;
+    reply.header('x-ratelimit-limit',String(limit)).header('x-ratelimit-remaining',String(Math.max(0,limit-bucket.count))).header('x-ratelimit-reset',String(Math.ceil(bucket.resetAt/1000)));
+    if(bucket.count>limit){reply.header('retry-after',String(Math.max(1,Math.ceil((bucket.resetAt-now)/1000))));return reply.code(429).send({error:'Request rate limit exceeded. Retry after the reset window.'});}
+    if(rateBuckets.size>5000){for(const [entry,value] of rateBuckets)if(value.resetAt<=now)rateBuckets.delete(entry);}
+  });
   app.addHook('onError', async (request, _reply, error) => {
     try {
       request.log.error({ err: error, requestId: request.id, method: request.method, url: request.url }, 'HTTP request lifecycle error');
