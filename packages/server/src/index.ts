@@ -211,8 +211,9 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     if(lm){
       let match=lm.data?.find(item=>item.id?.toLowerCase().includes(requested)||requested.includes((item.id??'').toLowerCase()));
       if(!match){
-        try{let modelKey=parsed.data.modelName;const listing=await runCli(lmsCommand,['ls','--json'],15000);const downloaded=JSON.parse(listing) as Array<{modelKey?:string;displayName?:string;path?:string}>;const found=downloaded.find(item=>[item.modelKey,item.displayName,item.path].some(value=>value?.toLowerCase().includes(requested)));if(found?.modelKey)modelKey=found.modelKey;await runCli(lmsCommand,['load',modelKey,'-y'],180000);}catch{/* Continue to Ollama if LM Studio cannot load this identifier. */}
-        for(let i=0;i<120&&!match;i++){await wait(1000);lm=await probe(lmUrl+'/models');match=lm?.data?.find(item=>item.id?.toLowerCase().includes(requested)||requested.includes((item.id??'').toLowerCase()));}
+        let loadStarted=false;
+        try{let modelKey=parsed.data.modelName;const listing=await runCli(lmsCommand,['ls','--json'],15000);const downloaded=JSON.parse(listing) as Array<{modelKey?:string;displayName?:string;path?:string}>;const found=downloaded.find(item=>[item.modelKey,item.displayName,item.path].some(value=>value?.toLowerCase().includes(requested)));if(found?.modelKey)modelKey=found.modelKey;await runCli(lmsCommand,['load',modelKey,'-y'],180000);loadStarted=true;}catch{/* Continue to Ollama if LM Studio cannot load this identifier. */}
+        if(loadStarted)for(let i=0;i<120&&!match;i++){await wait(1000);lm=await probe(lmUrl+'/models');match=lm?.data?.find(item=>item.id?.toLowerCase().includes(requested)||requested.includes((item.id??'').toLowerCase()));}
       }
       if(match?.id)return persist(lmUrl,match.id,'lm-studio');
     }
