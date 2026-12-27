@@ -574,6 +574,10 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     if(!parsed.success)return reply.code(400).send({error:parsed.error.flatten()});
     try{return await checkpoints.create(parsed.data.files,parsed.data.label);}catch(error){return reply.code(400).send({error:maskSecrets(error instanceof Error?error.message:String(error))});}
   });
+  app.get('/api/checkpoints/:id/preview', async (req,reply) => {
+    const id=(req.params as {id:string}).id;
+    try{return await checkpoints.preview(id);}catch(error){return reply.code(404).send({error:maskSecrets(error instanceof Error?error.message:String(error))});}
+  });
   app.post('/api/checkpoints/:id/restore', async (req,reply) => {
     const id=(req.params as {id:string}).id;
     try{return {ok:true,...await checkpoints.restore(id)};}catch(error){return reply.code(400).send({error:maskSecrets(error instanceof Error?error.message:String(error))});}
