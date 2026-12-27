@@ -11,7 +11,7 @@ Updated: 2026-12-28
 - Model providers: OpenAI-compatible Chat Completions with fallback support and SSE streaming; native Anthropic Messages and Gemini generateContent adapters with SSE streaming and tool-call mapping.
 - OpenAI-compatible SSE token streaming, live chat rendering, model/tool timing events, and provider token-count capture when the provider returns usage metadata.
 - Bounded agent loop with lifecycle events, permission-aware tool dispatch, project-scoped coding tools, bounded contextual memory, and per-tool failure recovery.
-- Up to three concurrent read-only helper agents for independent codebase research tasks. Main-agent file edits remain centralized.
+- Read-only research helpers plus implementation-capable delegated coding agents. Implementation delegates work in isolated workspace copies, exclude common secret files, accept explicit file/directory scopes, detect parent-workspace conflicts, merge only in-scope changes and create durable checkpoints before merging. Delegates cannot recursively delegate; the orchestrator still sequences tasks rather than running a fully parallel multi-agent plan.
 - Automatic durable pre-edit checkpoints before agent write/edit operations; checkpoint create/list/restore controls and before/after change review are available in Runs & events. The UI requires review before rollback, and preview content is secret-masked.
 - Durable SQLite FTS5 memory with create/search/list/update/delete APIs, dashboard management, bounded automatic recall, agent-directed save/search tools, background extraction of explicit durable user facts/preferences, TF-IDF weighted duplicate matching with a small transparent synonym map (not embeddings), extractive historical summarization and bounded automatic compaction. Automatic extraction remains heuristic.
 - API protections: loopback-only by default, bearer-token requirement for remote clients, cross-site state-changing request rejection, and per-route request rate limits.
@@ -31,7 +31,7 @@ Updated: 2026-12-28
 - Multi-user identity, roles, account management and per-user data isolation.
 - Browser E2E tests and model-quality evaluation datasets. No vendor pricing is bundled and no cost is inferred by default.
 - Full interactive browser/computer use: authenticated browser profiles, arbitrary form submission, advanced downloads and browser end-to-end test coverage remain incomplete. Screenshots are available for public Moli pages.
-- Full multi-agent planning/orchestration. Current helper agents are read-only and task-scoped.
+- Full multi-agent planning/orchestration and parallel task scheduling remain incomplete. Scoped implementation delegates are available, but the main agent must assign tasks and coordinate their order.
 - Autonomous self-modification. Daily CI detects regressions, but code changes remain task-driven and must pass verification.
 
 ## Verification
