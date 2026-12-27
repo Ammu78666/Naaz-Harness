@@ -55,6 +55,30 @@ describe('HTTP server',()=>{
   });
 
 
+
+  it('stores, searches, updates and deletes durable memory records',async()=>{
+    const root=mkdtempSync(join(tmpdir(),'naaz-memory-'));
+    try {
+      const app=await buildServer({root,databasePath:':memory:',modelConfig:config});
+      const created=await app.inject({method:'POST',url:'/api/memory',payload:{content:'Naaz project uses SQLite FTS5 for durable project memory.'}});
+      expect(created.statusCode).toBe(200);
+      const id=created.json().id as string;
+      expect(id).toBeTruthy();
+      const listed=await app.inject({method:'GET',url:'/api/memory'});
+      expect(listed.json()).toHaveLength(1);
+      const found=await app.inject({method:'GET',url:'/api/memory?q=SQLite%20memory'});
+      expect(found.statusCode).toBe(200);
+      expect(found.json()[0].id).toBe(id);
+      const updated=await app.inject({method:'PUT',url:'/api/memory/'+id,payload:{content:'Naaz memory record updated for retrieval.'}});
+      expect(updated.statusCode).toBe(200);
+      const removed=await app.inject({method:'DELETE',url:'/api/memory/'+id});
+      expect(removed.statusCode).toBe(200);
+      const after=await app.inject({method:'GET',url:'/api/memory'});
+      expect(after.json()).toHaveLength(0);
+      await app.close();
+    } finally { rmSync(root,{recursive:true,force:true}); }
+  });
+
   it('returns JSON diagnostics for malformed HTTP request bodies',async()=>{
     const app=await buildServer({root:process.cwd(),databasePath:':memory:',modelConfig:config});
     const response=await app.inject({method:'POST',url:'/api/chat',headers:{'content-type':'application/json'},payload:'{invalid'});
