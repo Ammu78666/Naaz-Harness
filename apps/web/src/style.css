@@ -121,3 +121,5 @@ button:focus-visible{outline:2px solid #d6b58b;outline-offset:3px}
 .mcp-env-field span{font:10px 'DM Mono';color:#aeb6c5;overflow-wrap:anywhere}
 .mcp-card .settings-actions{gap:9px}
 .mcp-card .settings-status{font-size:10px;overflow-wrap:anywhere}
+
+.local-model-card .field-help{max-width:620px}.local-model-card .settings-actions{align-items:center}.local-model-card .settings-status{overflow-wrap:anywhere;max-width:100%}
