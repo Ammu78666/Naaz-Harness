@@ -81,5 +81,22 @@ export class DurableCheckpoints {
     for(const [relative,content] of Object.entries(snapshot.files)){const target=await safePath(this.root,relative);if(content==='\\u0000NAAZ_MISSING')await fs.rm(target,{force:true});else{await fs.mkdir(path.dirname(target),{recursive:true});const temp=target+'.naaz-restore-'+randomUUID()+'.tmp';try{await fs.writeFile(temp,content,{encoding:'utf8',flag:'wx'});await fs.rename(temp,target);}catch(error){await fs.rm(temp,{force:true});throw error;}}}
     return {id:snapshot.id,createdAt:snapshot.createdAt,label:snapshot.label,files:Object.keys(snapshot.files)};
   }
+  async preview(id:string):Promise<{id:string;createdAt:string;label:string;files:Array<{path:string;status:'unchanged'|'modified'|'created'|'deleted';before:string;after:string}>}>{
+    if(!/^[0-9a-f-]{36}$/i.test(id))throw new Error('Invalid checkpoint ID.');
+    const file=path.join(this.directory,id+'.json');
+    const snapshot=JSON.parse(await fs.readFile(file,'utf8')) as DurableSnapshot;
+    if(snapshot.id!==id||!snapshot.files||typeof snapshot.files!=='object')throw new Error('Checkpoint data is invalid.');
+    const files=[];
+    for(const [relative,before] of Object.entries(snapshot.files)){
+      const target=await safePath(this.root,relative);
+      let after:string;
+      try{after=await fs.readFile(target,'utf8');}catch(error){if((error as NodeJS.ErrnoException).code==='ENOENT')after='\\\\u0000NAAZ_MISSING';else throw error;}
+      const missing='\\\\u0000NAAZ_MISSING';
+      const wasMissing=before===missing;const isMissing=after===missing;
+      const status=wasMissing?(isMissing?'unchanged':'created'):(isMissing?'deleted':before===after?'unchanged':'modified');
+      files.push({path:relative,status,before:wasMissing?'':before.slice(0,20000),after:isMissing?'':after.slice(0,20000)});
+    }
+    return {id:snapshot.id,createdAt:snapshot.createdAt,label:snapshot.label,files};
+  }
   async remove(id:string):Promise<void>{if(!/^[0-9a-f-]{36}$/i.test(id))throw new Error('Invalid checkpoint ID.');await fs.rm(path.join(this.directory,id+'.json'));}
 }
