@@ -30,6 +30,20 @@ describe('AgentRuntime',()=>{
     }finally{await fs.rm(root,{recursive:true,force:true});}
   });
 
+  it('adds dedicated software-building instructions only in code mode',async()=>{
+    const root=await fs.mkdtemp(path.join(os.tmpdir(),'naaz-code-mode-'));
+    let observed:Array<{role:string;content:string}>=[];
+    const adapter={complete:async(input:{messages:Array<{role:string;content:string}>})=>{observed=input.messages;return {content:'Build plan ready.',toolCalls:[],finishReason:'stop'};}};
+    const runtime=new AgentRuntime(adapter as never,{root,permissionMode:'read-only',maxSteps:2});
+    await runtime.run('Build a website from scratch',{mode:'code'});
+    expect(observed.some(message=>message.role==='system'&&message.content.includes('CODE MODE')&&message.content.includes('desktop application')&&message.content.includes('do not so'))).toBe(true);
+    observed=[];
+    await runtime.run('Explain what a website is',{mode:'chat'});
+    expect(observed.some(message=>message.role==='system'&&message.content.includes('CODE MODE'))).toBe(false);
+    await runtime.dispose();
+    await fs.rm(root,{recursive:true,force:true});
+  });
+
   it('adds bounded retrieved context as a separate system message',async()=>{
     const root=await fs.mkdtemp(path.join(os.tmpdir(),'naaz-context-'));
     let observed:Array<{role:string;content:string}>=[];
