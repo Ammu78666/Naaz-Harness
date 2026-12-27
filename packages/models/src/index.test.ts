@@ -62,6 +62,26 @@ describe('model adapter configuration',()=>{
     await expect(adapter.complete({messages:[{role:'user',content:'hello'}]})).rejects.toThrow('Model returned invalid JSON (HTTP 200)');
   });
 
+
+  it('streams OpenAI-compatible text deltas and reconstructs tool calls',async()=>{
+    const chunks=[
+      'data: '+JSON.stringify({choices:[{delta:{content:'Live '}}]})+'\\n\\n',
+      'data: '+JSON.stringify({choices:[{delta:{content:'answer',tool_calls:[{index:0,id:'call-1',function:{name:'read_file',arguments:'{"path":'}}]}}]})+'\\n\\n',
+      'data: '+JSON.stringify({choices:[{delta:{tool_calls:[{index:0,function:{arguments:'"README.md"}'}}]},finish_reason:'tool_calls'}]})+'\\n\\n',
+      'data: '+JSON.stringify({choices:[],usage:{prompt_tokens:10,completion_tokens:3,total_tokens:13}})+'\\n\\n',
+      'data: [DONE]\\n\\n'
+    ].join('');
+    const fetchMock=vi.fn().mockResolvedValue(new Response(chunks,{status:200,headers:{'content-type':'text/event-stream'}}));
+    vi.stubGlobal('fetch',fetchMock);
+    const adapter=createModelAdapter({provider:'openai-compatible',baseUrl:'https://example.com/v1',model:'example/model',timeoutMs:1000});
+    const deltas:string[]=[];
+    const reply=await adapter.complete({messages:[{role:'user',content:'stream'}],onTextDelta:delta=>deltas.push(delta)});
+    expect(deltas).toEqual(['Live ','answer']);
+    expect(reply.content).toBe('Live answer');
+    expect(reply.toolCalls).toEqual([{id:'call-1',name:'read_file',arguments:'{"path":"README.md"}'}]);
+    expect(reply.usage?.totalTokens).toBe(13);
+  });
+
   it('uses the native Anthropic Messages API and maps tool-use blocks',async()=>{
     const fetchMock=vi.fn().mockResolvedValue(new Response(JSON.stringify({content:[{type:'text',text:'Working'},{type:'tool_use',id:'tool-1',name:'read_file',input:{path:'README.md'}}],stop_reason:'tool_use',usage:{input_tokens:11,output_tokens:7}}),{status:200}));
     vi.stubGlobal('fetch',fetchMock);
