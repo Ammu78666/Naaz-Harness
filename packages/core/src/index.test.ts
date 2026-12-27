@@ -10,7 +10,7 @@ describe('AgentRuntime',()=>{
     const seen:string[]=[];runtime.on('event',e=>seen.push(e.type));
     const result=await runtime.run('Say hello');
     expect(result.status).toBe('completed');
-    expect(seen).toEqual(['run.started','assistant.message','run.completed']);
+    expect(seen).toEqual(['run.started','model.requested','model.completed','assistant.message','run.completed']);
     await runtime.dispose();
   });
   it('adds bounded retrieved context as a separate system message',async()=>{
