@@ -18,7 +18,7 @@ try{
  await check('durable checkpoint restores modified files and removes newly-created files',async()=>{await fs.writeFile(path.join(root,'before.txt'),'before');const store=new DurableCheckpoints(root);const cp=await store.create(['before.txt','after.txt']);await fs.writeFile(path.join(root,'before.txt'),'changed');await fs.writeFile(path.join(root,'after.txt'),'new');await new DurableCheckpoints(root).restore(cp.id);assert.equal(await fs.readFile(path.join(root,'before.txt'),'utf8'),'before');await assert.rejects(fs.readFile(path.join(root,'after.txt'),'utf8'));});
  await check('agent emits model lifecycle events within its step budget',async()=>{const runtime=new AgentRuntime({complete:async()=>({content:'Evaluation passed.',toolCalls:[],finishReason:'stop'})},{root,permissionMode:'read-only',maxSteps:1});const events=[];runtime.on('event',event=>events.push(event.type));const result=await runtime.run('Return a short evaluation response.');assert.equal(result.status,'completed');assert.ok(events.includes('model.requested'));assert.ok(events.includes('model.completed'));await runtime.dispose();});
 }finally{await fs.rm(root,{recursive:true,force:true});}
-for(const result of results)process.stdout.write((result.ok?'PASS ':'FAIL ')+result.name+(result.error?' — '+result.error:'')+'\n');
+for(const result of results)process.stdout.write((result.ok?'PASS ':result.skipped?'SKIP ':'FAIL ')+result.name+(result.error?' — '+result.error:'')+'\n');
 const failed=results.filter(result=>!result.ok&&!result.skipped).length;
 const skipped=results.filter(result=>result.skipped).length;
 process.stdout.write((results.length-failed-skipped)+'/'+(results.length-skipped)+' runnable deterministic evaluations passed; '+skipped+' skipped.');
