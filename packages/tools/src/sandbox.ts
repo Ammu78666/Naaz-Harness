@@ -109,7 +109,7 @@ export class DockerSandbox {
       const dockerArgs=buildPreviewDockerArgs(workspace,{...parsed,port},container,network);
       await run(dockerArgs,30000);
       const published=await run(['port',container,String(port)+'/tcp']);
-      const match=published.stdout.match(/127\\.0\\.0\\.1:(\\d+)/);
+      const match=published.stdout.match(/127\.0\.0\.1:(\d+)/);
       if(!match)throw new Error('Docker did not publish the preview port on loopback.');
       const hostPort=Number(match[1]);
       const url='http://127.0.0.1:'+hostPort;
