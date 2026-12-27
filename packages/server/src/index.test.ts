@@ -79,6 +79,29 @@ describe('HTTP server',()=>{
     } finally { rmSync(root,{recursive:true,force:true}); }
   });
 
+
+  it('creates, lists and restores durable workspace checkpoints through the API',async()=>{
+    const root=mkdtempSync(join(tmpdir(),'naaz-checkpoint-api-'));
+    try{
+      writeFileSync(join(root,'sample.txt'),'original','utf8');
+      const app=await buildServer({root,databasePath:':memory:',modelConfig:config});
+      const created=await app.inject({method:'POST',url:'/api/checkpoints',payload:{files:['sample.txt','created-later.txt'],label:'Before edit'}});
+      expect(created.statusCode).toBe(200);
+      const id=created.json().id as string;
+      writeFileSync(join(root,'sample.txt'),'modified','utf8');
+      writeFileSync(join(root,'created-later.txt'),'new file','utf8');
+      const listed=await app.inject({method:'GET',url:'/api/checkpoints'});
+      expect(listed.json()[0].id).toBe(id);
+      const restored=await app.inject({method:'POST',url:'/api/checkpoints/'+id+'/restore'});
+      expect(restored.statusCode).toBe(200);
+      expect(readFileSync(join(root,'sample.txt'),'utf8')).toBe('original');
+      expect(()=>readFileSync(join(root,'created-later.txt'),'utf8')).toThrow();
+      const removed=await app.inject({method:'DELETE',url:'/api/checkpoints/'+id});
+      expect(removed.statusCode).toBe(200);
+      await app.close();
+    }finally{rmSync(root,{recursive:true,force:true});}
+  });
+
   it('returns JSON diagnostics for malformed HTTP request bodies',async()=>{
     const app=await buildServer({root:process.cwd(),databasePath:':memory:',modelConfig:config});
     const response=await app.inject({method:'POST',url:'/api/chat',headers:{'content-type':'application/json'},payload:'{invalid'});
