@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {buildServer} from './index.js';
-import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const config={provider:'openai-compatible',baseUrl:'http://127.0.0.1:1/v1',model:'test'};
