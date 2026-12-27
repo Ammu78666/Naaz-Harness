@@ -3,7 +3,7 @@ import { z } from 'zod';
 export type ChatMessage = { role: 'system'|'user'|'assistant'|'tool'; content: string; name?: string; tool_call_id?: string; tool_calls?: Array<{id:string;type:'function';function:{name:string;arguments:string}}> };
 export type ToolSpec = { name: string; description: string; parameters: Record<string, unknown> };
 export type ToolCall = { id: string; name: string; arguments: string };
-export type ModelReply = { content: string; toolCalls: ToolCall[]; finishReason: string };
+export type ModelReply = { content: string; toolCalls: ToolCall[]; finishReason: string; usage?: {inputTokens?:number;outputTokens?:number;totalTokens?:number} };
 export interface ModelAdapter { complete(input: { messages: ChatMessage[]; tools?: ToolSpec[]; signal?: AbortSignal }): Promise<ModelReply>; }
 export const ModelConfigSchema = z.object({
   provider:z.enum(['openai-compatible','ollama','anthropic','gemini']),
@@ -56,7 +56,7 @@ export class OpenAICompatibleAdapter implements ModelAdapter {
     },this.config.timeoutMs,input.signal);
     const choices=data.choices as Array<{message?:{content?:string|null;tool_calls?:unknown};finish_reason?:string}>|undefined;
     const choice=choices?.[0];if(!choice?.message)throw new Error('Model response contained no chat message.');
-    return {content:choice.message.content??'',toolCalls:parseOpenAIToolCalls(choice.message.tool_calls),finishReason:choice.finish_reason??'stop'};
+    const usage=data.usage as {prompt_tokens?:number;completion_tokens?:number;total_tokens?:number}|undefined;\n    return {content:choice.message.content??'',toolCalls:parseOpenAIToolCalls(choice.message.tool_calls),finishReason:choice.finish_reason??'stop',...(usage?{usage:{inputTokens:usage.prompt_tokens,outputTokens:usage.completion_tokens,totalTokens:usage.total_tokens}}:{})};
   }
 }
 
@@ -72,7 +72,7 @@ export class AnthropicAdapter implements ModelAdapter {
     const blocks=data.content as Array<{type?:string;text?:string;id?:string;name?:string;input?:unknown}>|undefined;
     const content=(blocks??[]).filter(b=>b.type==='text').map(b=>b.text??'').join('');
     const toolCalls=(blocks??[]).filter(b=>b.type==='tool_use'&&b.id&&b.name).map(b=>({id:b.id!,name:b.name!,arguments:JSON.stringify(b.input??{})}));
-    return {content,toolCalls,finishReason:String(data.stop_reason??'stop')};
+    const usage=data.usage as {input_tokens?:number;output_tokens?:number}|undefined;\n    return {content,toolCalls,finishReason:String(data.stop_reason??'stop'),...(usage?{usage:{inputTokens:usage.input_tokens,outputTokens:usage.output_tokens,totalTokens:(usage.input_tokens??0)+(usage.output_tokens??0)}}:{})};
   }
 }
 
@@ -88,7 +88,7 @@ export class GeminiAdapter implements ModelAdapter {
     const parts=candidates?.[0]?.content?.parts??[];
     const content=parts.map(p=>p.text??'').filter(Boolean).join('');
     const toolCalls=parts.flatMap((p,index)=>p.functionCall?.name?[{id:'gemini-'+index+'-'+Date.now(),name:p.functionCall.name,arguments:JSON.stringify(p.functionCall.args??{})}]:[]);
-    return {content,toolCalls,finishReason:candidates?.[0]?.finishReason??'stop'};
+    const usage=data.usageMetadata as {promptTokenCount?:number;candidatesTokenCount?:number;totalTokenCount?:number}|undefined;\n    return {content,toolCalls,finishReason:candidates?.[0]?.finishReason??'stop',...(usage?{usage:{inputTokens:usage.promptTokenCount,outputTokens:usage.candidatesTokenCount,totalTokens:usage.totalTokenCount}}:{})};
   }
 }
 
