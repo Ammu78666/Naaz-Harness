@@ -30,6 +30,25 @@ describe('HTTP server',()=>{
     }finally{if(previousInput===undefined)delete process.env.NAAZ_INPUT_PRICE_PER_1M_USD;else process.env.NAAZ_INPUT_PRICE_PER_1M_USD=previousInput;if(previousOutput===undefined)delete process.env.NAAZ_OUTPUT_PRICE_PER_1M_USD;else process.env.NAAZ_OUTPUT_PRICE_PER_1M_USD=previousOutput;rmSync(root,{recursive:true,force:true});}
   });
 
+
+  it('persists lifecycle webhook registrations across server restarts and supports updates and deletion',async()=>{
+    const root=mkdtempSync(join(tmpdir(),'naaz-lifecycle-'));const databasePath=join(root,'naaz.sqlite');
+    try{
+      const app=await buildServer({root,databasePath,modelConfig:config});
+      const created=await app.inject({method:'POST',url:'/api/lifecycle-hooks',payload:{name:'Audit sink',stage:'afterRun',url:'https://hooks.example.com/naaz',enabled:true}});
+      expect(created.statusCode).toBe(201);const id=created.json().id as string;expect(id).toBeTruthy();
+      expect((await app.inject({method:'GET',url:'/api/lifecycle-hooks'})).json()).toHaveLength(1);
+      const updated=await app.inject({method:'PUT',url:'/api/lifecycle-hooks/'+id,payload:{name:'Audit sink v2',stage:'onError',url:'https://hooks.example.com/naaz-v2',enabled:false}});
+      expect(updated.statusCode).toBe(200);expect(updated.json()).toMatchObject({name:'Audit sink v2',stage:'onError',enabled:false});
+      await app.close();
+      const restarted=await buildServer({root,databasePath,modelConfig:config});
+      const persisted=await restarted.inject({method:'GET',url:'/api/lifecycle-hooks'});expect(persisted.json()).toHaveLength(1);expect(persisted.json()[0]).toMatchObject({id,name:'Audit sink v2',stage:'onError',enabled:0});
+      expect((await restarted.inject({method:'DELETE',url:'/api/lifecycle-hooks/'+id})).statusCode).toBe(200);
+      expect((await restarted.inject({method:'GET',url:'/api/lifecycle-hooks'})).json()).toHaveLength(0);
+      await restarted.close();
+    }finally{rmSync(root,{recursive:true,force:true});}
+  });
+
   it('persists workspace rules, applies them to runtime settings, and never returns the API key',async()=>{
     const root=mkdtempSync(join(tmpdir(),'naaz-settings-'));
     try {
