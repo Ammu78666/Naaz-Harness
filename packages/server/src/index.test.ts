@@ -102,6 +102,24 @@ describe('HTTP server',()=>{
     }finally{rmSync(root,{recursive:true,force:true});}
   });
 
+
+  it('rate-limits chat requests and rejects cross-site writes',async()=>{
+    const previous=process.env.NAAZ_CHAT_RATE_LIMIT_PER_MINUTE;
+    process.env.NAAZ_CHAT_RATE_LIMIT_PER_MINUTE='1';
+    const root=mkdtempSync(join(tmpdir(),'naaz-rate-limit-'));
+    try{
+      const app=await buildServer({root,databasePath:':memory:',modelConfig:config});
+      const first=await app.inject({method:'POST',url:'/api/chat',payload:{message:'first request'}});
+      expect(first.statusCode).toBe(503);
+      const second=await app.inject({method:'POST',url:'/api/chat',payload:{message:'second request'}});
+      expect(second.statusCode).toBe(429);
+      expect(second.headers['retry-after']).toBeTruthy();
+      const csrf=await app.inject({method:'POST',url:'/api/memory',headers:{'sec-fetch-site':'cross-site'},payload:{content:'should be blocked'}});
+      expect(csrf.statusCode).toBe(403);
+      await app.close();
+    }finally{if(previous===undefined)delete process.env.NAAZ_CHAT_RATE_LIMIT_PER_MINUTE;else process.env.NAAZ_CHAT_RATE_LIMIT_PER_MINUTE=previous;rmSync(root,{recursive:true,force:true});}
+  });
+
   it('returns JSON diagnostics for malformed HTTP request bodies',async()=>{
     const app=await buildServer({root:process.cwd(),databasePath:':memory:',modelConfig:config});
     const response=await app.inject({method:'POST',url:'/api/chat',headers:{'content-type':'application/json'},payload:'{invalid'});
