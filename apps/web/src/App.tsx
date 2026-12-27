@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Bot, PanelLeft, Plus, Send, ShieldCheck, TerminalSquare, ChevronRight, Activity, FolderOpen, RefreshCw, Settings, KeyRound, Save, Upload } from 'lucide-react';
+import { Bot, PanelLeft, Plus, Send, ShieldCheck, TerminalSquare, ChevronRight, Activity, FolderOpen, RefreshCw, Settings, KeyRound, Save, Upload, Cpu, Power } from 'lucide-react';
 
 type Message = { role: 'user' | 'assistant'; content: string };
 type Page = 'chat' | 'tools' | 'runs' | 'settings' | 'skills' | 'plugins';
@@ -46,6 +46,7 @@ export default function App() {
   const [rules, setRules] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [hasApiKey, setHasApiKey] = useState(false);
+  const [modelMode,setModelMode]=useState<'cloud'|'local'>('cloud'); const [localModelName,setLocalModelName]=useState('qwen3-4b-instruct-2507-heretic-Q4_K_M'); const [localModelStatus,setLocalModelStatus]=useState(''); const [connectingLocalModel,setConnectingLocalModel]=useState(false);
   const [settingsStatus, setSettingsStatus] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
   const [skills,setSkills]=useState<Skill[]>([]); const [skillsLoading,setSkillsLoading]=useState(false); const [skillName,setSkillName]=useState(''); const [skillContent,setSkillContent]=useState(''); const [skillStatus,setSkillStatus]=useState(''); const [plugins,setPlugins]=useState<Plugin[]>([]);
@@ -63,14 +64,15 @@ export default function App() {
   }
 
   async function loadSettings() {
-    try { const data = await readJson<{rules:string;hasApiKey:boolean}>(await fetch('/api/settings')); setRules(data.rules); setHasApiKey(data.hasApiKey); }
+    try { const data = await readJson<{rules:string;hasApiKey:boolean;modelMode?:'cloud'|'local';modelName?:string}>(await fetch('/api/settings')); setRules(data.rules); setHasApiKey(data.hasApiKey); setModelMode(data.modelMode??'cloud'); if(data.modelName)setLocalModelName(data.modelName); }
     catch { setSettingsStatus('Could not load settings.'); }
   }
 
+  async function connectLocalModel(){setConnectingLocalModel(true);setLocalModelStatus('Starting local runtime and loading model…');try{const r=await fetch('/api/local-model/connect',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({modelName:localModelName.trim()})});const d=await readJson<{error?:string;modelName?:string;modelRuntime?:string}>(r);if(!r.ok)throw new Error(d.error??'Could not connect local model.');setModelMode('local');setLocalModelName(d.modelName??localModelName);setLocalModelStatus('Connected to '+(d.modelRuntime==='lm-studio'?'LM Studio':'Ollama')+'. New Naaz chats will use this local model.');await loadSettings();}catch(e){setLocalModelStatus(e instanceof Error?e.message:'Could not connect local model.');}finally{setConnectingLocalModel(false);}}
   async function saveSettings() {
     setSavingSettings(true); setSettingsStatus('');
     try {
-      const response = await fetch('/api/settings', { method:'PUT', headers:{'content-type':'application/json'}, body:JSON.stringify({rules, ...(apiKey.trim() ? {apiKey:apiKey.trim()} : {})}) });
+      const response = await fetch('/api/settings', { method:'PUT', headers:{'content-type':'application/json'}, body:JSON.stringify({rules,modelMode, ...(apiKey.trim() ? {apiKey:apiKey.trim()} : {})}) });
       const data = await readJson<{error?:string;hasApiKey?:boolean}>(response);
       if (!response.ok) throw new Error(data.error ?? 'Could not save settings.');
       setHasApiKey(Boolean(data.hasApiKey)); setApiKey(''); setSettingsStatus('Settings saved. New agent runs will follow these rules.');
@@ -263,6 +265,15 @@ export default function App() {
             <small className="field-help">The key is stored only in your local .naaz/settings.json file and is never sent back to the browser.</small>
           </article>
         </div>
+          <article className="settings-card local-model-card">
+            <div className="settings-card-title"><Cpu size={19}/><div><h2>Local model</h2><p>Start the local model runtime and connect Naaz automatically. Supports LM Studio and Ollama on this computer.</p></div></div>
+            <div className="key-state"><span className={modelMode==='local'?'key-dot connected':'key-dot'}/>{modelMode==='local'?'Local model active':'No local model selected'}</div>
+            <label htmlFor="local-model-name">Installed model identifier</label>
+            <input id="local-model-name" className="settings-input" value={localModelName} onChange={e=>setLocalModelName(e.target.value)} placeholder="qwen3-4b-instruct-2507-heretic-Q4_K_M"/>
+            <small className="field-help">Naaz checks LM Studio and Ollama, starts the available local server, loads the matching model, and switches chat to its local API. The model must already be imported into one of those runtimes.</small>
+            <div className="settings-actions"><button className="save-settings" onClick={()=>void connectLocalModel()} disabled={connectingLocalModel||!localModelName.trim()}><Power size={15}/>{connectingLocalModel?'Starting & connecting…':'Start & connect local model'}</button>{modelMode==='local'&&<button className="refresh-button" onClick={()=>{setModelMode('cloud');setSettingsStatus('Cloud mode selected. Save settings to apply it.');}}>Use cloud model</button>}</div>
+            {localModelStatus&&<p className="settings-status" role="status">{localModelStatus}</p>}
+          </article>
         <div className="settings-actions"><button className="save-settings" onClick={() => void saveSettings()} disabled={savingSettings}><Save size={16}/>{savingSettings ? 'Saving...' : 'Save settings'}</button>{settingsStatus && <span className="settings-status" role="status">{settingsStatus}</span>}</div>
       </section>}
       {page === 'skills' && <section className="panel-page"><div className="panel-heading"><div><div className="eyebrow">AGENT KNOWLEDGE</div><h1>Skills library</h1><p>Install reusable Markdown playbooks. Naaz loads them into every relevant agent run.</p></div><div className="settings-actions"><button className="refresh-button" onClick={()=>void loadSkills()} disabled={skillsLoading}><RefreshCw size={15}/>{skillsLoading?'Loading...':'Refresh skills'}</button><label className="save-settings" htmlFor="skill-upload"><Upload size={15}/> Upload skill</label><input id="skill-upload" type="file" accept=".md,text/markdown" style={{display:'none'}} onChange={e=>{const file=e.target.files?.[0];void uploadSkill(file);e.currentTarget.value='';}}/></div></div><div className="skills-layout"><article className="settings-card"><h2>Install a skill</h2><label htmlFor="skill-name">Skill name</label><input id="skill-name" className="settings-input" value={skillName} onChange={e=>setSkillName(e.target.value)} placeholder="react-performance"/><label htmlFor="skill-content" style={{marginTop:14}}>Instructions (Markdown)</label><textarea id="skill-content" className="settings-textarea" value={skillContent} onChange={e=>setSkillContent(e.target.value)} rows={10} placeholder="# React performance&#10;&#10;When working on React apps..."/><div className="settings-actions"><button className="save-settings" disabled={!skillName.trim()||skillContent.trim().length<20} onClick={()=>void saveSkill()}><Save size={16}/> Install skill</button>{skillStatus&&<span className="settings-status">{skillStatus}</span>}</div></article><div className="skill-list"><h2>Installed skills · {skills.length}</h2>{skillsLoading?<p className="muted">Loading installed skills…</p>:skills.length===0?<p className="muted">No skills installed yet.</p>:skills.map(x=><article className="skill-card" key={x.name}><div><b>{x.name}</b><p>{x.content.slice(0,160)}…</p></div><button className="refresh-button" onClick={()=>void deleteSkill(x.name)}>Remove</button></article>)}</div></div><p className="field-help">Naaz is instructed to research official docs and save reusable Markdown skills when it discovers a genuine knowledge gap. Skills are guidance, not executable code.</p></section>}
