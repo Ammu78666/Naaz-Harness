@@ -1,6 +1,9 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createServer, isIP } from 'node:net';
 import { chromium, type Browser, type Page } from 'playwright-core';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { safePath } from '@naaz/safety';
 
 const MAX_TEXT = 20000;
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -43,6 +46,7 @@ async function reservePort(): Promise<number> {
 }
 
 export class MoliBrowser {
+  constructor(readonly root:string='.'){}
   private process: ChildProcess | undefined;
   private browser: Browser | undefined;
   private page: Page | undefined;
@@ -148,6 +152,21 @@ export class MoliBrowser {
     return { url: page.url(), filled: true, submitted: false };
   }
 
+  async download(input:{selector:string;path:string}) {
+    if(!input.selector.trim()||input.selector.length>500)throw new Error('A CSS selector of at most 500 characters is required.');
+    if(!input.path.trim()||input.path.length>500)throw new Error('A project-relative download path is required.');
+    const page=await this.currentPage();
+    const target=await safePath(this.root,input.path);
+    await fs.mkdir(path.dirname(target),{recursive:true});
+    try{await fs.access(target);throw new Error('The download target already exists; choose a new path.');}catch(error){if(error instanceof Error&&error.message.includes('already exists'))throw error;}
+    const locator=page.locator(input.selector).first();
+    const [download]=await Promise.all([page.waitForEvent('download',{timeout:30000}),locator.click({timeout:15000})]);
+    validateBrowserUrl(download.url());
+    await download.saveAs(target);
+    const stat=await fs.stat(target);
+    if(stat.size>25*1024*1024){await fs.rm(target,{force:true});throw new Error('Downloaded file exceeds the 25 MB limit and was removed.');}
+    return {path:input.path,filename:download.suggestedFilename(),bytes:stat.size,downloaded:true};
+  }
   async submitForm(input:{formSelector:string;fields:Record<string,string>;submitSelector?:string}) {
     if(!input.formSelector.trim()||input.formSelector.length>500)throw new Error('A CSS form selector of at most 500 characters is required.');
     const entries=Object.entries(input.fields);if(!entries.length||entries.length>20)throw new Error('Provide between 1 and 20 form fields.');
