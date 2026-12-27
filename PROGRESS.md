@@ -7,7 +7,7 @@ Updated: 2026-12-26
 - Safety primitives: project path containment with symlink checks, secret masking, permission decisions, and in-memory checkpoints.
 - Project tools: bounded file read/list/search, atomic file writes, unique exact-match edits, a restricted command runner, and Moli-powered public web browsing.
 - OpenAI-compatible Chat Completions adapter with request timeout and model fallback support.
-- Bounded agent loop with lifecycle events, permission-aware tool dispatch, and project-scoped coding tools.
+- Bounded agent loop with lifecycle events, permission-aware tool dispatch, project-scoped coding tools, bounded contextual memory, and per-tool failure recovery so one failed tool does not abort the whole run.
 - Web chat can now create/edit files inside the configured project root in `auto-inside-project` mode.
 - Web agent can run only fixed validation commands: typecheck, tests, build, Git diff checks, and version checks. Arbitrary shell commands are not exposed. It can use Moli over CDP/Playwright for public page navigation, rendered text extraction, ordinary link following, search-field filling without form submission, and scrolling.
 - Fastify health/session/event/chat endpoints, SQLite event/session storage, and basic FTS5 memory endpoints.
