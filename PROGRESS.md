@@ -7,7 +7,7 @@ Updated: 2026-12-28
 - Bundled, project-distributed skills are loaded alongside user-installed local skills; user-installed skills override bundled versions with the same name.
 - pnpm workspace, strict TypeScript configuration and project documentation.
 - Safety primitives: project path containment with symlink checks, secret masking, permission decisions, in-memory checkpoints, and durable on-disk checkpoints with restore.
-- Project tools: bounded file read/list/search, atomic file writes, unique exact-match edits, a restricted command runner, and Moli-powered public web browsing.
+- Project tools: bounded file read/list/search, atomic file writes, unique exact-match edits, and Moli-powered public web browsing. Code mode now has Docker-backed project command execution with no host shell, default-disabled networking, CPU/memory/process/time limits, and a separate dependency installer (network enabled only for installs; package lifecycle scripts disabled; Python source builds disabled).
 - Model providers: OpenAI-compatible Chat Completions with fallback support and SSE streaming; native Anthropic Messages and Gemini generateContent adapters with SSE streaming and tool-call mapping.
 - OpenAI-compatible SSE token streaming, live chat rendering, model/tool timing events, and provider token-count capture when the provider returns usage metadata.
 - Bounded agent loop with lifecycle events, permission-aware tool dispatch, project-scoped coding tools, bounded contextual memory, and per-tool failure recovery.
@@ -25,12 +25,12 @@ Updated: 2026-12-28
 - Deterministic safety/runtime evaluation runner available through `pnpm eval`, and wired into CI on Ubuntu and Windows.
 
 ## Not implemented
-- Full coding-agent execution environment: arbitrary terminal commands, package installation, live local preview, desktop app execution, hardware access and ML training are not yet exposed by the web agent. Code mode improves task guidance but does not remove these runtime restrictions.
+- Full coding-agent experience remains in progress: Docker-backed project commands and dependency installation are implemented, but persistent live preview management/proxying, full desktop app execution and ML training/inference workflows are not yet implemented. The Docker sandbox requires a local Docker daemon; it is not a hosted remote execution service.
 - Automatic memory summarization and intelligent compaction; current automatic extraction is cue-based and duplicate detection uses lexical similarity, not embeddings.
 - Interactive provider OAuth flows and a vendor-maintained provider pricing catalogue. Cost estimation still requires explicitly configured rates.
 - Multi-user identity, roles, account management and per-user data isolation.
 - Browser E2E tests and model-quality evaluation datasets. No vendor pricing is bundled and no cost is inferred by default.
-- Full interactive browser/computer use: authenticated browser profiles, arbitrary form submission and advanced downloads. Screenshots are available for public Moli pages, but authenticated/computer-control workflows are not implemented.
+- Full interactive browser/computer use: authenticated browser profiles, arbitrary form submission, advanced downloads and browser end-to-end test coverage remain incomplete. Screenshots are available for public Moli pages.
 - Full multi-agent planning/orchestration. Current helper agents are read-only and task-scoped.
 - Autonomous self-modification. Daily CI detects regressions, but code changes remain task-driven and must pass verification.
 
