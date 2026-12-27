@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync, readdirSync, unlinkSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import { AgentRuntime } from '@naaz/core';
 import { createModelAdapter, ModelConfigSchema, parseFallbackModels } from '@naaz/models';
 import { maskSecrets } from '@naaz/safety';
@@ -22,7 +22,7 @@ function openDatabase(filename: string) {
 const ChatSchema = z.object({ message: z.string().min(1).max(20000), sessionId: z.string().uuid().optional() });
 const MemorySchema = z.object({ content: z.string().min(1).max(10000) });
 const SettingsSchema = z.object({ rules: z.string().max(30000).default(''), apiKey: z.string().max(1000).optional(), modelMode: z.enum(['cloud','local']).optional(), modelBaseUrl: z.string().url().optional(), modelName: z.string().min(1).max(300).optional(), modelRuntime: z.enum(['lm-studio','ollama']).optional() });
-const LocalModelConnectSchema = z.object({ modelName: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{1,299}$/).default('qwen3-4b-instruct-2507-heretic-Q4_K_M') });
+const LocalModelConnectSchema = z.object({ modelName: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{1,299}$/).default('qwen3-4b-instruct-2507-heretic-Q4_K_M'), modelPath: z.string().trim().max(2048).optional() });
 const SkillSchema = z.object({ name: z.string().regex(/^[a-z0-9][a-z0-9-]{1,48}$/), content: z.string().min(20).max(20000) });
 type StoredSettings = { rules: string; apiKey?: string; modelMode?: 'cloud'|'local'; modelBaseUrl?: string; modelName?: string; modelRuntime?: 'lm-studio'|'ollama' };
 
@@ -178,59 +178,128 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     const remoteAddress=req.raw.socket.remoteAddress;
     if(remoteAddress && !['127.0.0.1','::1','::ffff:127.0.0.1'].includes(remoteAddress))return reply.code(403).send({error:'Local model controls are available only from this computer.'});
     const parsed = LocalModelConnectSchema.safeParse(req.body ?? {});
-    if (!parsed.success) return reply.code(400).send({ error: 'Enter a valid local model identifier (letters, numbers, dots, underscores, slashes, colons or hyphens).' });
+    if (!parsed.success) return reply.code(400).send({ error: 'Enter a valid local model identifier and optional GGUF file path.' });
     const requested = parsed.data.modelName.toLowerCase();
+    const normalized = (value:string) => value.toLowerCase().replace(/\.gguf$/i,'').replace(/[^a-z0-9]/g,'');
+    const wanted = normalized(requested);
+    const diagnostics:string[]=[];
     const wait = (ms:number) => new Promise(resolve => setTimeout(resolve, ms));
     const runCli = (command:string,args:string[],timeoutMs:number) => new Promise<string>((resolve,reject) => {
       const child = spawn(command,args,{shell:process.platform === 'win32' && !command.includes('\\'),windowsHide:true,stdio:['ignore','pipe','pipe']});
       let stdout=''; let stderr=''; let settled=false;
       const finish=(error?:Error)=>{if(settled)return;settled=true;clearTimeout(timer);error?reject(error):resolve(stdout);};
-      const timer=setTimeout(()=>{child.kill();finish(new Error(command+' timed out.'));},timeoutMs);
-      child.stdout?.on('data',chunk=>{stdout+=String(chunk);});
-      child.stderr?.on('data',chunk=>{stderr+=String(chunk);});
-      child.once('error',error=>finish(error));
-      child.once('close',code=>code===0?finish():finish(new Error(stderr.trim().slice(-500)||command+' exited with code '+code)));
+      const timer=setTimeout(()=>{child.kill();finish(new Error(command+' timed out after '+Math.round(timeoutMs/1000)+' seconds.'));},timeoutMs);
+      child.stdout?.on('data',chunk=>{stdout+=String(chunk);if(stdout.length>2_000_000){child.kill();finish(new Error(command+' produced excessive output.'));}});
+      child.stderr?.on('data',chunk=>{stderr+=String(chunk);if(stderr.length>10000)stderr=stderr.slice(-10000);});
+      child.once('error',error=>finish(new Error(command+': '+error.message)));
+      child.once('close',code=>code===0?finish():finish(new Error(stderr.trim().slice(-1200)||stdout.trim().slice(-500)||command+' exited with code '+code)));
     });
-    const probe=async(url:string)=>{try{const response=await fetch(url,{signal:AbortSignal.timeout(1800)});if(!response.ok)return null;return await response.json() as {data?:Array<{id?:string}>;models?:Array<{name?:string}>};}catch{return null;}};
+    const probe=async(url:string)=>{try{const response=await fetch(url,{signal:AbortSignal.timeout(2500)});if(!response.ok)return null;return await response.json() as {data?:Array<{id?:string}>;models?:Array<{name?:string}>};}catch{return null;}};
     const persist=async(baseUrl:string,modelName:string,modelRuntime:'lm-studio'|'ollama')=>{
       settings={...settings,modelMode:'local',modelBaseUrl:baseUrl,modelName,modelRuntime};
       writeFileSync(settingsPath,JSON.stringify(settings,null,2),{encoding:'utf8',mode:0o600});
       try{chmodSync(settingsPath,0o600);}catch{/* Windows does not expose POSIX file modes. */}
       await runtime.dispose();runtime=createRuntime();attachEvents(runtime);attachMcpTools(runtime);
-      return {ok:true,connected:true,modelName,modelRuntime,baseUrl};
+      return {ok:true,connected:true,modelName,modelRuntime,baseUrl,diagnostics};
     };
     const home=process.env.USERPROFILE??process.env.HOME??'';
     const lmsCandidates=[resolve(home,'.lmstudio','bin',process.platform==='win32'?'lms.exe':'lms'),resolve(home,'.cache','lm-studio','bin',process.platform==='win32'?'lms.exe':'lms')];
     const lmsCommand=lmsCandidates.find(candidate=>existsSync(candidate))??'lms';
+    const modelDirs=[resolve(home,'Downloads'),resolve(home,'Desktop'),resolve(home,'Documents'),resolve(home,'.lmstudio','models'),resolve(home,'models'),resolve(home,'AI'),resolve(home,'LLM')];
+    const findModelFile=()=>{
+      if(parsed.data.modelPath){
+        const supplied=resolve(parsed.data.modelPath);
+        if(!supplied.toLowerCase().endsWith('.gguf'))throw new Error('The supplied model path must point to a .gguf file.');
+        if(!existsSync(supplied))throw new Error('The supplied GGUF file does not exist: '+supplied);
+        return supplied;
+      }
+      const visited=new Set<string>();let inspected=0;
+      const scan=(directory:string,depth:number):string|undefined=>{
+        if(depth<0||visited.has(directory)||inspected>12000||!existsSync(directory))return;
+        visited.add(directory);
+        let entries;try{entries=readdirSync(directory,{withFileTypes:true});}catch{return;}
+        for(const entry of entries){
+          inspected++;
+          if(inspected>12000)return;
+          const full=resolve(directory,entry.name);
+          if(entry.isFile()&&entry.name.toLowerCase().endsWith('.gguf')){
+            const candidate=normalized(entry.name);
+            if(candidate===wanted||(wanted.length>12&&candidate.includes(wanted)))return full;
+            const tokens=wanted.match(/[a-z0-9]{2,}/g)??[];
+            if(tokens.length>=3&&tokens.every(token=>candidate.includes(token)))return full;
+          }
+          if(entry.isDirectory()&&!entry.isSymbolicLink()&&!['node_modules','.git','AppData','$Recycle.Bin','System Volume Information'].includes(entry.name)){
+            const found=scan(full,depth-1);if(found)return found;
+          }
+        }
+      };
+      for(const directory of modelDirs){const found=scan(directory,5);if(found)return found;}
+      return undefined;
+    };
+    const findLmsEntry=(output:string)=>{
+      try{
+        const parsedOutput=JSON.parse(output) as unknown;
+        const items=Array.isArray(parsedOutput)?parsedOutput:(parsedOutput&&typeof parsedOutput==='object'?((parsedOutput as {models?:unknown[];data?:unknown[];items?:unknown[]}).models??(parsedOutput as {data?:unknown[]}).data??(parsedOutput as {items?:unknown[]}).items??[]):[]);
+        const found=items.find(item=>{
+          if(!item||typeof item!=='object')return false;
+          const record=item as Record<string,unknown>;
+          const values=[record.modelKey,record.displayName,record.path,record.key,record.name].filter((v):v is string=>typeof v==='string');
+          return values.some(value=>normalized(value).includes(wanted)||wanted.includes(normalized(value)));
+        }) as Record<string,unknown>|undefined;
+        if(found)return String(found.modelKey??found.key??found.path??found.name??'');
+      }catch{/* Older CLI output is handled by the plain-text fallback. */}
+      return '';
+    };
     const lmUrl='http://127.0.0.1:1234/v1';
     let lm=await probe(lmUrl+'/models');
     if(!lm){
-      try{await runCli(lmsCommand,['server','start','--port','1234'],20000);}catch{/* Try the running server and other local runtimes below. */}
+      try{await runCli(lmsCommand,['server','start','--port','1234'],25000);}catch(error){diagnostics.push('LM Studio server start: '+(error instanceof Error?error.message:String(error)));}
       for(let i=0;i<20&&!lm;i++){await wait(1000);lm=await probe(lmUrl+'/models');}
     }
     if(lm){
-      let match=lm.data?.find(item=>item.id?.toLowerCase().includes(requested)||requested.includes((item.id??'').toLowerCase()));
+      let match=lm.data?.find(item=>item.id&&(normalized(item.id).includes(wanted)||wanted.includes(normalized(item.id))));
       if(!match){
-        let loadStarted=false;
-        try{let modelKey=parsed.data.modelName;const listing=await runCli(lmsCommand,['ls','--json'],15000);const downloaded=JSON.parse(listing) as Array<{modelKey?:string;displayName?:string;path?:string}>;const found=downloaded.find(item=>[item.modelKey,item.displayName,item.path].some(value=>value?.toLowerCase().includes(requested)));if(found?.modelKey)modelKey=found.modelKey;await runCli(lmsCommand,['load',modelKey,'-y'],180000);loadStarted=true;}catch{/* Continue to Ollama if LM Studio cannot load this identifier. */}
-        if(loadStarted)for(let i=0;i<120&&!match;i++){await wait(1000);lm=await probe(lmUrl+'/models');match=lm?.data?.find(item=>item.id?.toLowerCase().includes(requested)||requested.includes((item.id??'').toLowerCase()));}
+        let modelFile:string|undefined;
+        try{modelFile=findModelFile();}catch(error){diagnostics.push(error instanceof Error?error.message:String(error));}
+        if(modelFile){
+          try{
+            const repoName='naaz/'+parsed.data.modelName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,64);
+            await runCli(lmsCommand,['import',modelFile,'--user-repo',repoName,'--copy','-y'],180000);
+            diagnostics.push('Imported GGUF into LM Studio: '+basename(modelFile));
+          }catch(error){diagnostics.push('LM Studio GGUF import: '+(error instanceof Error?error.message:String(error)));}
+        } else diagnostics.push('No matching GGUF file was found in Downloads, Desktop, Documents, .lmstudio/models, models, AI or LLM. You can enter its full path in Settings.');
+        try{
+          const listing=await runCli(lmsCommand,['ls','--json'],20000);
+          let modelKey=findLmsEntry(listing);
+          if(!modelKey){
+            const plain=await runCli(lmsCommand,['ls'],20000);
+            if(normalized(plain).includes(wanted))modelKey=parsed.data.modelName;
+          }
+          if(!modelKey&&modelFile)modelKey='naaz/'+parsed.data.modelName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,64)+'/'+basename(modelFile);
+          if(modelKey){
+            await runCli(lmsCommand,['load',modelKey,'-y'],240000);
+            for(let i=0;i<120&&!match;i++){await wait(1000);lm=await probe(lmUrl+'/models');match=lm?.data?.find(item=>item.id&&(normalized(item.id).includes(wanted)||wanted.includes(normalized(item.id))));}
+            if(!match){const loaded=await probe(lmUrl+'/models');match=loaded?.data?.[0];}
+          }else diagnostics.push('LM Studio did not list the requested model after import.');
+        }catch(error){diagnostics.push('LM Studio model load: '+(error instanceof Error?error.message:String(error)));}
       }
       if(match?.id)return persist(lmUrl,match.id,'lm-studio');
-    }
+    }else diagnostics.push('LM Studio API did not become available at 127.0.0.1:1234.');
     let ollama=await probe('http://127.0.0.1:11434/api/tags');
     if(!ollama){
-      try{const child=spawn('ollama',['serve'],{detached:true,stdio:'ignore',windowsHide:true,shell:process.platform==='win32'});child.unref();}catch{/* Ollama may already be running as a service. */}
+      try{const child=spawn('ollama',['serve'],{detached:true,stdio:'ignore',windowsHide:true,shell:process.platform==='win32'});child.unref();}catch(error){diagnostics.push('Ollama start: '+(error instanceof Error?error.message:String(error)));}
       for(let i=0;i<15&&!ollama;i++){await wait(1000);ollama=await probe('http://127.0.0.1:11434/api/tags');}
     }
-    const ollamaMatch=ollama?.models?.find(item=>item.name?.toLowerCase().includes(requested)||requested.includes((item.name??'').toLowerCase()));
+    const ollamaMatch=ollama?.models?.find(item=>item.name&&(normalized(item.name).includes(wanted)||wanted.includes(normalized(item.name))));
     if(ollamaMatch?.name){
       try{
-        const loaded=await fetch('http://127.0.0.1:11434/api/generate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({model:ollamaMatch.name,prompt:' ',stream:false,keep_alive:'10m',options:{num_predict:1}}),signal:AbortSignal.timeout(180000)});
-        if(!loaded.ok)throw new Error((await loaded.text()).slice(0,300));
+        const loaded=await fetch('http://127.0.0.1:11434/api/generate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({model:ollamaMatch.name,prompt:' ',stream:false,keep_alive:'10m',options:{num_predict:1}}),signal:AbortSignal.timeout(240000)});
+        if(!loaded.ok)throw new Error((await loaded.text()).slice(0,500));
         return await persist('http://127.0.0.1:11434/v1',ollamaMatch.name,'ollama');
-      }catch(error){return reply.code(502).send({error:'Ollama found '+ollamaMatch.name+' but could not load it: '+(error instanceof Error?error.message:String(error))});}
-    }
-    return reply.code(503).send({error:'Could not start and connect the requested local model. Naaz checked LM Studio (lms CLI and 127.0.0.1:1234) and Ollama (127.0.0.1:11434), but the model was not found or loaded. Import the GGUF into LM Studio or Ollama, then retry. Requested model: '+parsed.data.modelName});
+      }catch(error){diagnostics.push('Ollama model load: '+(error instanceof Error?error.message:String(error)));}
+    }else if(ollama)diagnostics.push('Ollama is running, but the requested model is not imported there.');
+    else diagnostics.push('Ollama API did not become available at 127.0.0.1:11434.');
+    return reply.code(503).send({error:'Naaz could not connect the requested local model. '+diagnostics.join(' | '),diagnostics,requestedModel:parsed.data.modelName});
   });
 
   app.get('/api/skills', async () => listSkills());
