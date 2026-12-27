@@ -119,7 +119,7 @@ export class AnthropicAdapter implements ModelAdapter {
     if(input.onTextDelta){
       let content='';let stopReason='stop';let inputTokens:number|undefined;let outputTokens:number|undefined;
       const calls=new Map<number,{id:string;name:string;arguments:string}>();
-      await requestEventStream(this.config.baseUrl.replace(/\\/$/,'')+'/v1/messages',{
+      await requestEventStream(this.config.baseUrl.replace(/\/$/,'')+'/v1/messages',{
         method:'POST',headers:{'content-type':'application/json','x-api-key':this.config.apiKey??'','anthropic-version':'2023-06-01'},
         body:JSON.stringify({model:this.config.model,max_tokens:8192,stream:true,...(normalized.system?{system:normalized.system}:{}),messages,...(tools.length?{tools}:{})})
       },this.config.timeoutMs,input.signal,event=>{
@@ -153,7 +153,7 @@ export class GeminiAdapter implements ModelAdapter {
     if(input.onTextDelta){
       let content='';let finishReason='stop';let inputTokens:number|undefined;let outputTokens:number|undefined;let totalTokens:number|undefined;
       const calls=new Map<string,ToolCall>();
-      const streamUrl=this.config.baseUrl.replace(/\\/$/,'')+'/models/'+encodeURIComponent(this.config.model)+':streamGenerateContent?alt=sse'+(this.config.apiKey?'&key='+encodeURIComponent(this.config.apiKey):'');
+      const streamUrl=this.config.baseUrl.replace(/\/$/,'')+'/models/'+encodeURIComponent(this.config.model)+':streamGenerateContent?alt=sse'+(this.config.apiKey?'&key='+encodeURIComponent(this.config.apiKey):'');
       await requestEventStream(streamUrl,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...(normalized.system?{systemInstruction:{parts:[{text:normalized.system}]}}:{}),contents,...(tools?{tools}:{})})},this.config.timeoutMs,input.signal,event=>{
         const candidates=event.candidates as Array<{content?:{parts?:Array<{text?:string;functionCall?:{name?:string;args?:unknown}}>};finishReason?:string}>|undefined;
         const parts=candidates?.[0]?.content?.parts??[];
