@@ -63,7 +63,8 @@ export class DurableCheckpoints {
     if(!files.length||files.length>200)throw new Error('A checkpoint must include between 1 and 200 files.');
     await this.ensure();
     const snapshot:DurableSnapshot={id:randomUUID(),createdAt:new Date().toISOString(),label:label.slice(0,120),files:{}};
-    for(const file of [...new Set(files)]){const target=await safePath(this.root,file);try{snapshot.files[file]=await fs.readFile(target,'utf8');}catch(error){if((error as NodeJS.ErrnoException).code==='ENOENT')snapshot.files[file]='\\u0000NAAZ_MISSING';else throw error;}}
+    let totalBytes=0;
+    for(const file of [...new Set(files)]){const target=await safePath(this.root,file);try{const content=await fs.readFile(target,'utf8');const bytes=Buffer.byteLength(content,'utf8');if(bytes>2*1024*1024||totalBytes+bytes>10*1024*1024)throw new Error('Checkpoint size limit exceeded (2 MB per file, 10 MB total).');totalBytes+=bytes;snapshot.files[file]=content;}catch(error){if((error as NodeJS.ErrnoException).code==='ENOENT')snapshot.files[file]='\\u0000NAAZ_MISSING';else throw error;}}
     const destination=path.join(this.directory,snapshot.id+'.json');
     await fs.writeFile(destination,JSON.stringify(snapshot),{encoding:'utf8',flag:'wx',mode:0o600});
     return {id:snapshot.id,createdAt:snapshot.createdAt,files:Object.keys(snapshot.files),label:snapshot.label};
