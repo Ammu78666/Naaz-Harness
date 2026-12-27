@@ -256,3 +256,14 @@ footer{width:min(920px,calc(100% - 48px));margin-bottom:20px}
 .checkpoint-diff-grid small{display:block;color:var(--muted,#999);margin-bottom:6px}
 .checkpoint-diff-grid pre{max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;background:#152231;border:1px solid var(--border,#3c4b5c);border-radius:5px;font-size:12px}
 @media(max-width:760px){.checkpoint-diff-grid{grid-template-columns:minmax(0,1fr)}}
+
+
+/* Chat / Code mode selector */
+.composer{flex-wrap:wrap}
+.composer-mode{display:flex;align-items:center;gap:5px;flex:0 0 100%;min-width:0}
+.composer-mode button{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto;height:29px;min-height:29px;flex:0 0 auto;padding:4px 10px;border:1px solid #40515b;border-radius:5px;background:#1a2934;color:#aab7b5;font:11px/1 var(--display);box-shadow:none}
+.composer-mode button:hover:not(:disabled){transform:none;filter:none;border-color:var(--crt);color:var(--crt)}
+.composer-mode button.mode-active{border-color:var(--crt);background:rgba(51,255,0,.1);color:var(--crt)}
+.composer-mode span{margin-left:auto;color:#81908f;font:9px var(--mono)}
+.composer-code{border-color:#648b68}
+@media(max-width:600px){.composer-mode span{display:none}.hint{flex-direction:column}}
