@@ -6,6 +6,7 @@ import Database from 'better-sqlite3';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
+import https from 'node:https';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync, readdirSync, unlinkSync } from 'node:fs';
@@ -270,10 +271,18 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
   const dispatchLifecycleWebhook = async (urlValue:string,payload:unknown) => {
     const url=new URL(urlValue);
     if(url.protocol!=='https:'||url.username||url.password)throw new Error('Lifecycle webhooks must use credential-free HTTPS URLs.');
-    const addresses=await lookup(url.hostname,{all:true,verbatim:true});
+    const hostname=url.hostname.replace(/^\\[|\\]$/g,'');
+    const addresses=await lookup(hostname,{all:true,verbatim:true});
     if(!addresses.length||addresses.some(item=>!isPublicAddress(item.address)))throw new Error('Lifecycle webhook host resolves to a non-public address.');
-    const response=await fetch(url,{method:'POST',headers:{'content-type':'application/json','user-agent':'Naaz-Harness-Lifecycle/1.0'},body:JSON.stringify(payload),redirect:'error',signal:AbortSignal.timeout(5000)});
-    if(!response.ok)throw new Error('Lifecycle webhook returned HTTP '+response.status+'.');
+    const pinned=addresses[0]!;
+    await new Promise<void>((resolveRequest,rejectRequest)=>{
+      const request=https.request({hostname:pinned.address,family:pinned.family,port:url.port?Number(url.port):443,path:url.pathname+url.search,method:'POST',headers:{'content-type':'application/json','content-length':Buffer.byteLength(JSON.stringify(payload)),'user-agent':'Naaz-Harness-Lifecycle/1.0','host':url.host},...(isIP(hostname)===0?{servername:hostname}:{})},response=>{
+        response.resume();response.once('end',()=>{const status=response.statusCode??0;if(status>=200&&status<300)resolveRequest();else rejectRequest(new Error('Lifecycle webhook returned HTTP '+status+'.'));});
+      });
+      request.setTimeout(5000,()=>request.destroy(new Error('Lifecycle webhook timed out.')));
+      request.once('error',rejectRequest);
+      request.end(JSON.stringify(payload));
+    });
   };
   function attachPersistentLifecycleHooks(instance: AgentRuntime): void {
     const hooks=db.prepare('SELECT id,name,stage,url FROM lifecycle_hooks WHERE enabled=1').all() as Array<{id:string;name:string;stage:typeof lifecycleStages[number];url:string}>;
