@@ -21,7 +21,7 @@ export function parseFallbackModels(value?: string): string[] {
 }
 
 function normalizeMessages(messages:ChatMessage[]) {
-  const system=messages.filter(m=>m.role==='system').map(m=>m.content).join('\\n\\n');
+  const system=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n\n');
   const converted=messages.filter(m=>m.role!=='system').map(m=>({role:m.role==='assistant'?'assistant':'user',content:m.content}));
   return {system,converted};
 }
@@ -56,7 +56,8 @@ export class OpenAICompatibleAdapter implements ModelAdapter {
     },this.config.timeoutMs,input.signal);
     const choices=data.choices as Array<{message?:{content?:string|null;tool_calls?:unknown};finish_reason?:string}>|undefined;
     const choice=choices?.[0];if(!choice?.message)throw new Error('Model response contained no chat message.');
-    const usage=data.usage as {prompt_tokens?:number;completion_tokens?:number;total_tokens?:number}|undefined;\n    return {content:choice.message.content??'',toolCalls:parseOpenAIToolCalls(choice.message.tool_calls),finishReason:choice.finish_reason??'stop',...(usage?{usage:{inputTokens:usage.prompt_tokens,outputTokens:usage.completion_tokens,totalTokens:usage.total_tokens}}:{})};
+    const usage=data.usage as {prompt_tokens?:number;completion_tokens?:number;total_tokens?:number}|undefined;
+    return {content:choice.message.content??'',toolCalls:parseOpenAIToolCalls(choice.message.tool_calls),finishReason:choice.finish_reason??'stop',...(usage?{usage:{inputTokens:usage.prompt_tokens,outputTokens:usage.completion_tokens,totalTokens:usage.total_tokens}}:{})};
   }
 }
 
@@ -72,7 +73,8 @@ export class AnthropicAdapter implements ModelAdapter {
     const blocks=data.content as Array<{type?:string;text?:string;id?:string;name?:string;input?:unknown}>|undefined;
     const content=(blocks??[]).filter(b=>b.type==='text').map(b=>b.text??'').join('');
     const toolCalls=(blocks??[]).filter(b=>b.type==='tool_use'&&b.id&&b.name).map(b=>({id:b.id!,name:b.name!,arguments:JSON.stringify(b.input??{})}));
-    const usage=data.usage as {input_tokens?:number;output_tokens?:number}|undefined;\n    return {content,toolCalls,finishReason:String(data.stop_reason??'stop'),...(usage?{usage:{inputTokens:usage.input_tokens,outputTokens:usage.output_tokens,totalTokens:(usage.input_tokens??0)+(usage.output_tokens??0)}}:{})};
+    const usage=data.usage as {input_tokens?:number;output_tokens?:number}|undefined;
+    return {content,toolCalls,finishReason:String(data.stop_reason??'stop'),...(usage?{usage:{inputTokens:usage.input_tokens,outputTokens:usage.output_tokens,totalTokens:(usage.input_tokens??0)+(usage.output_tokens??0)}}:{})};
   }
 }
 
@@ -88,7 +90,8 @@ export class GeminiAdapter implements ModelAdapter {
     const parts=candidates?.[0]?.content?.parts??[];
     const content=parts.map(p=>p.text??'').filter(Boolean).join('');
     const toolCalls=parts.flatMap((p,index)=>p.functionCall?.name?[{id:'gemini-'+index+'-'+Date.now(),name:p.functionCall.name,arguments:JSON.stringify(p.functionCall.args??{})}]:[]);
-    const usage=data.usageMetadata as {promptTokenCount?:number;candidatesTokenCount?:number;totalTokenCount?:number}|undefined;\n    return {content,toolCalls,finishReason:candidates?.[0]?.finishReason??'stop',...(usage?{usage:{inputTokens:usage.promptTokenCount,outputTokens:usage.candidatesTokenCount,totalTokens:usage.totalTokenCount}}:{})};
+    const usage=data.usageMetadata as {promptTokenCount?:number;candidatesTokenCount?:number;totalTokenCount?:number}|undefined;
+    return {content,toolCalls,finishReason:candidates?.[0]?.finishReason??'stop',...(usage?{usage:{inputTokens:usage.promptTokenCount,outputTokens:usage.candidatesTokenCount,totalTokens:usage.totalTokenCount}}:{})};
   }
 }
 
