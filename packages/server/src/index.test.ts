@@ -65,6 +65,22 @@ describe('HTTP server',()=>{
     await app.close();
   });
 
+  it('rejects local model paths that are not GGUF files',async()=>{
+    const app=await buildServer({root:process.cwd(),databasePath:':memory:',modelConfig:config});
+    const response=await app.inject({method:'POST',url:'/api/local-model/connect',payload:{modelName:'qwen3-4b-instruct-2507-heretic-Q4_K_M',modelPath:'C:/Models/model.bin'}});
+    expect(response.statusCode).toBe(400);
+    expect(response.json().error).toContain('.gguf');
+    await app.close();
+  });
+
+  it('reports a missing GGUF file path before starting a runtime',async()=>{
+    const app=await buildServer({root:process.cwd(),databasePath:':memory:',modelConfig:config});
+    const response=await app.inject({method:'POST',url:'/api/local-model/connect',payload:{modelName:'qwen3-4b-instruct-2507-heretic-Q4_K_M',modelPath:'C:/Naaz/nonexistent-model.gguf'}});
+    expect(response.statusCode).toBe(400);
+    expect(response.json().error).toContain('does not exist');
+    await app.close();
+  });
+
   it('rejects unsafe local model identifiers without launching a process',async()=>{
     const app=await buildServer({root:process.cwd(),databasePath:':memory:',modelConfig:config});
     const response=await app.inject({method:'POST',url:'/api/local-model/connect',payload:{modelName:'../../run-command'}});
