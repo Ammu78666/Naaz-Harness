@@ -24,6 +24,7 @@ const EXECUTABLES: Record<SandboxCommand['runtime'], Set<string>> = {
 
 export function buildSandboxDockerArgs(root: string, input: SandboxCommand, name: string): string[] {
   const parsed = SandboxCommandSchema.parse(input);
+  if (root.includes(',')) throw new Error('Workspace paths containing commas cannot be mounted safely by Docker.');
   const executable = parsed.command.replace(/\\\\/g, '/').split('/').at(-1) ?? '';
   if (!EXECUTABLES[parsed.runtime].has(executable)) throw new Error('Command executable is not available in the selected sandbox runtime.');
   if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,60}$/.test(name)) throw new Error('Invalid sandbox container name.');
