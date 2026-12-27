@@ -65,11 +65,11 @@ describe('model adapter configuration',()=>{
 
   it('streams OpenAI-compatible text deltas and reconstructs tool calls',async()=>{
     const chunks=[
-      'data: '+JSON.stringify({choices:[{delta:{content:'Live '}}]})+'\\n\\n',
-      'data: '+JSON.stringify({choices:[{delta:{content:'answer',tool_calls:[{index:0,id:'call-1',function:{name:'read_file',arguments:'{"path":'}}]}}]})+'\\n\\n',
-      'data: '+JSON.stringify({choices:[{delta:{tool_calls:[{index:0,function:{arguments:'"README.md"}'}}]},finish_reason:'tool_calls'}]})+'\\n\\n',
-      'data: '+JSON.stringify({choices:[],usage:{prompt_tokens:10,completion_tokens:3,total_tokens:13}})+'\\n\\n',
-      'data: [DONE]\\n\\n'
+      'data: '+JSON.stringify({choices:[{delta:{content:'Live '}}]})+'\n\n',
+      'data: '+JSON.stringify({choices:[{delta:{content:'answer',tool_calls:[{index:0,id:'call-1',function:{name:'read_file',arguments:'{"path":'}}]}}]})+'\n\n',
+      'data: '+JSON.stringify({choices:[{delta:{tool_calls:[{index:0,function:{arguments:'"README.md"}'}}]},finish_reason:'tool_calls'}]})+'\n\n',
+      'data: '+JSON.stringify({choices:[],usage:{prompt_tokens:10,completion_tokens:3,total_tokens:13}})+'\n\n',
+      'data: [DONE]\n\n'
     ].join('');
     const fetchMock=vi.fn().mockResolvedValue(new Response(chunks,{status:200,headers:{'content-type':'text/event-stream'}}));
     vi.stubGlobal('fetch',fetchMock);
