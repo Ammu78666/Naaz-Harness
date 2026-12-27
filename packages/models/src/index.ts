@@ -3,7 +3,7 @@ import { z } from 'zod';
 export type ChatMessage = { role: 'system'|'user'|'assistant'|'tool'; content: string; name?: string; tool_call_id?: string; tool_calls?: Array<{id:string;type:'function';function:{name:string;arguments:string}}> };
 export type ToolSpec = { name: string; description: string; parameters: Record<string, unknown> };
 export type ToolCall = { id: string; name: string; arguments: string };
-export type ModelReply = { content: string; toolCalls: ToolCall[]; finishReason: string; usage?: {inputTokens?:number;outputTokens?:number;totalTokens?:number} };
+export type ModelReply = { content: string; toolCalls: ToolCall[]; finishReason: string; usage?: {inputTokens?:number|undefined;outputTokens?:number|undefined;totalTokens?:number|undefined} };
 export interface ModelAdapter { complete(input: { messages: ChatMessage[]; tools?: ToolSpec[]; signal?: AbortSignal }): Promise<ModelReply>; }
 export const ModelConfigSchema = z.object({
   provider:z.enum(['openai-compatible','ollama','anthropic','gemini']),
