@@ -101,7 +101,7 @@ pnpm test
 pnpm build
 ```
 
-Run `pnpm eval` for deterministic safety/runtime smoke checks. See docs/ARCHITECTURE.md, docs/SECURITY.md, evals/README.md, and PROGRESS.md.
+Run `pnpm eval` for deterministic safety/runtime smoke checks. Run `pnpm eval:model` for optional live coding smoke trials against your configured provider (may incur API costs). See docs/ARCHITECTURE.md, docs/SECURITY.md, evals/README.md, and PROGRESS.md.
 
 ## Skills and integrations
 
