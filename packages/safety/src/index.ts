@@ -58,7 +58,7 @@ type DurableSnapshot={id:string;createdAt:string;label:string;files:Record<strin
 export class DurableCheckpoints {
   private readonly directory:string;
   constructor(readonly root:string){this.directory=path.resolve(root,'.naaz','checkpoints');}
-  private async ensure(){await fs.mkdir(this.directory,{recursive:true});}
+  private async ensure(){await safePath(this.root,path.relative(this.root,this.directory));await fs.mkdir(this.directory,{recursive:true});}
   async create(files:string[],label='Workspace checkpoint'):Promise<DurableCheckpointInfo>{
     if(!files.length||files.length>200)throw new Error('A checkpoint must include between 1 and 200 files.');
     await this.ensure();
