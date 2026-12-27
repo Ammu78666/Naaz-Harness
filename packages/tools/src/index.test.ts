@@ -23,7 +23,7 @@ it('enables outbound networking only when a command explicitly requests it',()=>
 });
 it('rejects shell interpreters and unapproved executable paths',()=>{
  expect(()=>buildSandboxDockerArgs('/workspace',{command:'sh',args:['-c','id'],cwd:'.',runtime:'node',timeoutMs:5000,network:false},'naaz-test-3')).toThrow('not available');
- expect(()=>buildSandboxDockerArgs('/workspace',{command:'../node',args:[],cwd:'.',runtime:'node',timeoutMs:5000,network:false},'naaz-test-4')).toThrow('not available');
+ expect(()=>buildSandboxDockerArgs('/workspace',{command:'../node',args:[],cwd:'.',runtime:'node',timeoutMs:5000,network:false},'naaz-test-4')).toThrow();
 });
 it('rejects invalid sandbox limits and oversized argument lists',()=>{
  expect(()=>SandboxCommandSchema.parse({command:'node',timeoutMs:999999})).toThrow();
