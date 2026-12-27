@@ -35,7 +35,7 @@ export function buildSandboxDockerArgs(root: string, input: SandboxCommand, name
     '--mount',`type=bind,source=${root},target=/workspace`,
     '--workdir',`/workspace/${parsed.cwd === '.' ? '' : parsed.cwd}`,
     '--user','1000:1000',
-    '--env','CI=1','--env','HOME=/tmp',
+    '--env','CI=1','--env','HOME=/tmp','--env','PYTHONPATH=/workspace/.naaz/python-packages',
     '--network',parsed.network?'bridge':'none',
     IMAGES[parsed.runtime],parsed.command,...parsed.args
   ];
@@ -71,10 +71,10 @@ export class DockerSandbox {
   async installDependencies(input:{manager:'npm'|'pnpm'|'yarn'|'pip';runtime?:'node'|'python';cwd?:string;timeoutMs?:number}) {
     const runtime = input.runtime ?? (input.manager === 'pip' ? 'python' : 'node');
     if ((input.manager === 'pip') !== (runtime === 'python')) throw new Error('pip requires the Python runtime; npm, pnpm and yarn require Node.');
-    const command = input.manager === 'pip' ? 'pip' : input.manager;
+    const command = input.manager === 'pip' ? 'pip' : input.manager === 'npm' ? 'npm' : 'corepack';
     const args = input.manager === 'npm' ? ['install','--no-audit','--no-fund'] :
-      input.manager === 'pnpm' ? ['install','--no-frozen-lockfile'] :
-      input.manager === 'yarn' ? ['install'] : ['install','--disable-pip-version-check'];
+      input.manager === 'pnpm' ? ['pnpm','install','--no-frozen-lockfile'] :
+      input.manager === 'yarn' ? ['yarn','install'] : ['install','--disable-pip-version-check','--target','.naaz/python-packages','-r','requirements.txt'];
     return this.run({command,args,cwd:input.cwd??'.',runtime,network:true,timeoutMs:input.timeoutMs??300000});
   }
 }
