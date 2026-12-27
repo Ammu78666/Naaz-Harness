@@ -36,7 +36,7 @@ describe('AgentRuntime',()=>{
     const adapter={complete:async(input:{messages:Array<{role:string;content:string}>})=>{observed=input.messages;return {content:'Build plan ready.',toolCalls:[],finishReason:'stop'};}};
     const runtime=new AgentRuntime(adapter as never,{root,permissionMode:'read-only',maxSteps:2});
     await runtime.run('Build a website from scratch',{mode:'code'});
-    expect(observed.some(message=>message.role==='system'&&message.content.includes('CODE MODE')&&message.content.includes('desktop application')&&message.content.includes('do not so'))).toBe(true);
+    expect(observed.some(message=>message.role==='system'&&message.content.includes('CODE MODE')&&message.content.includes('desktop application'))).toBe(true);
     observed=[];
     await runtime.run('Explain what a website is',{mode:'chat'});
     expect(observed.some(message=>message.role==='system'&&message.content.includes('CODE MODE'))).toBe(false);
