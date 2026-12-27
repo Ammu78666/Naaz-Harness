@@ -65,6 +65,14 @@ describe('HTTP server',()=>{
     await app.close();
   });
 
+  it('rejects unsafe local model identifiers without launching a process',async()=>{
+    const app=await buildServer({root:process.cwd(),databasePath:':memory:',modelConfig:config});
+    const response=await app.inject({method:'POST',url:'/api/local-model/connect',payload:{modelName:'../../run-command'}});
+    expect(response.statusCode).toBe(400);
+    expect(response.json().error).toContain('valid local model identifier');
+    await app.close();
+  });
+
   it('returns a structured JSON error when chat has no model API key',async()=>{
     const root=mkdtempSync(join(tmpdir(),'naaz-chat-no-key-'));
     try {
