@@ -271,7 +271,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
   const dispatchLifecycleWebhook = async (urlValue:string,payload:unknown) => {
     const url=new URL(urlValue);
     if(url.protocol!=='https:'||url.username||url.password)throw new Error('Lifecycle webhooks must use credential-free HTTPS URLs.');
-    const hostname=url.hostname.replace(/^\\[|\\]$/g,'');
+    const hostname=url.hostname.startsWith('[')&&url.hostname.endsWith(']')?url.hostname.slice(1,-1):url.hostname;
     const addresses=await lookup(hostname,{all:true,verbatim:true});
     if(!addresses.length||addresses.some(item=>!isPublicAddress(item.address)))throw new Error('Lifecycle webhook host resolves to a non-public address.');
     const pinned=addresses[0]!;
