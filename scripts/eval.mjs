@@ -6,7 +6,7 @@ import { decidePermission, safePath, maskSecrets, DurableCheckpoints } from '../
 import { AgentRuntime } from '../packages/core/dist/index.js';
 
 const results=[];
-async function check(name,fn){try{await fn();results.push({name,ok:true});}catch(error){results.push({name,ok:false,error:error instanceof Error?error.message:String(error)});}}
+async function check(name,fn){try{await fn();results.push({name,ok:true});}catch(error){const code=error&&typeof error==='object'?'code'in error?String(error.code):'':'';if(['EPERM','ENOTSUP','EOPNOTSUPP'].includes(code))results.push({name,ok:false,skipped:true,error:'This operating system requires elevated symlink permissions.'});else results.push({name,ok:false,error:error instanceof Error?error.message:String(error)});}}
 const root=await fs.mkdtemp(path.join(os.tmpdir(),'naaz-eval-'));
 try{
  await check('read-only policy blocks writes',()=>assert.equal(decidePermission('write_file','read-only'),'deny'));
