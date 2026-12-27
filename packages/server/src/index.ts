@@ -24,7 +24,7 @@ function openDatabase(filename: string) {
   db.exec('CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,title TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,session_id TEXT NOT NULL,type TEXT NOT NULL,payload TEXT NOT NULL,created_at TEXT NOT NULL,FOREIGN KEY(session_id) REFERENCES sessions(id));CREATE VIRTUAL TABLE IF NOT EXISTS memory_fts USING fts5(id UNINDEXED,content,created_at UNINDEXED);CREATE TABLE IF NOT EXISTS lifecycle_hooks(id TEXT PRIMARY KEY,name TEXT NOT NULL,stage TEXT NOT NULL,url TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);');
   return db;
 }
-const ChatSchema = z.object({ message: z.string().min(1).max(20000), sessionId: z.string().uuid().optional() });
+const ChatSchema = z.object({ message: z.string().min(1).max(20000), sessionId: z.string().uuid().optional(), mode: z.enum(['chat','code']).default('chat') });
 const MemorySchema = z.object({ content: z.string().min(1).max(10000) });
 const SettingsSchema = z.object({ rules: z.string().max(30000).default(''), apiKey: z.string().max(1000).optional(), modelMode: z.enum(['cloud','local']).optional(), modelBaseUrl: z.string().url().optional(), modelName: z.string().min(1).max(300).optional(), modelRuntime: z.enum(['lm-studio','ollama']).optional() });
 const LocalModelConnectSchema = z.object({ modelName: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{1,299}$/).default('qwen3-4b-instruct-2507-heretic-Q4_K_M'), modelPath: z.string().trim().max(2048).optional() });
@@ -91,7 +91,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
   const db = openDatabase(opts.databasePath ?? '.naaz/naaz.sqlite');
   const settingsPath = resolve(root, '.naaz/settings.json');
   const skillsPath = resolve(root, '.naaz/skills'); mkdirSync(skillsPath, { recursive: true });
-  const listSkills = () => readdirSync(skillsPath, { withFileTypes: true }).filter(e => e.isFile() && e.name.endsWith('.md')).map(e => ({ name: e.name.slice(0,-3), content: readFileSync(resolve(skillsPath,e.name),'utf8') }));
+  const listSkills = () => { const bundledPath=resolve(root,'skills'); const custom=readdirSync(skillsPath,{withFileTypes:true}).filter(e=>e.isFile()&&e.name.endsWith('.md')).map(e=>({name:e.name.slice(0,-3),content:readFileSync(resolve(skillsPath,e.name),'utf8')})); const bundled=existsSync(bundledPath)?readdirSync(bundledPath,{withFileTypes:true}).filter(e=>e.isFile()&&e.name.endsWith('.md')).map(e=>({name:e.name.slice(0,-3),content:readFileSync(resolve(bundledPath,e.name),'utf8')})):[]; const byName=new Map(bundled.map(skill=>[skill.name,skill])); for(const skill of custom)byName.set(skill.name,skill); return [...byName.values()]; };
   async function installGithubSkill(args: unknown) {
     const input = z.object({ repo: z.string().min(3).max(500), skill_path: z.string().max(500).optional() }).parse(args);
     let repoText = input.repo.trim().replace(/\.git$/i, '');
@@ -804,7 +804,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       const memoryExpression=terms.map(term=>'"'+term.replace(/"/g,'""')+'"').join(' OR ');
       const memories=memoryExpression?db.prepare('SELECT content FROM memory_fts WHERE memory_fts MATCH ? ORDER BY rank LIMIT 6').all(memoryExpression) as Array<{content:string}>:[];
       const memoryContext=memories.map((item,index)=>'['+(index+1)+'] '+item.content).join('\n').slice(0,6000);
-      const result=await activeRuntime.run(parsed.data.message,{sessionId,approve:async()=>false,...(memoryContext?{context:memoryContext}:{})});
+      const result=await activeRuntime.run(parsed.data.message,{sessionId,mode:parsed.data.mode,approve:async()=>false,...(memoryContext?{context:memoryContext}:{})});
       if(result.status==='completed')learnMemoryInBackground(parsed.data.message);
       send({type:'done',sessionId,status:result.status,messages:result.messages.filter(message=>message.role==='assistant').map(message=>maskSecrets(message.content))});
     }catch(error){send({type:'error',sessionId,error:'Chat request failed: '+maskSecrets(error instanceof Error?error.message:String(error))});}
@@ -826,7 +826,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       const memoryExpression = terms.map(term => '"' + term.replace(/"/g, '""') + '"').join(' OR ');
       const memories = memoryExpression ? db.prepare('SELECT content FROM memory_fts WHERE memory_fts MATCH ? ORDER BY rank LIMIT 6').all(memoryExpression) as Array<{content:string}> : [];
       const memoryContext = memories.map((item,index)=>'['+(index+1)+'] '+item.content).join('\n').slice(0,6000);
-      const result = await runtime.run(parsed.data.message, { sessionId, approve: async () => false, ...(memoryContext ? {context:memoryContext} : {}) });
+      const result = await runtime.run(parsed.data.message, { sessionId, mode: parsed.data.mode, approve: async () => false, ...(memoryContext ? {context:memoryContext} : {}) });
       if(result.status==='completed')learnMemoryInBackground(parsed.data.message);
       return { sessionId, status: result.status, messages: result.messages.filter(m => m.role === 'assistant').map(m => maskSecrets(m.content)) };
     } catch (error) {
