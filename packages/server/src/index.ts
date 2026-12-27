@@ -12,6 +12,8 @@ import { AgentRuntime } from '@naaz/core';
 import { createModelAdapter, ModelConfigSchema, parseFallbackModels } from '@naaz/models';
 import { maskSecrets } from '@naaz/safety';
 
+const LOCAL_MODEL_CONTEXT_LENGTH = 16384;
+
 function openDatabase(filename: string) {
   if (filename !== ':memory:') mkdirSync(dirname(resolve(filename)), { recursive: true });
   const db = new Database(filename);
@@ -289,13 +291,29 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
           }
           if(!modelKey&&modelFile)modelKey='naaz/'+parsed.data.modelName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,64)+'/'+basename(modelFile);
           if(modelKey){
-            await runCli(lmsCommand,['load',modelKey,'-y'],240000);
+            await runCli(lmsCommand,['load',modelKey,'-y','--context-length',String(LOCAL_MODEL_CONTEXT_LENGTH)],240000);
             for(let i=0;i<120&&!match;i++){await wait(1000);lm=await probe(lmUrl+'/models');match=lm?.data?.find(item=>item.id&&(normalized(item.id).includes(wanted)||wanted.includes(normalized(item.id))));}
             if(!match){const loaded=await probe(lmUrl+'/models');match=loaded?.data?.[0];}
           }else diagnostics.push('LM Studio did not list the requested model after import.');
         }catch(error){diagnostics.push('LM Studio model load: '+(error instanceof Error?error.message:String(error)));}
       }
-      if(match?.id)return persist(lmUrl,match.id,'lm-studio');
+      if(match?.id){
+        try{
+          // A model can already be loaded with LM Studio's 4,096-token default.
+          // Reload this model explicitly so agent prompts and tool history fit.
+          try{await runCli(lmsCommand,['unload',match.id],30000);}catch{/* It may not be registered as loaded under the API identifier. */}
+          await runCli(lmsCommand,['load',match.id,'--context-length',String(LOCAL_MODEL_CONTEXT_LENGTH)],240000);
+          for(let i=0;i<30;i++){
+            await wait(1000);
+            lm=await probe(lmUrl+'/models');
+            const configuredMatch=lm?.data?.find(item=>item.id&&(normalized(item.id).includes(wanted)||wanted.includes(normalized(item.id))));
+            if(configuredMatch?.id)return persist(lmUrl,configuredMatch.id,'lm-studio');
+          }
+          diagnostics.push('LM Studio loaded the model but did not expose it through the API after setting the '+LOCAL_MODEL_CONTEXT_LENGTH+'-token context.');
+        }catch(error){
+          diagnostics.push('LM Studio context configuration: '+(error instanceof Error?error.message:String(error)));
+        }
+      }
     }else diagnostics.push('LM Studio API did not become available at 127.0.0.1:1234.');
     let ollama=await probe('http://127.0.0.1:11434/api/tags');
     if(!ollama){
@@ -307,7 +325,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       const ollamaName='naaz-'+parsed.data.modelName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,64);
       const modelfile=resolve(root,'.naaz','local-model-'+randomUUID()+'.Modelfile');
       try{
-        writeFileSync(modelfile,'FROM '+JSON.stringify(modelFile)+String.fromCharCode(10),{encoding:'utf8',mode:0o600});
+        writeFileSync(modelfile,'FROM '+JSON.stringify(modelFile)+String.fromCharCode(10)+'PARAMETER num_ctx '+LOCAL_MODEL_CONTEXT_LENGTH+String.fromCharCode(10),{encoding:'utf8',mode:0o600});
         await runCli('ollama',['create',ollamaName,'-f',modelfile],600000);
         ollama=await probe('http://127.0.0.1:11434/api/tags');
         ollamaMatch=ollama?.models?.find(item=>item.name===ollamaName||item.name?.startsWith(ollamaName));
