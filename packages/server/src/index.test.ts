@@ -13,6 +13,20 @@ describe('HTTP server',()=>{
     expect(response.json().ok).toBe(true);
     await app.close();
   });
+  it('exposes bounded observability metrics and leaves cost unknown without configured pricing',async()=>{
+    const root=mkdtempSync(join(tmpdir(),'naaz-observability-'));
+    try{
+      const app=await buildServer({root,databasePath:':memory:',modelConfig:config});
+      const response=await app.inject({method:'GET',url:'/api/observability/summary'});
+      expect(response.statusCode).toBe(200);
+      expect(response.json().metrics).toMatchObject({runs:0,modelRequests:0,toolCalls:0,pricingConfigured:false,estimatedCostUsd:null});
+      const events=await app.inject({method:'GET',url:'/api/observability/events?limit=10'});
+      expect(events.statusCode).toBe(200);
+      expect(events.json()).toEqual([]);
+      await app.close();
+    }finally{rmSync(root,{recursive:true,force:true});}
+  });
+
   it('persists workspace rules, applies them to runtime settings, and never returns the API key',async()=>{
     const root=mkdtempSync(join(tmpdir(),'naaz-settings-'));
     try {
