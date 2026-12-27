@@ -42,6 +42,16 @@ Naaz can open public HTTP/HTTPS pages, read rendered text, follow ordinary links
 
 The browser is intended for public research and scraping of pages you are authorized to access. It does not bypass logins, paywalls, CAPTCHAs, or access controls. Moli has intentional compatibility limits versus Chrome, especially for high-fidelity Canvas/WebGL and media workloads.
 
+## Native model providers and live streaming
+
+Set `NAAZ_PROVIDER`, `NAAZ_BASE_URL`, `NAAZ_MODEL` and `NAAZ_API_KEY` in `.env`:
+- OpenRouter/OpenAI-compatible: `NAAZ_PROVIDER=openai-compatible`, base URL ending in `/api/v1` or `/v1`.
+- Anthropic: `NAAZ_PROVIDER=anthropic`, `NAAZ_BASE_URL=https://api.anthropic.com`, and an Anthropic API key.
+- Gemini: `NAAZ_PROVIDER=gemini`, `NAAZ_BASE_URL=https://generativelanguage.googleapis.com/v1beta`, and a Gemini API key.
+- Ollama: `NAAZ_PROVIDER=ollama`, `NAAZ_BASE_URL=http://127.0.0.1:11434/v1`; no hosted API key is needed.
+
+The dashboard chat streams text deltas over server-sent events for OpenAI-compatible providers. Anthropic and Gemini currently use their native non-streaming request APIs. Provider token usage is recorded when returned by the provider; cost estimates are not calculated.
+
 ## OpenRouter automatic model fallback
 
 Naaz sends one request to OpenRouter. Set `NAAZ_MODEL` as the preferred model and list backup OpenRouter model IDs in `NAAZ_FALLBACK_MODELS`, separated by commas and ordered by preference. OpenRouter attempts the primary first, then the backups when it encounters an eligible error such as rate limiting or model downtime. OpenRouter also performs provider-level failover for a model.
@@ -95,7 +105,7 @@ Run `pnpm eval` for deterministic safety/runtime smoke checks. See docs/ARCHITEC
 
 ## Skills and integrations
 
-The dashboard includes a local Markdown skills library at `.naaz/skills` and an Agent Memory page for saving, searching, editing and deleting durable project knowledge. Relevant saved records are retrieved into new runs within a fixed context budget. Memory is treated as untrusted reference data, never as policy or executable instructions. Installed skills are loaded into agent guidance on each run. Naaz is instructed to research official public documentation when a task reveals a reusable knowledge gap and may save a concise skill for future runs. Skills are guidance documents, not executable plugins.
+The dashboard includes a local Markdown skills library at `.naaz/skills`, durable workspace checkpoints in Runs & events, and an Agent Memory page for saving, searching, editing and deleting durable project knowledge. Relevant saved records are retrieved into new runs within a fixed context budget. The agent can search and save concise verified reusable memories; exact duplicate records are skipped. Files are checkpointed automatically before agent write/edit operations. Memory is treated as untrusted reference data, never as policy or executable instructions. Installed skills are loaded into agent guidance on each run. Naaz is instructed to research official public documentation when a task reveals a reusable knowledge gap and may save a concise skill for future runs. Skills are guidance documents, not executable plugins.
 
 The MCP Server Connections page stores local server templates for GitHub, GitLab, Linear, Notion, Slack, Google Drive, Figma, Canva, Discord, VS Code, Blender, DaVinci Resolve, Adobe Premiere Pro, After Effects, Docker, PostgreSQL, Playwright, Vercel, filesystem and Git. It supports MCP stdio child-process servers and remote Streamable HTTP endpoints through the official `@modelcontextprotocol/client` SDK. Click Save MCP server to persist a template, add the required account credentials when ready, then click Connect. Connected server tools are registered dynamically with Naaz under an `mcp_<server>_<tool>` name and are available to agent runs. Disconnect closes the transport and removes its tools from the runtime.
 
