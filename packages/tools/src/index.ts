@@ -25,14 +25,15 @@ export const ToolSchemas = {
  browser_click_link:z.object({selector:z.string().min(1).max(500)}),
  browser_type_search:z.object({selector:z.string().min(1).max(500),text:z.string().max(1000)}),
  browser_submit_form:z.object({formSelector:z.string().min(1).max(500),fields:z.record(z.string().min(1).max(500),z.string().max(2000)).refine(fields=>Object.keys(fields).length>=1&&Object.keys(fields).length<=20),submitSelector:z.string().min(1).max(500).optional()}),
+ browser_download:z.object({selector:z.string().min(1).max(500),path:z.string().min(1).max(500)}),
  browser_scroll:z.object({direction:z.enum(['up','down']),pixels:z.number().int().min(1).max(2000)}),
  browser_close:z.object({}),
  browser_screenshot:z.object({fullPage:z.boolean().optional()}),
 };
 export class ProjectTools {
- private readonly browser = new MoliBrowser();
+ private readonly browser: MoliBrowser;
  private readonly sandbox: DockerSandbox;
- constructor(readonly root:string){this.sandbox=new DockerSandbox(root);}
+ constructor(readonly root:string){this.sandbox=new DockerSandbox(root);this.browser=new MoliBrowser(root);}
  async read_file(input:{path:string}) {const p=await safePath(this.root,input.path); return cap(await fs.readFile(p,"utf8"));}
  async list_files(input:{path?:string,max?:number}={}) {const base=await safePath(this.root,input.path??"."); const out:string[]=[]; const walk=async(d:string)=>{if(out.length>=(input.max??150))return; for(const e of await fs.readdir(d,{withFileTypes:true})){if(["node_modules",".git","dist"].includes(e.name))continue; const p=path.join(d,e.name); if(e.isDirectory())await walk(p); else if(e.isFile())out.push(path.relative(this.root,p)); if(out.length>=(input.max??150))break;}}; await walk(base); return out;}
  async search_text(input:{query:string;max?:number}) {
@@ -70,6 +71,7 @@ export class ProjectTools {
  async browser_click_link(input:{selector:string}) { return this.browser.clickLink(ToolSchemas.browser_click_link.parse(input)); }
  async browser_type_search(input:{selector:string;text:string}) { return this.browser.typeSearch(ToolSchemas.browser_type_search.parse(input)); }
  async browser_submit_form(input:unknown) { const parsed=ToolSchemas.browser_submit_form.parse(input); return this.browser.submitForm({formSelector:parsed.formSelector,fields:parsed.fields,...(parsed.submitSelector?{submitSelector:parsed.submitSelector}:{})}); }
+ async browser_download(input:unknown) { return this.browser.download(ToolSchemas.browser_download.parse(input)); }
  async browser_scroll(input:{direction:'up'|'down';pixels:number}) { return this.browser.scroll(ToolSchemas.browser_scroll.parse(input)); }
  async browser_close() { return this.browser.close(); }
  async browser_screenshot(input:{fullPage?:boolean}={}) { return this.browser.screenshot({fullPage:input.fullPage??false}); }
