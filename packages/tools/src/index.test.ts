@@ -8,3 +8,24 @@ it("runs only fixed safe validation commands",async()=>{const root=await fs.mkdt
 it("allows public web URLs and blocks local/private browser destinations",()=>{expect(validateBrowserUrl("https://example.com/path")).toContain("https://example.com");expect(()=>validateBrowserUrl("file:///etc/passwd")).toThrow();expect(()=>validateBrowserUrl("http://127.0.0.1:4317")).toThrow();expect(()=>validateBrowserUrl("http://192.168.1.1")).toThrow();expect(()=>validateBrowserUrl("http://localhost")).toThrow();});
 
 it('validates browser screenshot requests and defaults to viewport capture',()=>{expect(ToolSchemas.browser_screenshot.parse({})).toEqual({});expect(ToolSchemas.browser_screenshot.parse({fullPage:true})).toEqual({fullPage:true});expect(()=>ToolSchemas.browser_screenshot.parse({fullPage:'yes'})).toThrow();});
+
+import { buildSandboxDockerArgs, SandboxCommandSchema } from './sandbox.js';
+it('builds a hardened, network-isolated Docker execution command by default',()=>{
+ const args=buildSandboxDockerArgs('/workspace',{command:'node',args:['--version'],cwd:'.',runtime:'node',timeoutMs:5000,network:false},'naaz-test-1');
+ expect(args).toContain('--network');expect(args[args.indexOf('--network')+1]).toBe('none');
+ expect(args).toContain('--read-only');expect(args).toContain('--cap-drop');expect(args).toContain('ALL');
+ expect(args).toContain('--pids-limit');expect(args).toContain('256');expect(args).toContain('node:22-bookworm-slim');
+});
+it('enables outbound networking only when a command explicitly requests it',()=>{
+ const parsed=SandboxCommandSchema.parse({command:'npm',args:['--version']});expect(parsed.network).toBe(false);
+ const args=buildSandboxDockerArgs('/workspace',{command:'npm',args:['install'],cwd:'.',runtime:'node',timeoutMs:5000,network:true},'naaz-test-2');
+ expect(args[args.indexOf('--network')+1]).toBe('bridge');
+});
+it('rejects shell interpreters and unapproved executable paths',()=>{
+ expect(()=>buildSandboxDockerArgs('/workspace',{command:'sh',args:['-c','id'],cwd:'.',runtime:'node',timeoutMs:5000,network:false},'naaz-test-3')).toThrow('not available');
+ expect(()=>buildSandboxDockerArgs('/workspace',{command:'../node',args:[],cwd:'.',runtime:'node',timeoutMs:5000,network:false},'naaz-test-4')).toThrow('not available');
+});
+it('rejects invalid sandbox limits and oversized argument lists',()=>{
+ expect(()=>SandboxCommandSchema.parse({command:'node',timeoutMs:999999})).toThrow();
+ expect(()=>SandboxCommandSchema.parse({command:'node',args:Array.from({length:81},()=> 'x')})).toThrow();
+});
