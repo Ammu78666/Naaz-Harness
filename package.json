@@ -14,7 +14,8 @@
     "dev": "node scripts/dev.mjs",
     "naaz": "pnpm --filter @naaz/cli naaz",
     "format:check": "prettier --check .",
-    "start": "pnpm --filter @naaz/server start"
+    "start": "pnpm --filter @naaz/server start",
+    "eval": "pnpm build && node scripts/eval.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.13.4",
