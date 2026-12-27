@@ -42,6 +42,21 @@ describe('AgentRuntime',()=>{
     }finally{await fs.rm(root,{recursive:true,force:true});}
   });
 
+
+  it('runs independent helper-agent tasks concurrently',async()=>{
+    const root=await fs.mkdtemp(path.join(os.tmpdir(),'naaz-delegates-'));
+    try{
+      let calls=0;let active=0;let maximum=0;
+      const adapter={complete:async()=>{calls++;if(calls===1)return {content:'',finishReason:'tool_calls',toolCalls:[{id:'delegate-1',name:'delegate_readonly_task',arguments:JSON.stringify({task:'Inspect package boundaries and report key dependencies.'})},{id:'delegate-2',name:'delegate_readonly_task',arguments:JSON.stringify({task:'Inspect test coverage and report important missing cases.'})}]};return {content:'Combined findings.',toolCalls:[],finishReason:'stop'};}};
+      const runtime=new AgentRuntime(adapter as never,{root,permissionMode:'auto-inside-project',maxSteps:3});
+      runtime.registerTool('delegate_readonly_task','Run an independent read-only helper task.',{type:'object'},async()=>{active++;maximum=Math.max(maximum,active);await new Promise(resolve=>setTimeout(resolve,25));active--;return {done:true};});
+      const result=await runtime.run('Delegate independent inspections.');
+      expect(result.status).toBe('completed');
+      expect(maximum).toBe(2);
+      await runtime.dispose();
+    }finally{await fs.rm(root,{recursive:true,force:true});}
+  });
+
   it('continues the run when an individual tool fails and reports the failure to the model',async()=>{
     const root=await fs.mkdtemp(path.join(os.tmpdir(),'naaz-core-'));
     let calls=0;
