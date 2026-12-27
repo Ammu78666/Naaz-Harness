@@ -269,7 +269,7 @@ export default function App() {
           <div className="missing-heading"><div><span className="tool-kicker">PRODUCT ROADMAP / VERIFIED GAPS</span><h2>What is still missing</h2><p>These are not available as complete features in the current repository. They are shown as gaps, not marketed as working.</p></div><span className="missing-count">NOT SHIPPED</span></div>
           <div className="missing-grid">
             <article><b>01</b><div><h3>Streaming responses</h3><p>Token-by-token output and live progress instead of waiting for the complete model response.</p><small>IMPACT · LOWER PERCEIVED LATENCY</small></div></article>
-            <article><b>02</b><div><h3>Durable memory</h3><p>Retrieval, summarization, compaction, and user controls to inspect, correct and delete stored memories.</p><small>IMPACT · LONG-RUN TASK CONTINUITY</small></div></article>
+            <article><b>02</b><div><h3>Memory learning and compaction</h3><p>Automatic fact extraction, summarization, deduplication and safe context compaction. Memory search, editing and deletion are now implemented.</p><small>IMPACT · LOWER CONTEXT COST / CONTINUITY</small></div></article>
             <article><b>03</b><div><h3>Diff review and rollback</h3><p>Review proposed file changes before applying them, create durable checkpoints and restore prior versions.</p><small>IMPACT · SAFER AUTONOMOUS EDITING</small></div></article>
             <article><b>04</b><div><h3>Full browser / computer use</h3><p>Authenticated browser profiles, screenshots, controlled button/form actions and robust downloads.</p><small>IMPACT · END-TO-END WEB TASKS</small></div></article>
             <article><b>05</b><div><h3>Multi-agent orchestration</h3><p>Delegate independent tasks to helper agents, coordinate results and enforce shared budgets and permissions.</p><small>IMPACT · PARALLEL COMPLEX WORK</small></div></article>
@@ -278,7 +278,7 @@ export default function App() {
             <article><b>08</b><div><h3>Production access controls</h3><p>Authentication, rate limiting, origin/CSRF protections and a reviewable approval flow for sensitive actions.</p><small>IMPACT · SAFE SHARED DEPLOYMENTS</small></div></article>
             <article><b>09</b><div><h3>Hooks and lifecycle automation</h3><p>Pre/post tool hooks and configurable task lifecycle actions for linting, policy checks and notifications.</p><small>IMPACT · REPEATABLE ENGINEERING WORKFLOWS</small></div></article>
           </div>
-          <div className="roadmap-note"><ShieldCheck size={17}/><span><strong>Priority order:</strong> streaming + observability first, then durable checkpoints/diff review, memory, and stronger access controls before any public deployment.</span></div>
+          <div className="roadmap-note"><ShieldCheck size={17}/><span><strong>Priority order:</strong> streaming + observability first, then durable checkpoints/diff review, memory learning, and stronger access controls before any public deployment.</span></div>
         </div>
       </section>}
       {page === 'settings' && <section className="panel-page settings-page">
