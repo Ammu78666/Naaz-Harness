@@ -1,6 +1,6 @@
 # Implementation status
 
-Updated: 2026-12-26
+Updated: 2026-12-28
 
 ## Implemented
 - pnpm workspace, strict TypeScript configuration and project documentation.
@@ -10,7 +10,7 @@ Updated: 2026-12-26
 - Bounded agent loop with lifecycle events, permission-aware tool dispatch, project-scoped coding tools, bounded contextual memory, and per-tool failure recovery so one failed tool does not abort the whole run.
 - Web chat can now create/edit files inside the configured project root in `auto-inside-project` mode.
 - Web agent can run only fixed validation commands: typecheck, tests, build, Git diff checks, and version checks. Arbitrary shell commands are not exposed. It can use Moli over CDP/Playwright for public page navigation, rendered text extraction, ordinary link following, search-field filling without form submission, and scrolling.
-- Fastify health/session/event/chat endpoints, SQLite event/session storage, and basic FTS5 memory endpoints.
+- Fastify health/session/event/chat endpoints, SQLite event/session storage, and durable FTS5 memory with CRUD APIs, dashboard management, and automatic bounded recall in agent runs.
 - Local rules and API-key settings, with the key excluded from settings responses and `.naaz/` ignored by Git.
 - React/Vite dashboard with chat, tools, runs, and settings pages.
 - CLI with doctor and chat, including interactive tool approval.
