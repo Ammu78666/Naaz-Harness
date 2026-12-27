@@ -22,14 +22,14 @@ Updated: 2026-12-28
 - Local rules and API-key settings, with keys excluded from settings responses and `.naaz/` ignored by Git.
 - React/Vite dashboard with chat, tools, runs, settings, skills, MCP connections, memory, checkpoint controls, lifecycle webhook management and visual observability metrics.
 - CLI with doctor and chat, including interactive tool approval.
-- Deterministic safety/runtime evaluation runner available through `pnpm eval`, and wired into CI on Ubuntu and Windows.
+- Deterministic safety/runtime evaluation runner available through `pnpm eval`, and wired into CI on Ubuntu and Windows. Added a versioned coding-task rubric dataset plus optional `pnpm eval:model` live coding smoke trials with machine-checkable file assertions (requires provider credentials; excluded from CI).
 
 ## Not implemented
 - Full coding-agent experience remains in progress: Docker-backed project commands and dependency installation are implemented, but the dashboard's dedicated preview panel and preview cleanup after an unclean server restart, native GUI launch/signing and Windows/macOS installer verification, GPU passthrough and accelerated ML training/inference workflows are not yet implemented. CPU-first Python ML project execution and Node/Electron packaging commands are available inside Docker. The Docker sandbox requires a local Docker daemon; it is not a hosted remote execution service.
 - Automatic memory summarization and intelligent compaction; current automatic extraction is cue-based and duplicate detection uses lexical similarity, not embeddings.
 - Interactive provider OAuth flows and a vendor-maintained provider pricing catalogue. Cost estimation still requires explicitly configured rates.
 - Multi-user identity, roles, account management and per-user data isolation.
-- Browser E2E tests and model-quality evaluation datasets. No vendor pricing is bundled and no cost is inferred by default.
+- Full browser E2E coverage and automated scoring for the broader coding-task benchmark remain incomplete. The live model smoke evaluator covers only a small deterministic subset. No vendor pricing is bundled and no cost is inferred by default.
 - Full interactive browser/computer use: authenticated browser profiles, advanced downloads and browser end-to-end test coverage remain incomplete. A constrained form submit tool now supports same-origin GET/POST forms with visible text inputs, textareas and selects; cross-origin, password and file forms are blocked. Screenshots are available for public Moli pages.
 - Full multi-agent planning/orchestration and parallel task scheduling remain incomplete. Scoped implementation delegates are available, but the main agent must assign tasks and coordinate their order.
 - Autonomous self-modification. Daily CI detects regressions, but code changes remain task-driven and must pass verification.
