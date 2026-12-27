@@ -23,6 +23,25 @@ describe('AgentRuntime',()=>{
     await runtime.dispose();
     await fs.rm(root,{recursive:true,force:true});
   });
+
+  it('creates a durable pre-edit checkpoint before an agent writes a file',async()=>{
+    const root=await fs.mkdtemp(path.join(os.tmpdir(),'naaz-auto-checkpoint-'));
+    try{
+      await fs.writeFile(path.join(root,'target.txt'),'original','utf8');
+      let calls=0;
+      const adapter={complete:async()=>{calls++;if(calls===1)return {content:'',finishReason:'tool_calls',toolCalls:[{id:'write-1',name:'write_file',arguments:JSON.stringify({path:'target.txt',content:'updated'})}]};return {content:'Updated safely.',toolCalls:[],finishReason:'stop'};}};
+      const runtime=new AgentRuntime(adapter as never,{root,permissionMode:'auto-inside-project',maxSteps:3});
+      const result=await runtime.run('Update target.txt');
+      expect(result.status).toBe('completed');
+      expect(await fs.readFile(path.join(root,'target.txt'),'utf8')).toBe('updated');
+      const checkpoints=await runtime.checkpoints.list();
+      expect(checkpoints).toHaveLength(1);
+      await runtime.checkpoints.restore(checkpoints[0]!.id);
+      expect(await fs.readFile(path.join(root,'target.txt'),'utf8')).toBe('original');
+      await runtime.dispose();
+    }finally{await fs.rm(root,{recursive:true,force:true});}
+  });
+
   it('continues the run when an individual tool fails and reports the failure to the model',async()=>{
     const root=await fs.mkdtemp(path.join(os.tmpdir(),'naaz-core-'));
     let calls=0;
