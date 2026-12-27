@@ -41,3 +41,11 @@ it('rejects unsafe preview port, network-enabled preview and shell commands',()=
  expect(()=>buildPreviewDockerArgs('/workspace',{command:'npm',args:[],cwd:'.',runtime:'node',timeoutMs:20000,network:true,port:5173},'naaz-pv-test','naaz-net-test')).toThrow();
  expect(()=>buildPreviewDockerArgs('/workspace',{command:'sh',args:['-c','id'],cwd:'.',runtime:'node',timeoutMs:20000,network:false,port:5173},'naaz-pv-test','naaz-net-test')).toThrow();
 });
+
+it('validates bounded browser form submissions',()=>{
+ const parsed=ToolSchemas.browser_submit_form.parse({formSelector:'form#contact',fields:{'input[name="name"]':'Ammu','textarea[name="message"]':'Hello'},submitSelector:'button[type="submit"]'});
+ expect(parsed.formSelector).toBe('form#contact');expect(Object.keys(parsed.fields)).toHaveLength(2);
+ expect(()=>ToolSchemas.browser_submit_form.parse({formSelector:'form',fields:{}})).toThrow();
+ const tooMany=Object.fromEntries(Array.from({length:21},(_,i)=>['input[name="f'+i+'"]','x']));
+ expect(()=>ToolSchemas.browser_submit_form.parse({formSelector:'form',fields:tooMany})).toThrow();
+});
