@@ -30,6 +30,12 @@ it('rejects invalid sandbox limits and oversized argument lists',()=>{
  expect(()=>SandboxCommandSchema.parse({command:'node',args:Array.from({length:81},()=> 'x')})).toThrow();
 });
 
+it('refuses GPU execution until the host opt-in is enabled',async()=>{
+ vi.stubEnv('NAAZ_ENABLE_GPU','0');
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'naaz-gpu-gate-'));
+ try{const sandbox=new DockerSandbox(root);await expect(sandbox.run({command:'python',args:['train.py'],runtime:'python',gpu:true})).rejects.toThrow('NAAZ_ENABLE_GPU=1');}
+ finally{await fs.rm(root,{recursive:true,force:true});vi.unstubAllEnvs();}
+});
 it('supports explicitly gated GPU passthrough only for Python commands',()=>{
  const parsed=SandboxCommandSchema.parse({command:'python',args:['train.py'],runtime:'python',gpu:true});
  const args=buildSandboxDockerArgs('/workspace',parsed,'naaz-gpu-test');
