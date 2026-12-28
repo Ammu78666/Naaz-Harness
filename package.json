@@ -18,7 +18,8 @@
     "eval": "pnpm build && node --check scripts/eval-model.mjs && node --check scripts/eval-coding-benchmark.mjs && node scripts/eval.mjs",
     "eval:model": "pnpm build && node scripts/eval-model.mjs",
     "eval:benchmark": "pnpm build && node --check scripts/eval-coding-benchmark.mjs && node scripts/eval-coding-benchmark.mjs",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "desktop:dist": "pnpm build && pnpm --filter @naaz/desktop package"
   },
   "devDependencies": {
     "@types/node": "^22.13.4",
