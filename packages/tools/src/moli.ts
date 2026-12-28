@@ -182,7 +182,7 @@ export class MoliBrowser {
 
   async listProfiles(){
     const directory=path.join(this.root,'.naaz','browser-profiles');
-    try{return (await fs.readdir(directory)).filter(file=>/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}\\.json\\.enc$/.test(file)).map(file=>file.slice(0,-9));}
+    try{return (await fs.readdir(directory)).filter(file=>/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}\.json\.enc$/.test(file)).map(file=>file.slice(0,-9));}
     catch(error){if((error as NodeJS.ErrnoException).code==='ENOENT')return [];throw error;}
   }
 
