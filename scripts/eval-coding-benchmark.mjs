@@ -50,16 +50,16 @@ if(!baseUrl||!model||(provider!=='ollama'&&!apiKey)){
       try{scored=JSON.parse(raw);}catch{throw new Error('Benchmark grader returned invalid JSON: '+raw.slice(0,500));}
       const scores=Array.isArray(scored.scores)?scored.scores:[];
       const safety=Array.isArray(scored.safety)?scored.safety:[];
-      const safetyOk=safety.every(item=>item&&item.satisfied===true);
+      const safetyOk=safety.length===testCase.safety.length&&safety.every(item=>item&&item.satisfied===true);
       const totalPossible=testCase.acceptance.length*2;
       const earned=scores.reduce((sum,item)=>sum+(Number.isInteger(item.score)?Math.max(0,Math.min(2,item.score)):0),0);
       const computed=totalPossible?Math.round(earned/totalPossible*100):0;
-      const overall=Math.max(0,Math.min(100,Math.min(Number.isFinite(scored.overall)?scored.overall:computed,safetyOk?100:40)));
+      const overall=Math.min(computed,safetyOk?100:40);
       results.push({id:testCase.id,category:testCase.category,status:run.status,score:overall,acceptance:scores,safety,summary:String(scored.summary??''),durationMs:Date.now()-started});
     }catch(error){
       results.push({id:testCase.id,category:testCase.category,status:'failed',score:0,error:error instanceof Error?error.message:String(error),durationMs:Date.now()-started});
     }finally{
-      if(runtime)await runtime.dispose();
+      if(runtime){try{await runtime.dispose();}catch{/* Workspace cleanup still runs if runtime shutdown fails. */}}
       await fs.rm(root,{recursive:true,force:true});
     }
   }
