@@ -159,7 +159,7 @@ export class MoliBrowser {
     const payload=Buffer.concat([Buffer.from('NAAZ1'),iv,cipher.getAuthTag(),encrypted]);
     const directory=path.join(this.root,'.naaz','browser-profiles');await fs.mkdir(directory,{recursive:true});
     const target=path.join(directory,name+'.json.enc');const temp=target+'.'+randomBytes(6).toString('hex')+'.tmp';
-    try{await fs.writeFile(temp,payload,{flag:'wx',mode:0o600});await fs.chmod(temp,0o600);await fs.rename(temp,target);}
+    try{await fs.writeFile(temp,payload,{flag:'wx',mode:0o600});await fs.chmod(temp,0o600);try{await fs.rename(temp,target);}catch(error){const code=(error as NodeJS.ErrnoException).code;if(code!=='EEXIST'&&code!=='EPERM')throw error;await fs.rm(target,{force:true});await fs.rename(temp,target);}}
     catch(error){await fs.rm(temp,{force:true});throw error;}
     return {saved:true,name,encrypted:true,includesCookies:true,includesLocalStorage:true};
   }
