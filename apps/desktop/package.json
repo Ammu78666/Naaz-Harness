@@ -1,0 +1,33 @@
+{
+  "name": "@naaz/desktop",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "package": "pnpm build && node scripts/copy-web.mjs && electron-builder"
+  },
+  "dependencies": {
+    "@naaz/server": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.4",
+    "electron": "^38.2.0",
+    "electron-builder": "^26.0.12",
+    "typescript": "^5.7.3"
+  },
+  "build": {
+    "appId": "com.naaz.harness",
+    "productName": "Naaz Harness",
+    "directories": { "output": "release" },
+    "files": ["dist/**/*", "web/**/*", "package.json", "node_modules/**/*"],
+    "asar": true,
+    "npmRebuild": true,
+    "forceCodeSigning": false,
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
+    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true },
+    "mac": { "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }] },
+    "linux": { "target": [{ "target": "AppImage", "arch": ["x64"] }] }
+  }
+}
