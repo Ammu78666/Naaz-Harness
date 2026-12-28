@@ -858,7 +858,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
         return records.sort((a,b)=>(byId.get(b.id)??0)-(byId.get(a.id)??0));
       }
     }
-    const terms = [...new Set(query.match(/[\\p{L}\\p{N}]{2,}/gu) ?? [])].slice(0, 12);
+    const terms = [...new Set(query.match(/[\p{L}\p{N}]{2,}/gu) ?? [])].slice(0, 12);
     if (!terms.length) return [];
     const expression = terms.map(term => '"' + term.replace(/"/g, '""') + '"').join(' OR ');
     try { return db.prepare('SELECT id,content,created_at FROM memory_fts WHERE memory_fts MATCH ? ORDER BY rank LIMIT 20').all(expression); }
