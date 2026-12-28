@@ -66,6 +66,7 @@ export class ProjectTools {
  async install_dependencies(input:unknown) { const parsed=ToolSchemas.install_dependencies.parse(input); return this.sandbox.installDependencies({manager:parsed.manager,...(parsed.runtime?{runtime:parsed.runtime}:{}),...(parsed.cwd?{cwd:parsed.cwd}:{}),...(parsed.timeoutMs?{timeoutMs:parsed.timeoutMs}:{})}); }
  async start_preview(input:unknown) { const parsed=ToolSchemas.start_preview.parse(input); return this.sandbox.startPreview({...parsed,network:false}); }
  async stop_preview(input:unknown) { const parsed=ToolSchemas.stop_preview.parse(input); return this.sandbox.stopPreview(parsed.previewId); }
+ async list_previews() { return this.sandbox.listPreviews(); }
  async browser_open(input:{url:string}) { return this.browser.open(ToolSchemas.browser_open.parse(input)); }
  async browser_read() { return this.browser.read(); }
  async browser_click_link(input:{selector:string}) { return this.browser.clickLink(ToolSchemas.browser_click_link.parse(input)); }
