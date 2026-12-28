@@ -20,7 +20,7 @@ export const SandboxCommandSchema = z.object({
 }).strict();
 export type SandboxCommand = z.input<typeof SandboxCommandSchema>;
 const IMAGES = { node: 'node:22-bookworm-slim', python: 'python:3.12-slim' } as const;
-const EXECUTABLES: Record<SandboxCommand['runtime'], Set<string>> = {
+const EXECUTABLES: Record<'node'|'python', Set<string>> = {
   node: new Set(['node','npm','npx','corepack','pnpm','yarn','vite','next','webpack-dev-server','tsc','eslint','prettier','electron','electron-builder','electron-forge']),
   python: new Set(['python','python3','pip','pytest','ruff','uv','jupyter','jupyter-lab','mypy','streamlit','uvicorn','flask','gunicorn','gradio'])
 };
