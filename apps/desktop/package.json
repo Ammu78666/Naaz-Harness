@@ -9,7 +9,8 @@
     "package": "pnpm build && node scripts/copy-web.mjs && node scripts/package.mjs"
   },
   "dependencies": {
-    "@naaz/server": "workspace:*"
+    "@naaz/server": "workspace:*",
+    "electron-updater": "^6.6.2"
   },
   "devDependencies": {
     "@types/node": "^22.13.4",
@@ -58,7 +59,15 @@
         }
       ]
     },
-    "executableName": "naaz-harness"
+    "executableName": "naaz-harness",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Ammu78666",
+        "repo": "Naaz-Harness",
+        "releaseType": "release"
+      }
+    ]
   },
   "description": "Local-first AI agent development and software engineering workspace",
   "author": "Naaz Harness"
