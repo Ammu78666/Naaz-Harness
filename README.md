@@ -458,7 +458,7 @@ Useful references:
 
 - Multi-user identity, roles, account management and per-user data isolation are not implemented. Interactive provider OAuth is also not implemented.
 - Authenticated browser profiles are encrypted and supported, but a user-facing password-entry workflow and full browser/computer interaction are not implemented.
-- Parallel implementation delegates support up to three non-overlapping scopes, but the fully autonomous dependency-aware planner is not implemented.
+- The dependency-aware implementation scheduler can run up to three non-overlapping scopes in parallel, but task decomposition and dependency selection remain model-guided rather than an independent autonomous planning service.
 - GPU passthrough is available for Python commands when enabled and configured, but a complete GPU ML training/inference orchestration layer has not been implemented or hardware-verified.
 - Electron packaging targets Windows NSIS, macOS DMG and Linux AppImage. Signed/notarized installer verification requires valid platform certificates and credentials; unsigned builds are not certified for public distribution.
 - The optional full coding benchmark uses the configured model as both coding agent and judge. It is not independent human-reviewed certification and has not been run against a live provider in this session.
