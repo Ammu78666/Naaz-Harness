@@ -446,7 +446,7 @@ The following are intentionally called out so contributors and users can disting
 - No dedicated dashboard preview panel or guaranteed preview cleanup after an unclean server restart.
 - No native desktop GUI launch/signing or verified Windows/macOS installers.
 - No GPU passthrough or accelerated ML training/inference workflow; CPU-first Python project workflows are the supported baseline.
-- The live coding evaluator covers a small deterministic subset, not a broad independently scored coding benchmark.
+- The optional `pnpm eval:benchmark` command runs the broader coding-task rubric and produces model-graded acceptance and safety scores. It requires provider credentials, uses the configured model as both agent and judge, and has not been run in CI; treat its output as a comparative signal rather than independent certification.
 - No autonomous self-modification loop. Changes are task-driven and should be verified by tests and CI.
 
 This list can change as implementation progresses. [PROGRESS.md](PROGRESS.md) is the more detailed status source.
