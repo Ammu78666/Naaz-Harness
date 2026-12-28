@@ -38,10 +38,10 @@ Naaz provides a local application in which a model can converse, inspect a codeb
 | Project editing | File writes and exact-match edits, with path checks and automatic pre-edit checkpoints |
 | Code execution | Docker-backed project commands with resource limits and networking disabled by default |
 | Dependencies | Separate dependency installation flow for Node package managers and Python binary wheels |
-| Live preview | Per-preview Docker container, internal network, and host-loopback-only published URL |
-| Browser research | Moli-powered public-page navigation, text extraction, constrained interactions, downloads, scrolling, and screenshots |
-| Delegation | Read-only research helpers and scoped implementation workers in isolated workspace copies |
-| Memory | SQLite FTS5 searchable memory, bounded recall, explicit memory tools, and heuristic extraction |
+| Live preview | Per-preview Docker container, internal network, host-loopback-only URL, dashboard preview panel, and stale-container recovery on next start |
+| Browser research | Moli-powered public-page navigation, constrained interactions, encrypted authenticated profiles, downloads, scrolling, and screenshots |
+| Delegation | Read-only research helpers, scoped implementation workers, and dependency-aware parallel task scheduling in isolated workspace copies |
+| Memory | SQLite FTS5 searchable memory, optional semantic embeddings, bounded recall, model-assisted compaction, and heuristic extraction |
 | Recovery | Durable checkpoints, change review, and restore controls |
 | Integrations | MCP stdio and remote Streamable HTTP connections |
 | Interfaces | React/Vite dashboard, Fastify API/WebSocket server, and terminal CLI |
