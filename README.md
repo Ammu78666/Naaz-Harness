@@ -430,6 +430,9 @@ Useful references:
 - [Implementation status](PROGRESS.md)
 - [Evaluation guide](evals/README.md)
 
+> **Implementation gap: 11 items**  
+> The following 11 capabilities or completeness items are not fully implemented yet. Some are partial capabilities rather than entirely absent features; the details are listed below.
+
 ## Current limitations
 
 The following are intentionally called out so contributors and users can distinguish shipped functionality from roadmap work:
