@@ -15,7 +15,8 @@ export const SandboxCommandSchema = z.object({
   cwd: z.string().max(500).default('.'),
   runtime: z.enum(['node', 'python']).default('node'),
   timeoutMs: z.number().int().min(1000).max(300000).default(120000),
-  network: z.boolean().default(false)
+  network: z.boolean().default(false),
+  gpu: z.boolean().default(false)
 }).strict();
 export type SandboxCommand = z.infer<typeof SandboxCommandSchema>;
 const IMAGES = { node: 'node:22-bookworm-slim', python: 'python:3.12-slim' } as const;
@@ -27,6 +28,7 @@ const EXECUTABLES: Record<SandboxCommand['runtime'], Set<string>> = {
 export function buildSandboxDockerArgs(root: string, input: SandboxCommand, name: string): string[] {
   const parsed = SandboxCommandSchema.parse(input);
   if (root.includes(',')) throw new Error('Workspace paths containing commas cannot be mounted safely by Docker.');
+  if (parsed.gpu && parsed.runtime !== 'python') throw new Error('GPU passthrough is supported only for Python ML workflows.');
   if (!/^[a-zA-Z0-9._-]+$/.test(parsed.command)) throw new Error('Command must be a bare executable name; paths and shell syntax are not allowed.');
   const executable = parsed.command;
   if (!EXECUTABLES[parsed.runtime].has(executable)) throw new Error('Command executable is not available in the selected sandbox runtime.');
