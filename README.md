@@ -171,7 +171,7 @@ The main agent can use two kinds of helpers:
 
 Before implementation changes are merged, Naaz checks for conflicts with the parent workspace, restricts the merge to the declared scope, and creates a durable checkpoint. Delegates cannot recursively delegate work.
 
-This is scoped delegation, not a fully autonomous parallel agent organization. The main agent still assigns tasks and coordinates their order; full parallel planning and scheduling are not implemented.
+Independent delegated implementation calls can run concurrently when their declared file scopes do not overlap (up to three delegates). Conflicting scopes are not parallelized, and merge-time conflict checks remain active. The main agent still chooses tasks and dependencies; a fully autonomous dependency-aware planning scheduler is not implemented.
 
 ## Memory, sessions, and checkpoints
 
