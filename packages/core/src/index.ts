@@ -13,7 +13,7 @@ export function canParallelizeImplementationDelegates(calls:Array<{name:string;a
   try{
     for(const call of calls){
       const parsed=z.object({scope:z.array(z.string().trim().min(1).max(200)).min(1).max(20)}).passthrough().parse(JSON.parse(call.arguments));
-      const normalized=parsed.scope.map(value=>value.replace(/\\\\/g,'/').replace(/^\\.\\//,'').replace(/\\/$/,''));
+      const normalized=parsed.scope.map(value=>{let item=value.split(String.fromCharCode(92)).join('/');if(item.startsWith('./'))item=item.slice(2);if(item.endsWith('/'))item=item.slice(0,-1);return item;});
       if(normalized.some(value=>!value||value==='.'||value.startsWith('/')||value.split('/').includes('..')))return false;
       scopes.push(normalized);
     }
