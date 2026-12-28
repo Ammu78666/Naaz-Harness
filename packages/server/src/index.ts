@@ -837,14 +837,28 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
   app.post('/api/memory', async (req, reply) => {
     const parsed = MemorySchema.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
+    const content=maskSecrets(parsed.data.content);
+    const embedding=await makeMemoryEmbedding(content);
+    if(await hasEmbeddingDuplicate(embedding))return reply.code(409).send({error:'A semantically similar memory already exists.'});
     const id = randomUUID(); const createdAt = new Date().toISOString();
-    db.prepare('INSERT INTO memory_fts(id,content,created_at) VALUES(?,?,?)').run(id, maskSecrets(parsed.data.content), createdAt);
-    return { id, createdAt };
+    db.prepare('INSERT INTO memory_fts(id,content,created_at) VALUES(?,?,?)').run(id, content, createdAt);
+    persistMemoryEmbedding(id,embedding);
+    return { id, createdAt, embedding:Boolean(embedding) };
   });
   app.get('/api/memory', async (req, reply) => {
     const query = (req.query as { q?: string }).q?.trim();
     if (!query) return db.prepare('SELECT id,content,created_at FROM memory_fts ORDER BY created_at DESC LIMIT 100').all();
-    const terms = [...new Set(query.match(/[\p{L}\p{N}]{2,}/gu) ?? [])].slice(0, 12);
+    const embedding=await makeMemoryEmbedding(query);
+    if(embedding){
+      const rows=db.prepare('SELECT id,model,vector FROM memory_embeddings WHERE model=?').all(embedding.model) as Array<{id:string;model:string;vector:string}>;
+      const matches=rankEmbeddingMatches(embedding.vector,rows,20,0.48);
+      if(matches.length){
+        const byId=new Map(matches.map(item=>[item.id,item.score]));
+        const records=db.prepare('SELECT id,content,created_at FROM memory_fts WHERE id IN ('+matches.map(()=>'?').join(',')+')').all(...matches.map(item=>item.id)) as Array<{id:string;content:string;created_at:string}>;
+        return records.sort((a,b)=>(byId.get(b.id)??0)-(byId.get(a.id)??0));
+      }
+    }
+    const terms = [...new Set(query.match(/[\\p{L}\\p{N}]{2,}/gu) ?? [])].slice(0, 12);
     if (!terms.length) return [];
     const expression = terms.map(term => '"' + term.replace(/"/g, '""') + '"').join(' OR ');
     try { return db.prepare('SELECT id,content,created_at FROM memory_fts WHERE memory_fts MATCH ? ORDER BY rank LIMIT 20').all(expression); }
@@ -856,13 +870,18 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
     const exists = db.prepare('SELECT id FROM memory_fts WHERE id=?').get(id);
     if (!exists) return reply.code(404).send({ error: 'Memory record not found.' });
-    db.prepare('UPDATE memory_fts SET content=?,created_at=? WHERE id=?').run(maskSecrets(parsed.data.content), new Date().toISOString(), id);
-    return { ok: true, id };
+    const content=maskSecrets(parsed.data.content);
+    const embedding=await makeMemoryEmbedding(content);
+    db.prepare('UPDATE memory_fts SET content=?,created_at=? WHERE id=?').run(content, new Date().toISOString(), id);
+    db.prepare('DELETE FROM memory_embeddings WHERE id=?').run(id);
+    persistMemoryEmbedding(id,embedding);
+    return { ok: true, id, embedding:Boolean(embedding) };
   });
   app.delete('/api/memory/:id', async (req, reply) => {
     const id = (req.params as {id:string}).id;
     const result = db.prepare('DELETE FROM memory_fts WHERE id=?').run(id);
     if (!result.changes) return reply.code(404).send({ error: 'Memory record not found.' });
+    db.prepare('DELETE FROM memory_embeddings WHERE id=?').run(id);
     return { ok: true, id };
   });
   app.get('/api/sessions/:id/events', async req => {
