@@ -17,12 +17,14 @@
     "start": "pnpm --filter @naaz/server start",
     "eval": "pnpm build && node --check scripts/eval-model.mjs && node --check scripts/eval-coding-benchmark.mjs && node scripts/eval.mjs",
     "eval:model": "pnpm build && node scripts/eval-model.mjs",
-    "eval:benchmark": "pnpm build && node --check scripts/eval-coding-benchmark.mjs && node scripts/eval-coding-benchmark.mjs"
+    "eval:benchmark": "pnpm build && node --check scripts/eval-coding-benchmark.mjs && node scripts/eval-coding-benchmark.mjs",
+    "e2e": "playwright test"
   },
   "devDependencies": {
     "@types/node": "^22.13.4",
     "prettier": "^3.4.2",
     "typescript": "^5.7.3",
-    "vitest": "^2.1.8"
+    "vitest": "^2.1.8",
+    "@playwright/test": "^1.56.1"
   }
 }
