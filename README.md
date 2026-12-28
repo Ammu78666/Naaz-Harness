@@ -160,7 +160,7 @@ Treat package registries and dependency metadata as untrusted. Package tools can
 
 Naaz can start and stop per-preview Docker containers. Each preview uses a private internal Docker network and publishes its port only to the host loopback interface. The resulting URL is intended for local viewing.
 
-The dashboard includes a Live Preview panel that lists active previews, opens the selected project in a sandboxed iframe, and stops preview containers. Preview containers and their internal networks carry workspace-specific Docker labels; stale resources are removed when the next preview is started after an unclean shutdown. This recovery is triggered on the next preview start rather than by a background daemon.
+The dashboard includes a Live Preview panel that lists active previews, opens the selected project in a sandboxed iframe, and stops preview containers. For Python project commands, the agent can request GPU passthrough when `NAAZ_ENABLE_GPU=1` and Docker GPU support is configured; dependency installation and previews remain GPU-disabled. Preview containers and their internal networks carry workspace-specific Docker labels; stale resources are removed when the next preview is started after an unclean shutdown. This recovery is triggered on the next preview start rather than by a background daemon.
 
 ## Multi-agent delegation
 
@@ -199,7 +199,8 @@ Supported operations include:
 
 - Navigate to public HTTP/HTTPS pages and extract rendered text.
 - Follow ordinary links and click visible enabled controls.
-- Fill search inputs.
+- Fill visible non-sensitive text inputs, textareas and selects; press a bounded set of navigation keys.
+- Save, load, list and delete encrypted local authenticated browser profiles using the agent's browser profile tools.
 - Submit constrained same-origin forms that do not contain password or file fields.
 - Download public-page files into a new project-contained path, with URL revalidation and a 25 MB streaming limit.
 - Scroll pages and capture bounded PNG screenshots.
