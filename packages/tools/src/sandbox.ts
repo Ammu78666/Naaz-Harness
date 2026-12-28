@@ -184,6 +184,6 @@ export class DockerSandbox {
     const args = input.manager === 'npm' ? ['install','--no-audit','--no-fund','--ignore-scripts'] :
       input.manager === 'pnpm' ? ['pnpm','install','--no-frozen-lockfile','--ignore-scripts'] :
       input.manager === 'yarn' ? ['yarn','install','--ignore-scripts'] : ['install','--disable-pip-version-check','--only-binary=:all:','--target','.naaz/python-packages','-r','requirements.txt'];
-    return this.run({command,args,cwd:input.cwd??'.',runtime,network:true,timeoutMs:input.timeoutMs??300000});
+    return this.run({command,args,cwd:input.cwd??'.',runtime,network:true,gpu:false,timeoutMs:input.timeoutMs??300000});
   }
 }
