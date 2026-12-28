@@ -60,7 +60,7 @@ export function buildImplementationPlanWaves(tasks:ImplementationPlanTask[]):Imp
     const wave:ImplementationPlanTask[]=[];const selectedScopes:string[]=[];
     for(const task of ready){
       const scopes=task.scope.map(normalize);
-      if(scopes.some(scope=>!scope||scope==='.'||scope.startsWith('/')||scope.split('/').includes('..')))throw new Error('Implementation plan scopes must be safe project-relative paths.');
+      if(scopes.some(scope=>!scope||scope==='.'||scope.startsWith('/')||/^[a-zA-Z]:/.test(scope)||scope.split('/').includes('..')))throw new Error('Implementation plan scopes must be safe project-relative paths.');
       const overlaps=scopes.some(scope=>selectedScopes.some(selected=>scope===selected||scope.startsWith(selected+'/')||selected.startsWith(scope+'/')));
       if(overlaps||wave.length>=3)continue;
       wave.push(task);selectedScopes.push(...scopes);
