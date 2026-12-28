@@ -295,3 +295,25 @@ describe('desktop static frontend hosting',()=>{
     }finally{await app.close();rmSync(root,{recursive:true,force:true});}
   });
 });
+
+describe('semantic memory API',()=>{
+  it('stores embeddings, detects semantic duplicates and recalls by vector similarity',async()=>{
+    vi.stubEnv('NAAZ_EMBEDDING_BASE_URL','http://127.0.0.1:11434/v1');
+    vi.stubEnv('NAAZ_EMBEDDING_MODEL','test-embed');
+    const embedding= [1,0,0,0,0,0,0,0];
+    const fetchMock=vi.fn().mockResolvedValue(new Response(JSON.stringify({data:[{embedding}]}),{status:200,headers:{'content-type':'application/json'}}));
+    vi.stubGlobal('fetch',fetchMock);
+    const root=mkdtempSync(join(tmpdir(),'naaz-semantic-memory-'));
+    const app=await buildServer({root,databasePath:':memory:',modelConfig:config});
+    try{
+      const saved=await app.inject({method:'POST',url:'/api/memory',payload:{content:'Naaz uses Docker-backed project execution and local memory.'}});
+      expect(saved.statusCode).toBe(200);
+      expect(saved.json()).toMatchObject({embedding:true});
+      const duplicate=await app.inject({method:'POST',url:'/api/memory',payload:{content:'Project tasks run inside an isolated container.'}});
+      expect(duplicate.statusCode).toBe(409);
+      const search=await app.inject({method:'GET',url:'/api/memory?q=isolated+container+execution'});
+      expect(search.statusCode).toBe(200);
+      expect(search.json()).toEqual(expect.arrayContaining([expect.objectContaining({content:'Naaz uses Docker-backed project execution and local memory.'})]));
+    }finally{await app.close();rmSync(root,{recursive:true,force:true});}
+  });
+});
