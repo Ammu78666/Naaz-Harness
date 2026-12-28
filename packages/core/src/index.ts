@@ -42,7 +42,7 @@ export function canParallelizeImplementationDelegates(calls: Array<{ name: strin
   }
   return true;
 }
-export type ImplementationPlanTask={id:string;task:string;scope:string[];dependsOn?:string[]};
+export type ImplementationPlanTask={id:string;task:string;scope:string[];dependsOn?:string[]|undefined};
 export function buildImplementationPlanWaves(tasks:ImplementationPlanTask[]):ImplementationPlanTask[][]{
   if(!tasks.length||tasks.length>12)throw new Error('An implementation plan must contain between one and twelve tasks.');
   const byId=new Map<string,ImplementationPlanTask>();
@@ -155,7 +155,7 @@ export class AgentRuntime extends EventEmitter {
   private async delegateImplementationPlan(value:unknown):Promise<Record<string,unknown>>{
     const input=z.object({tasks:z.array(z.object({id:z.string().trim().min(1).max(40),task:z.string().trim().min(10).max(4000),scope:z.array(z.string().trim().min(1).max(200)).min(1).max(20),dependsOn:z.array(z.string().trim().min(1).max(40)).max(12).optional()}).strict()).min(1).max(12)}).strict().parse(value);
     const waves=buildImplementationPlanWaves(input.tasks);
-    const results:Array<{id:string;status:'completed'|'failed'|'blocked';result?:Record<string,unknown>;error?:string}>=[];
+    const results:Array<{id:string;status:'completed'|'failed'|'blocked';result?:Record<string,unknown>|undefined;error?:string|undefined}>=[];
     const completed=new Set<string>();const failed=new Set<string>();
     for(const wave of waves){
       const runnable=wave.filter(task=>(task.dependsOn??[]).every(id=>completed.has(id)));
