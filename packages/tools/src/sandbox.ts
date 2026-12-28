@@ -53,6 +53,7 @@ export function buildPreviewDockerArgs(root:string,input:SandboxCommand & {port:
   const parsed=SandboxCommandSchema.parse(commandInput);
   if(!Number.isInteger(port)||port<1||port>65535)throw new Error('Preview port must be between 1 and 65535.');
   if(parsed.network)throw new Error('Preview containers use a private internal network; outbound networking is disabled.');
+  if(parsed.gpu)throw new Error('GPU passthrough is available for project commands, not preview containers.');
   if(root.includes(','))throw new Error('Workspace paths containing commas cannot be mounted safely by Docker.');
   if(!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,60}$/.test(container)||!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,60}$/.test(network))throw new Error('Invalid preview container or network name.');
   const executable=parsed.command;
