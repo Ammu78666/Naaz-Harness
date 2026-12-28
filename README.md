@@ -160,7 +160,7 @@ Treat package registries and dependency metadata as untrusted. Package tools can
 
 Naaz can start and stop per-preview Docker containers. Each preview uses a private internal Docker network and publishes its port only to the host loopback interface. The resulting URL is intended for local viewing.
 
-A dedicated dashboard preview panel and cleanup after an unclean server restart are not yet complete. See [PROGRESS.md](PROGRESS.md).
+The dashboard includes a Live Preview panel that lists active previews, opens the selected project in a sandboxed iframe, and stops preview containers. Preview containers and their internal networks carry workspace-specific Docker labels; stale resources are removed when the next preview is started after an unclean shutdown. This recovery is triggered on the next preview start rather than by a background daemon.
 
 ## Multi-agent delegation
 
@@ -183,7 +183,7 @@ The server stores session and lifecycle event data in SQLite. Events include run
 
 Naaz includes persistent memory with create, search, list, update, and delete operations. The dashboard provides a management page. Relevant records can be recalled into a new run within a bounded context budget.
 
-The agent can explicitly save and search verified project knowledge. Background extraction of durable user facts/preferences is heuristic. Search uses SQLite FTS5; duplicate matching uses TF-IDF weighting and a small synonym map—not vector embeddings. Historical compaction uses extractive summaries rather than model-generated summaries.
+The agent can explicitly save and search verified project knowledge. Background extraction of durable user facts/preferences is heuristic. SQLite FTS5 remains the fallback. When `NAAZ_EMBEDDING_BASE_URL` and `NAAZ_EMBEDDING_MODEL` are configured, Naaz stores normalized vectors in SQLite and uses cosine similarity for semantic recall and duplicate detection. During compaction it asks the configured chat model for a faithful summary and falls back to extractive summarisation if that request fails. Embedding calls are optional and can use a local OpenAI-compatible endpoint such as Ollama.
 
 Memory is reference context, not executable policy. Saved content must not override system or application safety rules.
 
@@ -195,16 +195,16 @@ Before agent write/edit operations, Naaz creates durable checkpoints. The dashbo
 
 Naaz can use [Moli](https://github.com/lexmount/moli) as a local headless browser. It starts on demand and connects through `playwright-core`.
 
-Supported public-page operations include:
+Supported operations include:
 
 - Navigate to public HTTP/HTTPS pages and extract rendered text.
-- Follow ordinary links.
+- Follow ordinary links and click visible enabled controls.
 - Fill search inputs.
 - Submit constrained same-origin forms that do not contain password or file fields.
 - Download public-page files into a new project-contained path, with URL revalidation and a 25 MB streaming limit.
 - Scroll pages and capture bounded PNG screenshots.
 
-The browser blocks private-network destinations and is configured to block private networks during navigation. It is intended for public research on pages you are authorized to access. It does not bypass authentication, paywalls, CAPTCHAs, or access controls. Authenticated browser profiles, arbitrary cross-origin form submission, and full browser/computer interaction are not implemented.
+The browser blocks private-network destinations and is configured to block private networks during navigation. It does not bypass authentication, paywalls, CAPTCHAs, or access controls. Authenticated state can be saved, loaded, listed and deleted using encrypted local profiles (AES-256-GCM) containing cookies, local storage and IndexedDB. Profile encryption keys are stored under `.naaz/` with restrictive file permissions. Load a saved profile before navigating to its site. Password-field entry and full browser/computer interaction are not exposed; cross-origin form submission remains blocked.
 
 On Windows, the documented Moli installer command is:
 
@@ -254,6 +254,7 @@ The React/Vite dashboard is the primary user interface. It includes:
 - MCP server connections.
 - Lifecycle webhook management.
 - Run/model/tool observability metrics.
+- Live Preview panel for active Docker preview containers.
 
 The dashboard is a client of the Fastify service; it is not a separate agent runtime.
 
@@ -262,6 +263,18 @@ The dashboard is a client of the Fastify service; it is not a separate agent run
 The server exposes the runtime to the dashboard and CLI through HTTP and WebSocket interfaces. It handles session/event persistence, settings and memory endpoints, MCP lifecycle, webhooks, and observability. Chat streaming is delivered using server-sent events for supported providers.
 
 Default bind address and port are `127.0.0.1:4317`. The web development server normally runs at `http://localhost:5173`.
+
+### Desktop application
+
+An Electron desktop shell is available under `apps/desktop`. It starts the local Fastify runtime, serves the built React dashboard from the same local server, and stores the workspace and SQLite database in the operating system's per-user application-data directory.
+
+Build the current platform installer from the repository root:
+
+```bash
+pnpm desktop:dist
+```
+
+The electron-builder targets are Windows NSIS, macOS DMG and Linux AppImage. See [apps/desktop/README.md](apps/desktop/README.md). Signing/notarization requires valid publisher certificates and credentials supplied through protected CI secrets; unsigned builds are not certified for public distribution.
 
 ### CLI
 
@@ -383,6 +396,11 @@ The complete starting template is [`.env.example`](.env.example). Common setting
 | `NAAZ_CHAT_RATE_LIMIT_PER_MINUTE` | Chat endpoint rate limit |
 | `NAAZ_ALLOWED_ORIGINS` | Additional trusted dashboard origins for WebSocket connections |
 | `NAAZ_MOLI_PATH` | Optional explicit path to the Moli executable |
+| `NAAZ_EMBEDDING_BASE_URL` | Optional OpenAI-compatible embeddings endpoint base URL |
+| `NAAZ_EMBEDDING_MODEL` | Embedding model ID used for semantic memory recall and deduplication |
+| `NAAZ_EMBEDDING_API_KEY` | Optional credential for the embedding endpoint |
+| `NAAZ_ENABLE_GPU` | Set to `1` to permit Python Docker commands to request `--gpus all` |
+| `NAAZ_WEB_ROOT` | Optional production web build directory served by Fastify |
 | `NAAZ_INPUT_PRICE_PER_1M_USD` | Explicit input-token price used for cost estimates |
 | `NAAZ_OUTPUT_PRICE_PER_1M_USD` | Explicit output-token price used for cost estimates |
 
@@ -420,8 +438,10 @@ pnpm eval
 - `pnpm build` builds packages and apps.
 - `pnpm eval` runs deterministic safety/runtime smoke checks after building.
 - `pnpm eval:model` runs optional live coding smoke trials against the configured model. It requires provider credentials and may incur API costs.
+- `pnpm eval:benchmark` runs the broader coding-task rubric in isolated workspaces and returns evidence-based model-graded scores; it requires provider credentials and is not an independent human evaluation.
+- `pnpm e2e` runs Chromium browser end-to-end tests against the dashboard.
 
-Optional Docker runtime/preview integration checks can be enabled with `NAAZ_DOCKER_INTEGRATION_EVAL=1`. CI is the source of truth for whether the current commit passed its checks; do not infer a passing build from a successful commit alone.
+Optional Docker runtime/preview integration checks can be enabled with `NAAZ_DOCKER_INTEGRATION_EVAL=1`. The desktop installer workflow is in `.github/workflows/desktop.yml` and can be run manually or from a published release. CI is the source of truth for whether the current commit passed its checks; do not infer a passing build from a successful commit alone.
 
 Useful references:
 
@@ -430,26 +450,20 @@ Useful references:
 - [Implementation status](PROGRESS.md)
 - [Evaluation guide](evals/README.md)
 
-> **Implementation gap: 11 items**  
-> The following 11 capabilities or completeness items are not fully implemented yet. Some are partial capabilities rather than entirely absent features; the details are listed below.
+> **Implementation gap: 7 areas**  
+> These are remaining limitations or externally dependent items, not claims that the related foundations are absent.
 
 ## Current limitations
 
-The following are intentionally called out so contributors and users can distinguish shipped functionality from roadmap work:
+- Multi-user identity, roles, account management and per-user data isolation are not implemented. Interactive provider OAuth is also not implemented.
+- Authenticated browser profiles are encrypted and supported, but a user-facing password-entry workflow and full browser/computer interaction are not implemented.
+- Parallel implementation delegates support up to three non-overlapping scopes, but the fully autonomous dependency-aware planner is not implemented.
+- GPU passthrough is available for Python commands when enabled and configured, but a complete GPU ML training/inference orchestration layer has not been implemented or hardware-verified.
+- Electron packaging targets Windows NSIS, macOS DMG and Linux AppImage. Signed/notarized installer verification requires valid platform certificates and credentials; unsigned builds are not certified for public distribution.
+- The optional full coding benchmark uses the configured model as both coding agent and judge. It is not independent human-reviewed certification and has not been run against a live provider in this session.
+- Naaz does not run an unattended self-modification loop. Code mode can build and repair project code within the available tools and validation budget, but changes remain task-driven.
 
-- No multi-user identity, account management, roles, or per-user storage isolation.
-- No interactive provider OAuth login flow.
-- No authenticated browser profiles or unrestricted browser/computer interaction.
-- No full browser end-to-end test suite.
-- No fully parallel multi-agent planner/scheduler; the orchestrator sequences scoped delegates.
-- No embedding-based semantic memory deduplication or abstractive memory summaries.
-- No dedicated dashboard preview panel or guaranteed preview cleanup after an unclean server restart.
-- No native desktop GUI launch/signing or verified Windows/macOS installers.
-- No GPU passthrough or accelerated ML training/inference workflow; CPU-first Python project workflows are the supported baseline.
-- The optional `pnpm eval:benchmark` command runs the broader coding-task rubric and produces model-graded acceptance and safety scores. It requires provider credentials, uses the configured model as both agent and judge, and has not been run in CI; treat its output as a comparative signal rather than independent certification.
-- No autonomous self-modification loop. Changes are task-driven and should be verified by tests and CI.
-
-This list can change as implementation progresses. [PROGRESS.md](PROGRESS.md) is the more detailed status source.
+The detailed current status is tracked in [PROGRESS.md](PROGRESS.md).
 
 ## Where to start contributing
 
