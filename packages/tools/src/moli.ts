@@ -6,6 +6,7 @@ import { createWriteStream } from 'node:fs';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import path from 'node:path';
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { safePath } from '@naaz/safety';
 
 const MAX_TEXT = 20000;
@@ -123,6 +124,85 @@ export class MoliBrowser {
     const page = await this.currentPage();
     const result = await page.evaluate(() => ({ title: document.title, text: document.body?.innerText ?? '' }));
     return { url: page.url(), title: result.title, text: result.text.slice(0, MAX_TEXT), truncated: result.text.length > MAX_TEXT, browser: 'Moli' };
+  }
+
+  private validateProfileName(name:string):string {
+    const normalized=name.trim();
+    if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}$/.test(normalized))throw new Error('Profile names must contain 1–40 letters, numbers, underscores or hyphens.');
+    return normalized;
+  }
+
+  private async profileKey():Promise<Buffer>{
+    const directory=path.join(this.root,'.naaz');
+    const filename=path.join(directory,'browser-profile.key');
+    await fs.mkdir(directory,{recursive:true});
+    try{
+      const key=await fs.readFile(filename);
+      if(key.length!==32)throw new Error('Browser profile encryption key is invalid. Existing encrypted profiles cannot be read.');
+      return key;
+    }catch(error){
+      if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error;
+      const key=randomBytes(32);
+      try{await fs.writeFile(filename,key,{flag:'wx',mode:0o600});await fs.chmod(filename,0o600);return key;}
+      catch(writeError){if((writeError as NodeJS.ErrnoException).code==='EEXIST')return this.profileKey();throw writeError;}
+    }
+  }
+
+  async saveProfile(input:{name:string}){
+    const name=this.validateProfileName(input.name);await this.start();
+    const context=this.browser!.contexts()[0];if(!context)throw new Error('Browser context is unavailable.');
+    const state=await context.storageState({indexedDB:true});
+    const key=await this.profileKey();const iv=randomBytes(12);const cipher=createCipheriv('aes-256-gcm',key,iv);
+    const encrypted=Buffer.concat([cipher.update(JSON.stringify(state),'utf8'),cipher.final()]);
+    const payload=Buffer.concat([Buffer.from('NAAZ1'),iv,cipher.getAuthTag(),encrypted]);
+    const directory=path.join(this.root,'.naaz','browser-profiles');await fs.mkdir(directory,{recursive:true});
+    const target=path.join(directory,name+'.json.enc');const temp=target+'.'+randomBytes(6).toString('hex')+'.tmp';
+    try{await fs.writeFile(temp,payload,{flag:'wx',mode:0o600});await fs.chmod(temp,0o600);await fs.rename(temp,target);}
+    catch(error){await fs.rm(temp,{force:true});throw error;}
+    return {saved:true,name,encrypted:true,includesCookies:true,includesLocalStorage:true};
+  }
+
+  async loadProfile(input:{name:string}){
+    const name=this.validateProfileName(input.name);const directory=path.join(this.root,'.naaz','browser-profiles');
+    const payload=await fs.readFile(path.join(directory,name+'.json.enc'));
+    if(payload.length<33||payload.subarray(0,5).toString()!=='NAAZ1')throw new Error('Browser profile file is invalid or unsupported.');
+    const key=await this.profileKey();const iv=payload.subarray(5,17);const tag=payload.subarray(17,33);const decipher=createDecipheriv('aes-256-gcm',key,iv);decipher.setAuthTag(tag);
+    let state:{cookies?:unknown[];origins?:Array<{origin:string;localStorage?:Array<{name:string;value:string}>}>};
+    try{state=JSON.parse(Buffer.concat([decipher.update(payload.subarray(33)),decipher.final()]).toString('utf8')) as typeof state;}
+    catch{throw new Error('Could not decrypt browser profile. The local encryption key may have changed.');}
+    await this.start();const context=this.browser!.contexts()[0];if(!context)throw new Error('Browser context is unavailable.');
+    if(state.cookies?.length)await context.addCookies(state.cookies as Parameters<typeof context.addCookies>[0]);
+    const origins=state.origins??[];
+    await context.addInitScript((storedOrigins:Array<{origin:string;localStorage?:Array<{name:string;value:string}>}>)=>{
+      const stored=storedOrigins.find(item=>item.origin===window.location.origin);
+      for(const entry of stored?.localStorage??[])try{window.localStorage.setItem(entry.name,entry.value);}catch{/* Storage can be unavailable on restricted origins. */}
+    },origins);
+    return {loaded:true,name,cookies:state.cookies?.length??0,origins:origins.length};
+  }
+
+  async listProfiles(){
+    const directory=path.join(this.root,'.naaz','browser-profiles');
+    try{return (await fs.readdir(directory)).filter(file=>/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}\\.json\\.enc$/.test(file)).map(file=>file.slice(0,-9));}
+    catch(error){if((error as NodeJS.ErrnoException).code==='ENOENT')return [];throw error;}
+  }
+
+  async deleteProfile(input:{name:string}){
+    const name=this.validateProfileName(input.name);const target=path.join(this.root,'.naaz','browser-profiles',name+'.json.enc');
+    await fs.rm(target);return {deleted:true,name};
+  }
+
+  async click(input:{selector:string}){
+    if(!input.selector.trim()||input.selector.length>500)throw new Error('A CSS selector of at most 500 characters is required.');
+    const page=await this.currentPage();const locator=page.locator(input.selector).first();
+    const allowed=await locator.evaluate(element=>{
+      if(!element.isConnected||!element.getClientRects().length)return false;
+      if(element instanceof HTMLInputElement&&['password','file','hidden'].includes(element.type))return false;
+      return !element.hasAttribute('disabled')&&!element.closest('[inert]');
+    });
+    if(!allowed)throw new Error('The selected control is not visible or is disabled.');
+    await locator.click({timeout:15000});
+    await page.waitForLoadState('domcontentloaded',{timeout:5000}).catch(()=>undefined);
+    return this.read();
   }
 
   async clickLink(input: { selector: string }) {
