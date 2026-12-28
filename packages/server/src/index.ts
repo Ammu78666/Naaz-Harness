@@ -955,7 +955,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     });
   });
   if(opts.webRoot&&existsSync(resolve(opts.webRoot,'index.html'))){
-    await app.register(fastifyStatic,{root:resolve(opts.webRoot),prefix:'/',decorateReply:false});
+    await app.register(fastifyStatic,{root:resolve(opts.webRoot),prefix:'/',wildcard:false});
     app.setNotFoundHandler((request,reply)=>{
       if(request.method==='GET'&&!request.url.startsWith('/api/')&&request.url!=='/health'&&request.url!=='/ws')return reply.type('text/html').sendFile('index.html');
       return reply.code(404).send({error:'Route not found.'});
