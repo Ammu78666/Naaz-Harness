@@ -1,133 +1,185 @@
 <div align="center">
 
-  <img src="apps/web/public/naaz-harness-mark.png" alt="Naaz Harness logo" width="112" />
+  <img src="apps/web/public/naaz-harness-mark.png" width="104" alt="Naaz Harness" />
 
-  # Naaz Harness
+  <h1>Naaz Harness</h1>
 
-  **Build. Delegate. Inspect. Ship.**
+  **Your AI workspace for building software.**
 
-  A local-first AI workspace that helps developers understand codebases, build software,
-  and coordinate tools and agents from one place.
+  Understand codebases, work with AI agents, run tools in controlled environments, and manage development from one place.
 
   <p>
-    <a href="https://github.com/Ammu78666/Naaz-Harness/actions"><img src="https://img.shields.io/github/actions/workflow/status/Ammu78666/Naaz-Harness/ci.yml?style=flat-square&logo=githubactions&label=CI" alt="CI status" /></a>
-    <a href="https://github.com/Ammu78666/Naaz-Harness/stargazers"><img src="https://img.shields.io/github/stars/Ammu78666/Naaz-Harness?style=flat-square&logo=github" alt="GitHub stars" /></a>
-    <a href="https://github.com/Ammu78666/Naaz-Harness/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-see%20LICENSE-blue?style=flat-square" alt="License" /></a>
-    <img src="https://img.shields.io/badge/TypeScript-first-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
-    <img src="https://img.shields.io/badge/Windows-macOS-Linux-555?style=flat-square" alt="Windows, macOS and Linux" />
+    <a href="https://github.com/Ammu78666/Naaz-Harness/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Ammu78666/Naaz-Harness/ci.yml?style=for-the-badge&label=build" alt="Build status" /></a>
+    <a href="https://github.com/Ammu78666/Naaz-Harness/stargazers"><img src="https://img.shields.io/github/stars/Ammu78666/Naaz-Harness?style=for-the-badge&logo=github&label=stars" alt="GitHub stars" /></a>
+    <a href="https://github.com/Ammu78666/Naaz-Harness/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-see%20LICENSE-informational?style=for-the-badge" alt="License" /></a>
+  </p>
+  <p>
+    <img src="https://img.shields.io/badge/TypeScript-primary-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
+    <img src="https://img.shields.io/badge/React-UI-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React" />
+    <img src="https://img.shields.io/badge/Electron-desktop-47848F?style=flat-square&logo=electron&logoColor=white" alt="Electron" />
+    <img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-platforms-555?style=flat-square" alt="Windows, macOS and Linux" />
   </p>
 
-  **[Get started](#-quick-start) · [Explore features](#-what-it-does) · [Architecture](#-how-it-works) · [Security](#-security) · [Contributing](#-development)**
+  <p>
+    <a href="#-overview">Overview</a> ·
+    <a href="#-capabilities">Capabilities</a> ·
+    <a href="#-architecture">Architecture</a> ·
+    <a href="#-get-started">Get started</a> ·
+    <a href="#-security">Security</a>
+  </p>
 
 </div>
 
 ---
 
-## Project overview
+## ✦ Overview
+
+Naaz Harness is a local-first AI development environment. It brings an AI agent runtime, project tools, model providers, integrations, and a desktop interface into one workspace.
 
 | | |
-|---|---|
-| **Product** | AI agent runtime and developer workspace |
-| **Stack** | TypeScript · React · Vite · Fastify · Electron · SQLite |
-| **Monorepo** | pnpm workspaces |
-| **Desktop targets** | Windows · macOS · Linux |
-| **Default branch** | `main` |
+|:--|:--|
+| **Purpose** | AI-assisted software development |
+| **Technology** | TypeScript, React, Vite, Fastify, Electron, SQLite |
+| **Workspace** | pnpm monorepo |
+| **Interfaces** | Web dashboard, CLI, desktop app |
+| **Platforms** | Windows, macOS, Linux |
 
-> [!NOTE]
-> Naaz is under active development. Feature availability depends on configuration and local services. See [Current limitations](#-current-limitations) and [PROGRESS.md](PROGRESS.md) before using it in production.
+> [!IMPORTANT]
+> Naaz is actively being developed. Capabilities depend on configuration and local services. Review [implementation status](PROGRESS.md) and [current limitations](#-current-limitations) before relying on it in production.
 
-## ✨ What it does
+## ✨ Capabilities
 
-| Capability | Description |
-|---|---|
-| **AI providers** | OpenAI-compatible APIs, Anthropic, Gemini and Ollama |
-| **Agent runtime** | Bounded tool-use loop, structured events and permission-aware dispatch |
-| **Codebase tools** | Project-scoped file reading, listing, searching, writing and exact-match editing |
-| **Safe execution** | Docker-backed commands with resource limits and networking disabled by default |
-| **Live preview** | Isolated Docker previews exposed on host loopback |
-| **Multi-agent work** | Scoped research and implementation delegates with conflict checks |
-| **Memory & recovery** | SQLite-backed searchable memory, checkpoints and restore controls |
-| **Browser research** | Moli-powered browsing, constrained interactions and screenshots |
-| **Integrations** | MCP stdio and remote Streamable HTTP connections |
-| **Interfaces** | React dashboard, Fastify API/WebSocket server, CLI and Electron desktop app |
+<table>
+  <tr>
+    <th width="50%">🧠 AI and agents</th>
+    <th width="50%">🛠️ Development tools</th>
+  </tr>
+  <tr>
+    <td valign="top">
+      <strong>Multiple model providers</strong><br />
+      Connect OpenAI-compatible APIs, Anthropic, Gemini, or Ollama.<br /><br />
+      <strong>Agent runtime</strong><br />
+      Run bounded tool-use workflows with structured events and permission-aware dispatch.<br /><br />
+      <strong>Delegated work</strong><br />
+      Use scoped research and implementation delegates with conflict checks.
+    </td>
+    <td valign="top">
+      <strong>Project-aware coding</strong><br />
+      Read, search, list, write, and precisely edit files inside a configured project.<br /><br />
+      <strong>Controlled command execution</strong><br />
+      Run supported commands in Docker with resource limits and networking disabled by default.<br /><br />
+      <strong>Live previews</strong><br />
+      Launch supported project previews through isolated containers.
+    </td>
+  </tr>
+  <tr>
+    <th>🔌 Integrations and context</th>
+    <th>🖥️ Workspace experience</th>
+  </tr>
+  <tr>
+    <td valign="top">
+      <strong>MCP connections</strong><br />
+      Connect local stdio and remote Streamable HTTP MCP servers.<br /><br />
+      <strong>Browser research</strong><br />
+      Use the Moli-powered browser tools for constrained research and screenshots.<br /><br />
+      <strong>Persistent context</strong><br />
+      Store searchable memory, sessions, events, and checkpoints in SQLite.
+    </td>
+    <td valign="top">
+      <strong>Chat and Code modes</strong><br />
+      Move from questions and planning into a project-based coding workflow.<br /><br />
+      <strong>Multiple interfaces</strong><br />
+      Work through the React dashboard, terminal CLI, or Electron desktop shell.<br /><br />
+      <strong>Recovery controls</strong><br />
+      Use checkpoints and restore controls for supported workflows.
+    </td>
+  </tr>
+</table>
 
-## 🖥️ Screenshots
+## 🖼️ Product preview
 
-Actual application screenshots are not yet committed. This section will be populated with captures from a verified running build rather than mockups.
+Real application screenshots have not yet been added to this repository. Rather than show mockups as if they were working product screens, this section will be updated with captures from a verified build.
 
-## 🧭 How it works
+## 🧭 Architecture
 
-A request moves through the interface, runtime, safety checks and registered tools. Tool results return to the model until the run completes or reaches its configured limit.
+A request enters through the dashboard or CLI, reaches the API and agent runtime, passes permission checks, and is dispatched to registered tools. Results and events are returned to the interface and stored locally.
 
 ```mermaid
 flowchart TD
-    U[You] --> UI[Dashboard / CLI]
+    USER[Developer] --> UI[Web / CLI / Desktop]
     UI --> API[Fastify API]
     API --> AGENT[Agent runtime]
-    AGENT <--> MODEL[Configured AI provider]
-    AGENT --> POLICY[Permission and safety checks]
-    POLICY -->|Allowed| TOOLS[Registered tools]
-    POLICY -->|Denied| RESULT[Denied result]
-    TOOLS --> FILES[Project files]
-    TOOLS --> DOCKER[Docker execution / preview]
+    AGENT <--> MODEL[AI model provider]
+    AGENT --> GUARD[Safety and permission checks]
+    GUARD --> TOOLS[Registered tools]
+    TOOLS --> PROJECT[Project files]
+    TOOLS --> DOCKER[Docker execution and previews]
     TOOLS --> BROWSER[Moli browser]
     TOOLS --> MCP[MCP integrations]
-    FILES --> AGENT
+    PROJECT --> AGENT
     DOCKER --> AGENT
     BROWSER --> AGENT
     MCP --> AGENT
-    RESULT --> AGENT
-    AGENT --> DB[(SQLite sessions, events, memory)]
+    AGENT <--> DB[(SQLite)]
     AGENT --> UI
 ```
 
-### Core packages
+### Workspace map
 
-| Package | Responsibility |
-|---|---|
-| `packages/models` | Provider adapters, streaming and model fallback |
-| `packages/core` | Agent loop, lifecycle events and tool dispatch |
-| `packages/safety` | Permission decisions, path checks, secret masking and checkpoints |
-| `packages/tools` | File operations, Docker, previews, dependency installation and browser tools |
-| `packages/server` | Fastify API, SQLite, memory, MCP and observability |
+| Component | Role |
+|:--|:--|
+| `packages/models` | Model provider adapters, streaming, and fallback |
+| `packages/core` | Agent loop, lifecycle events, and tool dispatch |
+| `packages/safety` | Permissions, path checks, secret masking, and checkpoints |
+| `packages/tools` | File tools, Docker, previews, dependency installation, and browser tools |
+| `packages/server` | Fastify API, SQLite, memory, MCP, and observability |
 | `packages/cli` | Terminal interface and diagnostics |
-| `apps/web` | React/Vite dashboard |
-| `apps/desktop` | Electron desktop shell |
-| `skills/`, `docs/`, `evals/` | Workflow guidance, documentation and evaluations |
+| `apps/web` | React and Vite dashboard |
+| `apps/desktop` | Electron desktop application |
+| `skills/`, `docs/`, `evals/` | Workflow guidance, documentation, and evaluations |
 
-For detailed component boundaries, see [Architecture](docs/ARCHITECTURE.md).
+More detail: [Architecture documentation](docs/ARCHITECTURE.md).
 
-## 🧰 Working modes
+## 💬 Working modes
 
-- **Chat mode** is for questions, explanations, research and planning.
-- **Code mode** adds a project workflow: inspect files, plan changes, edit code, install dependencies through the dedicated installer, run sandboxed commands and preview supported projects.
+<details open>
+  <summary><strong>Chat mode</strong> — ask, explore, and plan</summary>
 
-Code mode does not bypass safety controls or expose the host shell to the model.
+  Use Chat mode for questions, explanations, research, and planning.
+</details>
 
-## 🔌 Models and integrations
+<details>
+  <summary><strong>Code mode</strong> — work inside a project</summary>
 
-Set a provider in `.env`. Supported adapters:
+  Code mode adds a project workflow: inspect files, plan changes, edit code, install dependencies through the dedicated installer, run sandboxed commands, and preview supported projects.
 
-| Provider | `NAAZ_PROVIDER` | Example base URL |
-|---|---|---|
+  Code mode does not bypass safety controls or expose the host shell to the model.
+</details>
+
+## 🔗 Model providers and integrations
+
+Configure a provider in your `.env` file.
+
+| Provider | `NAAZ_PROVIDER` | Example endpoint |
+|:--|:--|:--|
 | OpenAI-compatible / OpenRouter | `openai-compatible` | `https://openrouter.ai/api/v1` |
 | Anthropic | `anthropic` | `https://api.anthropic.com` |
 | Google Gemini | `gemini` | `https://generativelanguage.googleapis.com/v1beta` |
 | Ollama | `ollama` | `http://127.0.0.1:11434/v1` |
 
-Naaz also supports local and remote MCP servers. Connected MCP tools can act on external services, so connect only servers you trust. See [Configuration](#-configuration).
+Naaz also supports local and remote MCP servers. MCP tools can interact with external services, so connect only servers you trust.
 
-## ⚡ Quick start
+## 🚀 Get started
 
 ### Requirements
 
 - Node.js 22+
 - pnpm 9+
 - An AI provider/API key, or a local model server such as Ollama
-- Docker Desktop or Docker Engine for sandboxed commands, dependency installation and previews
+- Docker Desktop or Docker Engine for sandboxed commands, dependency installation, and previews
 - Moli installed for browser research
 
-### Install
+### 1. Clone and install
 
 ```bash
 git clone https://github.com/Ammu78666/Naaz-Harness.git
@@ -136,19 +188,23 @@ corepack enable
 pnpm install
 ```
 
-Create your environment file:
+### 2. Configure your environment
 
 **Windows CMD**
+
 ```cmd
 copy .env.example .env
 ```
 
-**PowerShell / macOS / Linux**
+**PowerShell, macOS, or Linux**
+
 ```bash
 cp .env.example .env
 ```
 
-Edit `.env` with your provider, model, base URL and API key. Then build and start:
+Open `.env` and set your provider, model, base URL, and API key.
+
+### 3. Build and run
 
 ```bash
 pnpm build
@@ -164,56 +220,57 @@ pnpm --filter @naaz/web dev
 
 Open the local URL printed by Vite (normally `http://localhost:5173`). The API listens on `http://127.0.0.1:4317` by default.
 
-For combined development mode, run `pnpm dev`.
+For combined development mode, use `pnpm dev`.
 
-### Desktop build
+### Desktop package
 
 ```bash
 pnpm desktop:dist
 ```
 
-Targets: Windows NSIS, macOS DMG and Linux AppImage. Signing and notarization require platform certificates and CI secrets. See [Desktop documentation](apps/desktop/README.md).
+Build targets are Windows NSIS, macOS DMG, and Linux AppImage. Signing and notarization require platform certificates and CI secrets. See the [desktop build guide](apps/desktop/README.md).
 
 ## ⚙️ Configuration
 
-The full template is [`.env.example`](.env.example). Common settings:
+The complete configuration template is [`.env.example`](.env.example). Common settings:
 
-| Variable | Purpose |
-|---|---|
-| `NAAZ_PROVIDER` | Provider adapter: `openai-compatible`, `anthropic`, `gemini` or `ollama` |
+| Variable | Description |
+|:--|:--|
+| `NAAZ_PROVIDER` | Provider adapter |
 | `NAAZ_BASE_URL` | Provider API endpoint |
-| `NAAZ_MODEL` | Model ID |
+| `NAAZ_MODEL` | Model identifier |
 | `NAAZ_API_KEY` | Provider credential |
 | `NAAZ_FALLBACK_MODELS` | Optional comma-separated fallback model IDs |
-| `NAAZ_PROJECT_ROOT` | Project directory available to tools |
+| `NAAZ_PROJECT_ROOT` | Project directory exposed to tools |
 | `NAAZ_DATABASE` | SQLite database path |
 | `HOST` / `PORT` | Server bind address and port |
 | `NAAZ_SERVER_TOKEN` | Optional bearer token for non-loopback API clients |
 | `NAAZ_REQUIRE_LOCAL_AUTH` | Require bearer auth for loopback clients when set to `1` |
 | `NAAZ_MOLI_PATH` | Optional Moli executable path |
 | `NAAZ_EMBEDDING_BASE_URL` / `NAAZ_EMBEDDING_MODEL` | Optional semantic-memory embedding service |
-| `NAAZ_ENABLE_GPU` | Allow Python Docker commands to request GPU passthrough when set to `1` |
+| `NAAZ_ENABLE_GPU` | Allow GPU passthrough for configured Python Docker commands when set to `1` |
 
-Never commit `.env`, API keys or access tokens. Local state is stored under `.naaz/`.
+Never commit `.env`, API keys, or access tokens. Local state is stored under `.naaz/`.
 
 ## 🔐 Security
 
-Naaz treats model output, repository files, tool arguments and network responses as untrusted input.
+Naaz treats model output, repository files, tool arguments, and network responses as untrusted input.
 
 - Project file operations are confined to the configured root and reject traversal and symlink escapes.
 - Project commands run in Docker with resource limits and networking disabled by default.
-- Dependency installation has a separate network-enabled flow; keep secrets out of the mounted workspace.
+- Dependency installation uses a separate network-enabled flow. Keep secrets out of the mounted workspace.
 - The API binds to loopback by default. Remote access should use a server token and a trusted network.
-- Browser tools are restricted to public destinations and do not bypass authentication, CAPTCHAs or access controls.
+- Browser tools are restricted to public destinations and do not bypass authentication, CAPTCHAs, or access controls.
 - MCP tools may modify connected external services.
-- Secret masking is heuristic; it is not a substitute for keeping credentials out of project files.
+- Secret masking is heuristic; it does not replace keeping credentials out of project files.
 - The current server is single-user. A bearer token is not a multi-user identity or role system.
 
-This is a local container sandbox, not a hosted VM or a complete virtual-machine security boundary. Do not expose a development instance directly to the public internet. Read [docs/SECURITY.md](docs/SECURITY.md) before changing execution or network settings.
+> [!WARNING]
+> This is a local container sandbox, not a hosted VM or a complete virtual-machine security boundary. Do not expose a development instance directly to the public internet. Read the [security guide](docs/SECURITY.md) before changing execution or network settings.
 
-## 🧪 Development
+## 🧪 Development and quality checks
 
-Run checks from the repository root:
+Run from the repository root:
 
 ```bash
 pnpm typecheck
@@ -227,46 +284,50 @@ Optional checks:
 - `pnpm eval:model` — live model checks; requires provider credentials and may incur API costs.
 - `pnpm eval:benchmark` — model-graded coding benchmark; not independent human certification.
 - `pnpm e2e` — Chromium dashboard end-to-end tests.
-- `NAAZ_DOCKER_INTEGRATION_EVAL=1` — enable optional Docker runtime/preview integration checks.
+- `NAAZ_DOCKER_INTEGRATION_EVAL=1` — enable optional Docker runtime and preview integration checks.
 
-CI is the source of truth for whether a commit passed. A successful commit alone does not mean tests passed.
+CI is the source of truth for whether a commit passed. A commit by itself does not mean tests passed.
 
 ## ⚠️ Current limitations
 
-- Multi-user accounts, roles and per-user data isolation are not implemented; interactive provider OAuth is also unavailable.
+- Multi-user accounts, roles, and per-user data isolation are not implemented; interactive provider OAuth is also unavailable.
 - Browser profiles can be saved encrypted, but password-field entry and full browser/computer interaction are not exposed.
 - Multi-agent scheduling supports up to three non-overlapping implementation scopes; task decomposition remains model-guided.
 - GPU passthrough is available for configured Python commands, but full GPU training/inference orchestration is not implemented or hardware-certified.
-- Desktop signing/notarization depends on external platform certificates and credentials.
+- Desktop signing and notarization depend on external platform certificates and credentials.
 - Live model evaluations and the broader coding benchmark require provider credentials and have not been independently human-certified.
 - Naaz does not run an unattended self-modification loop; code changes are task-driven.
 
-The detailed implementation status is maintained in [PROGRESS.md](PROGRESS.md).
+See [PROGRESS.md](PROGRESS.md) for the detailed implementation status.
 
-## 📚 Documentation
+## 📖 Documentation
 
-- [Architecture and runtime design](docs/ARCHITECTURE.md)
-- [Security model](docs/SECURITY.md)
-- [Implementation status](PROGRESS.md)
-- [Evaluation guide](evals/README.md)
-- [Desktop build instructions](apps/desktop/README.md)
+| Guide | What it covers |
+|:--|:--|
+| [Architecture](docs/ARCHITECTURE.md) | System design and component boundaries |
+| [Security](docs/SECURITY.md) | Permissions, execution, and trust boundaries |
+| [Progress](PROGRESS.md) | Implemented work and outstanding items |
+| [Evaluations](evals/README.md) | Test and evaluation workflows |
+| [Desktop](apps/desktop/README.md) | Desktop packaging instructions |
 
 ## 🤝 Contributing
 
-1. Read this README and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-2. Review [docs/SECURITY.md](docs/SECURITY.md) before changing tools, permissions or execution.
+1. Read this README and the [architecture guide](docs/ARCHITECTURE.md).
+2. Review the [security guide](docs/SECURITY.md) before changing tools, permissions, or execution.
 3. Check [PROGRESS.md](PROGRESS.md) so unfinished work is not mistaken for a shipped feature.
-4. Make changes in the relevant workspace and add tests for both allowed and denied behavior.
-5. Run typecheck, tests, build and the relevant evaluations.
+4. Make changes in the relevant workspace and add tests for allowed and denied behavior.
+5. Run typecheck, tests, build, and relevant evaluations.
 
-When adding tools, enforce permissions and path/network limits in application code—not only in prompts. When adding providers, keep provider-specific protocol handling inside `packages/models`.
+When adding tools, enforce permissions and path/network limits in application code—not only in prompts. Keep provider-specific protocol handling inside `packages/models`.
 
 ---
 
 <div align="center">
 
-  **Naaz Harness** · An evolving open-source developer workspace
+  **Naaz Harness**
 
-  <sub>Built for developers who want to understand, build and ship with AI.</sub>
+  *A workspace to understand, build, and ship software with AI.*
+
+  <sub>Open source · Local-first · Under active development</sub>
 
 </div>
