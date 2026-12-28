@@ -205,7 +205,7 @@ Supported operations include:
 - Download public-page files into a new project-contained path, with URL revalidation and a 25 MB streaming limit.
 - Scroll pages and capture bounded PNG screenshots.
 
-The browser blocks private-network destinations and is configured to block private networks during navigation. It does not bypass authentication, paywalls, CAPTCHAs, or access controls. Authenticated state can be saved, loaded, listed and deleted using encrypted local profiles (AES-256-GCM) containing cookies, local storage and IndexedDB. Profile encryption keys are stored under `.naaz/` with restrictive file permissions. Load a saved profile before navigating to its site. Password-field entry and full browser/computer interaction are not exposed; cross-origin form submission remains blocked.
+The browser blocks private-network destinations and is configured to block private networks during navigation. It does not bypass authentication, paywalls, CAPTCHAs, or access controls. Authenticated state can be saved, loaded, listed and deleted using encrypted local profiles (AES-256-GCM) containing cookies and local storage. Profile encryption keys are stored under `.naaz/` with restrictive file permissions. Load a saved profile before navigating to its site. Password-field entry and full browser/computer interaction are not exposed; cross-origin form submission remains blocked.
 
 On Windows, the documented Moli installer command is:
 
