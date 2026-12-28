@@ -22,7 +22,7 @@ SQLite FTS5 remains the default and fallback memory index. When an OpenAI-compat
 
 ## Authenticated browser profiles
 
-Moli browser profile state is stored beneath the project-local `.naaz/browser-profiles` directory. Cookies, local storage and IndexedDB state are serialized and encrypted using AES-256-GCM. The 256-bit key is created locally in `.naaz/browser-profile.key` with restrictive file permissions. Profile names are validated as simple identifiers and cannot contain paths. The agent can save, load, list and delete profiles; it is instructed not to request or enter passwords. A profile should be loaded before navigating to the associated site.
+Moli browser profile state is stored beneath the project-local `.naaz/browser-profiles` directory. Cookies and local storage are serialized and encrypted using AES-256-GCM. The 256-bit key is created locally in `.naaz/browser-profile.key` with restrictive file permissions. Profile names are validated as simple identifiers and cannot contain paths. The agent can save, load, list and delete profiles; it is instructed not to request or enter passwords. A profile should be loaded before navigating to the associated site.
 
 ## Preview lifecycle and desktop runtime
 
