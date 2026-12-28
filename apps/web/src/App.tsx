@@ -244,7 +244,8 @@ export default function App() {
       <button className={`nav ${page === 'preview' ? 'active' : ''}`} onClick={() => setPage('preview')}><Code2 size={17}/> <span>Live preview</span></button>
       <button className={`nav ${page === 'runs' ? 'active' : ''}`} onClick={() => setPage('runs')}><Activity size={17}/> <span>Runs & events</span></button>
       <button className={`nav ${page === 'settings' ? 'active' : ''}`} onClick={() => setPage('settings')}><Settings size={17}/> <span>Rules & API key</span></button>
-      <button className={`nav ${page === 'skills' ? 'active' : ''}`} onClick={() => setPage('skills')}><Bot size={17}/> <span>Skills library</span></button>\n      <button className={`nav ${page === 'memory' ? 'active' : ''}`} onClick={() => setPage('memory')}><BookOpen size={17}/> <span>Agent memory</span></button>
+      <button className={`nav ${page === 'skills' ? 'active' : ''}`} onClick={() => setPage('skills')}><Bot size={17}/> <span>Skills library</span></button>
+      <button className={`nav ${page === 'memory' ? 'active' : ''}`} onClick={() => setPage('memory')}><BookOpen size={17}/> <span>Agent memory</span></button>
       <button className={`nav ${page === 'plugins' ? 'active' : ''}`} onClick={() => setPage('plugins')}><Activity size={17}/> <span>MCP servers</span></button>
       <button className={`nav ${page === 'hooks' ? 'active' : ''}`} onClick={() => setPage('hooks')}><Activity size={17}/> <span>Lifecycle hooks</span></button>
       <button className={`nav ${page === 'observability' ? 'active' : ''}`} onClick={() => setPage('observability')}><Activity size={17}/> <span>Observability</span></button>
