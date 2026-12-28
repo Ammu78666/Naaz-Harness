@@ -79,7 +79,7 @@ export class DockerSandbox {
     const options = { cwd: workspace, timeout: 20000, maxBuffer: 512 * 1024, windowsHide: true, env: dockerEnvironment() };
     try {
       const containers = await execFileAsync(docker, ['ps', '-aq', '--filter', 'label=com.naaz.preview=true', '--filter', 'label=' + label], options);
-      const ids = containers.stdout.split(/\\r?\\n/).map(value => value.trim()).filter(Boolean);
+      const ids = containers.stdout.split(String.fromCharCode(10)).map(value => value.trim()).filter(Boolean);
       if (ids.length) await execFileAsync(docker, ['rm', '--force', ...ids], options);
     } catch (error) {
       const failure = error as Error & { code?: string };
@@ -88,7 +88,7 @@ export class DockerSandbox {
     }
     try {
       const networks = await execFileAsync(docker, ['network', 'ls', '-q', '--filter', 'label=com.naaz.preview=true', '--filter', 'label=' + label], options);
-      const ids = networks.stdout.split(/\\r?\\n/).map(value => value.trim()).filter(Boolean);
+      const ids = networks.stdout.split(String.fromCharCode(10)).map(value => value.trim()).filter(Boolean);
       for (const id of ids) await execFileAsync(docker, ['network', 'rm', id], options).catch(() => undefined);
     } catch { /* A missing network is harmless after container cleanup. */ }
   }
