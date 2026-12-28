@@ -18,7 +18,12 @@ jobs:
         with:
           node-version: 22
       - run: pnpm install --no-frozen-lockfile
+      - if: runner.os == 'Linux'
+        run: pnpm exec playwright install --with-deps chromium
+      - if: runner.os == 'Windows'
+        run: pnpm exec playwright install chromium
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
       - run: pnpm eval
+      - run: pnpm e2e
