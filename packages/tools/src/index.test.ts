@@ -1,4 +1,4 @@
-import {it,expect} from "vitest"; import fs from "node:fs/promises"; import os from "node:os"; import path from "node:path"; import {ProjectTools,ToolSchemas} from "./index.js"; import {validateBrowserUrl} from "./moli.js";
+import {it,expect,vi} from "vitest"; import fs from "node:fs/promises"; import os from "node:os"; import path from "node:path"; import {ProjectTools,ToolSchemas} from "./index.js"; import {validateBrowserUrl} from "./moli.js";
 it("reads and searches project files",async()=>{const root=await fs.mkdtemp(path.join(os.tmpdir(),"naaz-tools-")); await fs.writeFile(path.join(root,"a.txt"),"hello harness"); const t=new ProjectTools(root); expect(await t.read_file({path:"a.txt"})).toContain("hello"); expect((await t.search_text({query:"harness"})).length).toBe(1);});
 it("requires command approval",async()=>{const root=await fs.mkdtemp(path.join(os.tmpdir(),"naaz-tools-")); const t=new ProjectTools(root); await expect(t.run_command("node --version",false)).rejects.toThrow("approval");});
 it("writes files and edits only a unique exact match",async()=>{const root=await fs.mkdtemp(path.join(os.tmpdir(),"naaz-tools-"));const t=new ProjectTools(root);await t.write_file({path:"nested/a.txt",content:"before value"});await t.edit_file({path:"nested/a.txt",oldText:"before",newText:"after"});expect(await t.read_file({path:"nested/a.txt"})).toContain("after value");});
@@ -9,7 +9,7 @@ it("allows public web URLs and blocks local/private browser destinations",()=>{e
 
 it('validates browser screenshot requests and defaults to viewport capture',()=>{expect(ToolSchemas.browser_screenshot.parse({})).toEqual({});expect(ToolSchemas.browser_screenshot.parse({fullPage:true})).toEqual({fullPage:true});expect(()=>ToolSchemas.browser_screenshot.parse({fullPage:'yes'})).toThrow();});
 
-import { buildSandboxDockerArgs, buildPreviewDockerArgs, SandboxCommandSchema } from './sandbox.js';
+import { buildSandboxDockerArgs, buildPreviewDockerArgs, SandboxCommandSchema, DockerSandbox } from './sandbox.js';
 it('builds a hardened, network-isolated Docker execution command by default',()=>{
  const args=buildSandboxDockerArgs('/workspace',{command:'node',args:['--version'],cwd:'.',runtime:'node',timeoutMs:5000,network:false},'naaz-test-1');
  expect(args).toContain('--network');expect(args[args.indexOf('--network')+1]).toBe('none');
