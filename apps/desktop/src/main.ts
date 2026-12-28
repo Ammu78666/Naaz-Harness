@@ -18,6 +18,10 @@ async function createWindow(){
   const address=server.server.address();
   if(!address||typeof address==='string')throw new Error('Naaz local server did not expose its listening port.');
   const origin='http://127.0.0.1:'+address.port;
+  // Trust only this app instance's exact loopback origin; retain any configured trusted origins.
+  const trustedOrigins=new Set((process.env.NAAZ_ALLOWED_ORIGINS??'').split(',').map(value=>value.trim()).filter(Boolean));
+  trustedOrigins.add(origin);
+  process.env.NAAZ_ALLOWED_ORIGINS=[...trustedOrigins].join(',');
   mainWindow=new BrowserWindow({
     width:1440,height:960,minWidth:900,minHeight:640,show:false,
     title:'Naaz Harness',
