@@ -25,5 +25,11 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm --filter @naaz/desktop package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: naaz-desktop-${{ runner.os }}
+          path: apps/desktop/release/*
+          if-no-files-found: error
       - run: pnpm eval
       - run: pnpm e2e
