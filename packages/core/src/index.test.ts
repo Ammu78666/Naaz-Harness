@@ -31,6 +31,7 @@ describe('AgentRuntime',()=>{
       {id:'two',task:'Implement the second module.',scope:['src/b'],dependsOn:['one']}
     ])).toThrow('dependency cycle');
     expect(()=>buildImplementationPlanWaves([{id:'unsafe',task:'Implement safely.',scope:['../outside']}])).toThrow('safe project-relative');
+    expect(()=>buildImplementationPlanWaves([{id:'drive',task:'Implement safely.',scope:['C:/outside']}])).toThrow('safe project-relative');
   });
   it('completes a text-only run and emits lifecycle events',async()=>{
     const runtime=new AgentRuntime(model as never,{root:process.cwd(),permissionMode:'read-only',maxSteps:2});
