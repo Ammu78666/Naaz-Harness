@@ -11,8 +11,10 @@ async function createWindow(){
   const workspace=path.join(userData,'workspace');
   await fs.mkdir(workspace,{recursive:true});
   const webRoot=path.join(app.getAppPath(),'web');
-  server=await buildServer({root:workspace,databasePath:path.join(userData,'naaz.sqlite'),webRoot});
-  await server.listen({port:0,host:'127.0.0.1'});
+  if(!server){
+    server=await buildServer({root:workspace,databasePath:path.join(userData,'naaz.sqlite'),webRoot});
+    await server.listen({port:0,host:'127.0.0.1'});
+  }
   const address=server.server.address();
   if(!address||typeof address==='string')throw new Error('Naaz local server did not expose its listening port.');
   const origin='http://127.0.0.1:'+address.port;
