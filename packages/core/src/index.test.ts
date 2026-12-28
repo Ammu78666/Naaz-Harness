@@ -1,10 +1,19 @@
 import {describe,it,expect} from 'vitest';
-import {AgentRuntime} from './index.js';
+import {AgentRuntime,canParallelizeImplementationDelegates} from './index.js';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 const model={complete:async()=>({content:'Done.',toolCalls:[],finishReason:'stop'})};
 describe('AgentRuntime',()=>{
+  it('parallelizes implementation delegates only when every declared scope is disjoint',()=>{
+    const call=(scope:string[],id:string)=>({name:'delegate_implementation_task',arguments:JSON.stringify({task:'Implement independent module '+id,scope})});
+    expect(canParallelizeImplementationDelegates([call(['src/api'],'api'),call(['src/ui'],'ui')])).toBe(true);
+    expect(canParallelizeImplementationDelegates([call(['src'],'all'),call(['src/ui'],'ui')])).toBe(false);
+    expect(canParallelizeImplementationDelegates([call(['src/api'],'api'),call(['src/api/routes'],'routes')])).toBe(false);
+    expect(canParallelizeImplementationDelegates([call(['../outside'],'unsafe'),call(['src/ui'],'ui')])).toBe(false);
+    expect(canParallelizeImplementationDelegates([call(['src/api'],'api'),{name:'read_file',arguments:'{"path":"README.md"}'}])).toBe(false);
+  });
+
   it('completes a text-only run and emits lifecycle events',async()=>{
     const runtime=new AgentRuntime(model as never,{root:process.cwd(),permissionMode:'read-only',maxSteps:2});
     const seen:string[]=[];runtime.on('event',e=>seen.push(e.type));
