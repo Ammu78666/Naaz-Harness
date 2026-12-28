@@ -35,6 +35,7 @@ export function buildSandboxDockerArgs(root: string, input: SandboxCommand, name
   if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,60}$/.test(name)) throw new Error('Invalid sandbox container name.');
   const args = [
     'run','--rm','--name',name,
+    ...(parsed.gpu ? ['--gpus','all'] : []),
     '--memory','2g','--memory-swap','2g','--cpus','2','--pids-limit','256',
     '--read-only','--security-opt','no-new-privileges','--cap-drop','ALL',
     '--tmpfs','/tmp:rw,nosuid,nodev,size=256m',
