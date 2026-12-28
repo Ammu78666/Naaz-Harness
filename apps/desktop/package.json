@@ -57,7 +57,8 @@
             "x64"
           ]
         }
-      ]
+      ],
+      "identity": null
     },
     "executableName": "naaz-harness",
     "publish": [
