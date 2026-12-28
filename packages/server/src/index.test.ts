@@ -273,3 +273,25 @@ describe('HTTP server',()=>{
   });
 
 });
+
+describe('desktop static frontend hosting',()=>{
+  it('serves the SPA entry point for root and client-side routes without shadowing API 404s',async()=>{
+    const root=mkdtempSync(join(tmpdir(),'naaz-desktop-static-'));
+    const webRoot=join(root,'web');
+    mkdirSync(webRoot,{recursive:true});
+    writeFileSync(join(webRoot,'index.html'),'<!doctype html><title>Naaz desktop</title><div id="root"></div>','utf8');
+    writeFileSync(join(webRoot,'app.js'),'window.naaz=true;','utf8');
+    const app=await buildServer({root,databasePath:':memory:',modelConfig:config,webRoot});
+    try{
+      const home=await app.inject({method:'GET',url:'/'});
+      expect(home.statusCode).toBe(200);
+      expect(home.body).toContain('Naaz desktop');
+      const nested=await app.inject({method:'GET',url:'/workspace/preview'});
+      expect(nested.statusCode).toBe(200);
+      expect(nested.body).toContain('id="root"');
+      const missingApi=await app.inject({method:'GET',url:'/api/unknown-route'});
+      expect(missingApi.statusCode).toBe(404);
+      expect(missingApi.json()).toEqual({error:'Route not found.'});
+    }finally{await app.close();rmSync(root,{recursive:true,force:true});}
+  });
+});
