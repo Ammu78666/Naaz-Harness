@@ -478,3 +478,15 @@ footer{width:min(940px,calc(100% - 40px))}
 /* Naaz Harness supplied brand mark */
 .logo{overflow:hidden;padding:2px;background:#172433}
 .logo img{display:block;width:100%;height:100%;object-fit:contain}
+
+.preview-layout{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:16px;min-height:520px}
+.preview-sessions{min-width:0;padding:16px;border:1px solid var(--line);border-radius:7px;background:linear-gradient(145deg,#243447,#1a2838)}
+.preview-session{display:flex;align-items:center;gap:8px;margin:8px 0;padding:8px;border:1px solid var(--line-soft);border-radius:5px;background:#142230}
+.preview-session.selected{border-color:var(--crt);box-shadow:inset 3px 0 var(--crt)}
+.preview-session>button:first-child{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px;padding:4px;border:0;background:transparent;color:var(--offwhite);text-align:left}
+.preview-session b{font:16px var(--mono);color:var(--crt)}.preview-session small{overflow:hidden;color:var(--muted);font:9px var(--mono);text-overflow:ellipsis;white-space:nowrap}
+.preview-frame-wrap{display:flex;min-width:0;min-height:520px;flex-direction:column;overflow:hidden;border:2px solid var(--line);border-radius:7px;background:#101c28;box-shadow:5px 5px 0 rgba(0,0,0,.18)}
+.preview-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border-bottom:1px solid var(--line);background:#1b2838}.preview-toolbar>span{overflow:hidden;color:var(--beige);font:10px var(--mono);text-overflow:ellipsis;white-space:nowrap}
+.preview-frame-wrap iframe{display:block;width:100%;min-height:480px;flex:1;border:0;background:#fff}
+.preview-empty{display:flex;flex:1;min-height:480px;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--muted);text-align:center}.preview-empty svg{color:var(--crt)}.preview-empty b{color:var(--offwhite);font:26px var(--display)}.preview-empty span{font:11px var(--mono)}
+@media(max-width:900px){.preview-layout{grid-template-columns:1fr}.preview-sessions{max-height:230px;overflow:auto}.preview-frame-wrap{min-height:420px}}
