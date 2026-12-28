@@ -13,7 +13,7 @@ import { buildSandboxDockerArgs, buildPreviewDockerArgs, SandboxCommandSchema } 
 it('builds a hardened, network-isolated Docker execution command by default',()=>{
  const args=buildSandboxDockerArgs('/workspace',{command:'node',args:['--version'],cwd:'.',runtime:'node',timeoutMs:5000,network:false},'naaz-test-1');
  expect(args).toContain('--network');expect(args[args.indexOf('--network')+1]).toBe('none');
- expect(args).toContain('--read-only');expect(args).toContain('--cap-drop');expect(args).toContain('ALL');
+ expect(args).toContain('--label');expect(args).toContain('com.naaz.preview=true');expect(args.some(value=>value.startsWith('com.naaz.workspace='))).toBe(true);expect(args).toContain('--read-only');expect(args).toContain('--cap-drop');expect(args).toContain('ALL');
  expect(args).toContain('--pids-limit');expect(args).toContain('256');expect(args).toContain('node:22-bookworm-slim');
 });
 it('enables outbound networking only when a command explicitly requests it',()=>{
