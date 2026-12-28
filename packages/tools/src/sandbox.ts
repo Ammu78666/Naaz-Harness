@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { safePath, maskSecrets } from '@naaz/safety';
 import { z } from 'zod';
 
@@ -55,7 +56,7 @@ export function buildPreviewDockerArgs(root:string,input:SandboxCommand & {port:
   const executable=parsed.command;
   if(!/^[a-zA-Z0-9._-]+$/.test(executable)||!EXECUTABLES[parsed.runtime].has(executable))throw new Error('Command executable is not available in the selected sandbox runtime.');
   const relativeCwd=parsed.cwd==='.'?'':parsed.cwd;
-  return ['run','--detach','--name',container,'--label','com.naaz.preview=true',
+  return ['run','--detach','--name',container,'--label','com.naaz.preview=true','--label','com.naaz.workspace='+createHash('sha256').update(root).digest('hex').slice(0,24),
     '--memory','2g','--memory-swap','2g','--cpus','2','--pids-limit','256',
     '--read-only','--security-opt','no-new-privileges','--cap-drop','ALL',
     '--tmpfs','/tmp:rw,nosuid,nodev,size=256m',
@@ -67,6 +68,34 @@ export function buildPreviewDockerArgs(root:string,input:SandboxCommand & {port:
 export class DockerSandbox {
   private readonly previews = new Map<string,{container:string;network:string;port:number;url:string}>();
   constructor(readonly root: string) {}
+
+  private workspaceLabel(): string {
+    return createHash('sha256').update(path.resolve(this.root)).digest('hex').slice(0,24);
+  }
+
+  private async recoverStalePreviews(workspace: string): Promise<void> {
+    const docker = process.env.NAAZ_DOCKER_PATH?.trim() || 'docker';
+    const label = 'com.naaz.workspace=' + this.workspaceLabel();
+    const options = { cwd: workspace, timeout: 20000, maxBuffer: 512 * 1024, windowsHide: true, env: dockerEnvironment() };
+    try {
+      const containers = await execFileAsync(docker, ['ps', '-aq', '--filter', 'label=com.naaz.preview=true', '--filter', 'label=' + label], options);
+      const ids = containers.stdout.split(/\\r?\\n/).map(value => value.trim()).filter(Boolean);
+      if (ids.length) await execFileAsync(docker, ['rm', '--force', ...ids], options);
+    } catch (error) {
+      const failure = error as Error & { code?: string };
+      if (failure.code === 'ENOENT') throw new Error('Docker is required for isolated live previews. Install and start Docker Desktop, then retry.');
+      throw error;
+    }
+    try {
+      const networks = await execFileAsync(docker, ['network', 'ls', '-q', '--filter', 'label=com.naaz.preview=true', '--filter', 'label=' + label], options);
+      const ids = networks.stdout.split(/\\r?\\n/).map(value => value.trim()).filter(Boolean);
+      for (const id of ids) await execFileAsync(docker, ['network', 'rm', id], options).catch(() => undefined);
+    } catch { /* A missing network is harmless after container cleanup. */ }
+  }
+
+  listPreviews(): Array<{ previewId: string; url: string; status: 'running' }> {
+    return [...this.previews.entries()].map(([previewId, preview]) => ({ previewId, url: preview.url, status: 'running' }));
+  }
 
   async run(input: SandboxCommand): Promise<{exitCode:number;stdout:string;stderr:string;runtime:string;network:boolean;containerized:true}> {
     const parsed = SandboxCommandSchema.parse(input);
@@ -106,7 +135,7 @@ export class DockerSandbox {
     const docker=process.env.NAAZ_DOCKER_PATH?.trim()||'docker';
     const run=async(args:string[],timeoutMs=30000)=>execFileAsync(docker,args,{cwd:workspace,timeout:timeoutMs,maxBuffer:1024*1024,windowsHide:true,env:dockerEnvironment()});
     try{
-      await run(['network','create','--internal',network]);
+      await run(['network','create','--internal','--label','com.naaz.preview=true','--label','com.naaz.workspace='+this.workspaceLabel(),network]);
       const dockerArgs=buildPreviewDockerArgs(workspace,{...parsed,port},container,network);
       await run(dockerArgs,30000);
       const published=await run(['port',container,String(port)+'/tcp']);
