@@ -1,10 +1,22 @@
-import { app, BrowserWindow, shell } from 'electron';
+import { app, BrowserWindow, shell, ipcMain } from 'electron';
+import { autoUpdater } from 'electron-updater';
 import { buildServer } from '@naaz/server';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
 let server:Awaited<ReturnType<typeof buildServer>>|undefined;
 let mainWindow:BrowserWindow|undefined;
+
+autoUpdater.autoDownload=true;
+autoUpdater.autoInstallOnAppQuit=true;
+autoUpdater.on('checking-for-update',()=>mainWindow?.webContents.send('naaz:update-status',{state:'checking',message:'Checking for updates…'}));
+autoUpdater.on('update-available',info=>mainWindow?.webContents.send('naaz:update-status',{state:'available',version:info.version,message:'Version '+info.version+' found. Downloading…'}));
+autoUpdater.on('update-not-available',()=>mainWindow?.webContents.send('naaz:update-status',{state:'not-available',message:'You are already using the latest published version.'}));
+autoUpdater.on('download-progress',progress=>mainWindow?.webContents.send('naaz:update-status',{state:'downloading',message:'Downloading update: '+Math.round(progress.percent)+'%'}));
+autoUpdater.on('update-downloaded',info=>mainWindow?.webContents.send('naaz:update-status',{state:'downloaded',version:info.version,message:'Update '+info.version+' downloaded. Restart to install.'}));
+autoUpdater.on('error',error=>mainWindow?.webContents.send('naaz:update-status',{state:'error',message:'Update failed: '+error.message}));
+ipcMain.handle('naaz:check-for-updates',async()=>{await autoUpdater.checkForUpdates();});
+ipcMain.on('naaz:install-update',()=>autoUpdater.quitAndInstall());
 
 async function createWindow(){
   const userData=app.getPath('userData');
@@ -25,7 +37,7 @@ async function createWindow(){
   mainWindow=new BrowserWindow({
     width:1440,height:960,minWidth:900,minHeight:640,show:false,
     title:'Naaz Harness',
-    webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true}
+    webPreferences:{preload:path.join(app.getAppPath(),'dist','preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true}
   });
   mainWindow.once('ready-to-show',()=>mainWindow?.show());
   mainWindow.webContents.setWindowOpenHandler(({url})=>{void shell.openExternal(url);return {action:'deny'};});
