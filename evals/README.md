@@ -21,3 +21,7 @@ The benchmark uses the configured model as both the coding agent and the rubric 
 ## CI interpretation
 
 CI runs typecheck, unit tests, production builds, deterministic runtime evaluations, and syntax checks for the optional live evaluation scripts. A successful CI run does not mean the paid/live-model benchmark or optional Docker integration checks were executed.
+
+## Browser end-to-end checks
+
+Run `pnpm e2e` from the repository root. Playwright starts the Vite dashboard and runs Chromium checks against the workspace shell, Chat/Code mode switching and the Live Preview empty state. CI installs Chromium on Ubuntu and Windows before running the suite. These checks use mocked HTTP responses and do not require a live model provider or Docker daemon.
