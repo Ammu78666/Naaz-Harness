@@ -4,6 +4,8 @@ import remarkGfm from 'remark-gfm';
 import { Bot, PanelLeft, Plus, Send, ShieldCheck, TerminalSquare, ChevronRight, Activity, FolderOpen, RefreshCw, Settings, KeyRound, Save, Upload, Cpu, Power, BookOpen, Search, Trash2, Pencil, X, Code2 } from 'lucide-react';
 
 type Message = { role: 'user' | 'assistant'; content: string };
+type UpdateStatus = {state:'checking'|'available'|'not-available'|'downloading'|'downloaded'|'error';message:string;version?:string};
+declare global { interface Window { naazUpdater?: {checkForUpdates:()=>Promise<void>;installUpdate:()=>void;onStatus:(callback:(status:UpdateStatus)=>void)=>()=>void} } }
 type Page = 'chat' | 'tools' | 'preview' | 'runs' | 'settings' | 'skills' | 'plugins' | 'memory' | 'hooks' | 'observability';
 type LifecycleHook = {id:string;name:string;stage:string;url:string;enabled:number|boolean;created_at:string;updated_at:string};
 type ObservabilityData = {since:string;generatedAt:string;metrics:{runs:number;failedRuns:number;modelRequests:number;toolCalls:number;failedTools:number;inputTokens:number;outputTokens:number;totalTokens:number;averageModelDurationMs:number|null;averageToolDurationMs:number|null;runFailureRate:number|null;toolFailureRate:number|null;estimatedCostUsd:number|null;pricingConfigured:boolean};daily:Array<{date:string;runs:number;failures:number;modelRequests:number;toolCalls:number;inputTokens:number;outputTokens:number}>};
@@ -60,6 +62,8 @@ export default function App() {
   const [hasApiKey, setHasApiKey] = useState(false);
   const [modelMode,setModelMode]=useState<'cloud'|'local'>('cloud'); const [localModelName,setLocalModelName]=useState('qwen3-4b-instruct-2507-heretic-Q4_K_M'); const [localModelPath,setLocalModelPath]=useState(''); const [localModelStatus,setLocalModelStatus]=useState(''); const [connectingLocalModel,setConnectingLocalModel]=useState(false);
   const [settingsStatus, setSettingsStatus] = useState('');
+  const [updateStatus,setUpdateStatus]=useState<UpdateStatus>({state:'not-available',message:'Update check has not been run.'});
+  const [checkingUpdates,setCheckingUpdates]=useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
   const [skills,setSkills]=useState<Skill[]>([]); const [skillsLoading,setSkillsLoading]=useState(false); const [skillName,setSkillName]=useState(''); const [skillContent,setSkillContent]=useState(''); const [skillStatus,setSkillStatus]=useState(''); const [plugins,setPlugins]=useState<Plugin[]>([]);
   const [pluginDrafts,setPluginDrafts]=useState<Record<string,PluginConfig>>({});
@@ -81,6 +85,8 @@ export default function App() {
   }
 
   async function connectLocalModel(){setConnectingLocalModel(true);setLocalModelStatus('Starting local runtime and loading model…');try{const r=await fetch('/api/local-model/connect',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({modelName:localModelName.trim(),...(localModelPath.trim()?{modelPath:localModelPath.trim()}:{})})});const d=await readJson<{error?:string;modelName?:string;modelRuntime?:string}>(r);if(!r.ok)throw new Error(d.error??'Could not connect local model.');setModelMode('local');setLocalModelName(d.modelName??localModelName);setLocalModelStatus('Connected to '+(d.modelRuntime==='lm-studio'?'LM Studio':'Ollama')+'. The local runtime and model are running in the background; no separate terminal is needed. New Naaz chats will use this model.');await loadSettings();}catch(e){setLocalModelStatus(e instanceof Error?e.message:'Could not connect local model.');}finally{setConnectingLocalModel(false);}}
+  async function checkForDesktopUpdates(){if(!window.naazUpdater){setUpdateStatus({state:'error',message:'In-app updates are available only in the installed desktop application.'});return;}setCheckingUpdates(true);setUpdateStatus({state:'checking',message:'Checking GitHub releases…'});try{await window.naazUpdater.checkForUpdates();}catch(e){setUpdateStatus({state:'error',message:e instanceof Error?e.message:'Update check failed.'});}finally{setCheckingUpdates(false);}}
+
   async function saveSettings() {
     setSavingSettings(true); setSettingsStatus('');
     try {
@@ -165,7 +171,7 @@ export default function App() {
     }
   }
 
-  useEffect(() => { void checkHealth(); void loadSettings(); }, []);
+  useEffect(() => { void checkHealth(); void loadSettings(); if(window.naazUpdater){const unsubscribe=window.naazUpdater.onStatus(setUpdateStatus);return unsubscribe;} }, []);
   useEffect(() => {
     if (page === 'skills') void loadSkills();
   }, [page]);
@@ -378,6 +384,7 @@ export default function App() {
             <div className="settings-actions"><button className="save-settings" onClick={()=>void connectLocalModel()} disabled={connectingLocalModel||!localModelName.trim()}><Power size={15}/>{connectingLocalModel?'Starting & connecting…':'Start & connect local model'}</button>{modelMode==='local'&&<button className="refresh-button" onClick={()=>{setModelMode('cloud');setSettingsStatus('Cloud mode selected. Save settings to apply it.');}}>Use cloud model</button>}</div>
             {localModelStatus&&<p className="settings-status" role="status">{localModelStatus}</p>}
           </article>
+        <article className="settings-card update-card"><div className="settings-card-title"><Upload size={19}/><div><h2>Naaz Harness updates</h2><p>Check for a newer official GitHub release. Available updates download automatically.</p></div></div><div className="settings-actions"><button className="save-settings" onClick={()=>void checkForDesktopUpdates()} disabled={checkingUpdates}><RefreshCw size={15}/>{checkingUpdates?'Checking…':'Check for updates'}</button>{updateStatus.state==='downloaded'&&<button className="save-settings" onClick={()=>window.naazUpdater?.installUpdate()}><Power size={15}/> Restart & install update</button>}</div><p className="settings-status" role="status">{updateStatus.message}</p></article>
         <div className="settings-actions"><button className="save-settings" onClick={() => void saveSettings()} disabled={savingSettings}><Save size={16}/>{savingSettings ? 'Saving...' : 'Save settings'}</button>{settingsStatus && <span className="settings-status" role="status">{settingsStatus}</span>}</div>
       </section>}
       {page === 'skills' && <section className="panel-page"><div className="panel-heading"><div><div className="eyebrow">AGENT KNOWLEDGE</div><h1>Skills library</h1><p>Install reusable Markdown playbooks. Naaz loads them into every relevant agent run.</p></div><div className="settings-actions"><button className="refresh-button" onClick={()=>void loadSkills()} disabled={skillsLoading}><RefreshCw size={15}/>{skillsLoading?'Loading...':'Refresh skills'}</button><label className="save-settings" htmlFor="skill-upload"><Upload size={15}/> Upload skill</label><input id="skill-upload" type="file" accept=".md,text/markdown" style={{display:'none'}} onChange={e=>{const file=e.target.files?.[0];void uploadSkill(file);e.currentTarget.value='';}}/></div></div><div className="skills-layout"><article className="settings-card"><h2>Install a skill</h2><label htmlFor="skill-name">Skill name</label><input id="skill-name" className="settings-input" value={skillName} onChange={e=>setSkillName(e.target.value)} placeholder="react-performance"/><label htmlFor="skill-content" style={{marginTop:14}}>Instructions (Markdown)</label><textarea id="skill-content" className="settings-textarea" value={skillContent} onChange={e=>setSkillContent(e.target.value)} rows={10} placeholder="# React performance&#10;&#10;When working on React apps..."/><div className="settings-actions"><button className="save-settings" disabled={!skillName.trim()||skillContent.trim().length<20} onClick={()=>void saveSkill()}><Save size={16}/> Install skill</button>{skillStatus&&<span className="settings-status">{skillStatus}</span>}</div></article><div className="skill-list"><h2>Installed skills · {skills.length}</h2>{skillsLoading?<p className="muted">Loading installed skills…</p>:skills.length===0?<p className="muted">No skills installed yet.</p>:skills.map(x=><article className="skill-card" key={x.name}><div><b>{x.name}</b><p>{x.content.slice(0,160)}…</p></div><button className="refresh-button" onClick={()=>void deleteSkill(x.name)}>Remove</button></article>)}</div></div><p className="field-help">Naaz is instructed to research official docs and save reusable Markdown skills when it discovers a genuine knowledge gap. Skills are guidance, not executable code.</p></section>}
