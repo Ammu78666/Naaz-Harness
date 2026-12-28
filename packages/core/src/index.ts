@@ -7,20 +7,38 @@ import type { ChatMessage, ModelAdapter, ToolSpec } from '@naaz/models';
 import { ProjectTools, ToolSchemas } from '@naaz/tools';
 import { decidePermission, type PermissionMode, type Decision, maskSecrets, DurableCheckpoints, safePath } from '@naaz/safety';
 
-export function canParallelizeImplementationDelegates(calls:Array<{name:string;arguments:string}>):boolean{
-  if(calls.length<2||calls.some(call=>call.name!=='delegate_implementation_task'))return false;
-  const scopes:string[][]=[];
-  try{
-    for(const call of calls){
-      const parsed=z.object({scope:z.array(z.string().trim().min(1).max(200)).min(1).max(20)}).passthrough().parse(JSON.parse(call.arguments));
-      const normalized=parsed.scope.map(value=>{let item=value.split(String.fromCharCode(92)).join('/');if(item.startsWith('./'))item=item.slice(2);if(item.endsWith('/'))item=item.slice(0,-1);return item;});
-      if(normalized.some(value=>!value||value==='.'||value.startsWith('/')||value.split('/').includes('..')))return false;
+export function canParallelizeImplementationDelegates(calls: Array<{ name: string; arguments: string }>): boolean {
+  if (calls.length < 2) return false;
+  const scopes: string[][] = [];
+  try {
+    for (const call of calls) {
+      if (call.name !== 'delegate_implementation_task') return false;
+      const parsed = z.object({
+        scope: z.array(z.string().trim().min(1).max(200)).min(1).max(20),
+      }).passthrough().parse(JSON.parse(call.arguments));
+      const normalized: string[] = [];
+      for (const rawScope of parsed.scope) {
+        let item = rawScope;
+        item = item.split(String.fromCharCode(92)).join('/');
+        if (item.startsWith('./')) item = item.slice(2);
+        if (item.endsWith('/')) item = item.slice(0, -1);
+        if (!item || item === '.' || item.startsWith('/')) return false;
+        const segments = item.split('/');
+        if (segments.includes('..')) return false;
+        normalized.push(item);
+      }
       scopes.push(normalized);
     }
-  }catch{return false;}
-  const paths=scopes.flat();
-  for(let i=0;i<paths.length;i++)for(let j=i+1;j<paths.length;j++){
-    if(paths[i]===paths[j]||paths[i].startsWith(paths[j]+'/')||paths[j].startsWith(paths[i]+'/'))return false;
+  } catch {
+    return false;
+  }
+  const paths = scopes.flat();
+  for (let left = 0; left < paths.length; left += 1) {
+    for (let right = left + 1; right < paths.length; right += 1) {
+      const a = paths[left]!;
+      const b = paths[right]!;
+      if (a === b || a.startsWith(b + '/') || b.startsWith(a + '/')) return false;
+    }
   }
   return true;
 }
