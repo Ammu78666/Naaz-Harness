@@ -49,6 +49,12 @@ async function reservePort(): Promise<number> {
   return port;
 }
 
+export function validateBrowserProfileName(name:string):string {
+  const normalized=name.trim();
+  if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}$/.test(normalized))throw new Error('Profile names must contain 1–40 letters, numbers, underscores or hyphens.');
+  return normalized;
+}
+
 export class MoliBrowser {
   constructor(readonly root:string='.'){}
   private process: ChildProcess | undefined;
@@ -126,11 +132,7 @@ export class MoliBrowser {
     return { url: page.url(), title: result.title, text: result.text.slice(0, MAX_TEXT), truncated: result.text.length > MAX_TEXT, browser: 'Moli' };
   }
 
-  private validateProfileName(name:string):string {
-    const normalized=name.trim();
-    if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}$/.test(normalized))throw new Error('Profile names must contain 1–40 letters, numbers, underscores or hyphens.');
-    return normalized;
-  }
+  private validateProfileName(name:string):string { return validateBrowserProfileName(name); }
 
   private async profileKey():Promise<Buffer>{
     const directory=path.join(this.root,'.naaz');
