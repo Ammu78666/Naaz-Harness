@@ -1,5 +1,6 @@
 import { app, BrowserWindow, shell, ipcMain } from 'electron';
-import { autoUpdater } from 'electron-updater';
+import updaterPackage from 'electron-updater';
+const { autoUpdater } = updaterPackage;
 import { buildServer } from '@naaz/server';
 import fs from 'node:fs/promises';
 import path from 'node:path';
