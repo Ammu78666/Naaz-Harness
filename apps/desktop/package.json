@@ -20,14 +20,59 @@
   "build": {
     "appId": "com.naaz.harness",
     "productName": "Naaz Harness",
-    "directories": { "output": "release" },
-    "files": ["dist/**/*", "web/**/*", "package.json", "node_modules/**/*"],
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "web/**/*",
+      "package.json",
+      "node_modules/**/*"
+    ],
     "asar": true,
     "npmRebuild": true,
     "forceCodeSigning": false,
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
-    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true },
-    "mac": { "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }] },
-    "linux": { "target": [{ "target": "AppImage", "arch": ["x64"] }] }
-  }
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ]
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Development",
+      "desktopName": "Naaz Harness",
+      "synopsis": "AI agent development and software engineering workspace"
+    },
+    "executableName": "naaz-harness"
+  },
+  "description": "Local-first AI agent development and software engineering workspace",
+  "author": "Naaz Harness"
 }
