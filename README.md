@@ -200,7 +200,7 @@ Supported operations include:
 - Navigate to public HTTP/HTTPS pages and extract rendered text.
 - Follow ordinary links and click visible enabled controls.
 - Fill visible non-sensitive text inputs, textareas and selects; press a bounded set of navigation keys.
-- Save, load, list and delete encrypted local authenticated browser profiles using the agent's browser profile tools.
+- Save, load, list and delete encrypted local authenticated browser profiles using the agent's browser profile tools. The corresponding tools are `browser_save_profile`, `browser_load_profile`, `browser_list_profiles`, and `browser_delete_profile`.
 - Submit constrained same-origin forms that do not contain password or file fields.
 - Download public-page files into a new project-contained path, with URL revalidation and a 25 MB streaming limit.
 - Scroll pages and capture bounded PNG screenshots.
