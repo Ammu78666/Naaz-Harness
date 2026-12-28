@@ -1,30 +1,51 @@
 # Naaz Harness
 
-**Naaz Harness is a local-first, TypeScript agent runtime and developer workspace for building with AI.** It connects language models to project-scoped tools, controlled code execution, browser research, persistent sessions and memory, delegated coding workers, and a React dashboard.
+<p align="center">
+  <img src="apps/web/public/naaz-harness-mark.png" alt="Naaz Harness" width="112" />
+</p>
 
-Naaz is designed to be inspectable and extensible: model providers, agent orchestration, tools, safety checks, persistence, the API, and the user interface are separate parts of a pnpm monorepo.
+<h3 align="center">Your AI-powered workspace to think, build, and ship.</h3>
 
-> **Project status:** this repository contains a working foundation with implemented capabilities and known gaps. This README describes what is present in the code today. See [PROGRESS.md](PROGRESS.md) for the current implementation checklist and [docs/SECURITY.md](docs/SECURITY.md) for the security model.
+<p align="center">
+  A local-first AI agent runtime and developer workspace for exploring codebases, building software, and orchestrating tools from one place.
+</p>
 
-## Contents
+<p align="center">
+  <a href="https://github.com/Ammu78666/Naaz-Harness/actions/workflows/ci.yml"><img src="https://github.com/Ammu78666/Naaz-Harness/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>
+  <a href="https://github.com/Ammu78666/Naaz-Harness"><img src="https://img.shields.io/github/stars/Ammu78666/Naaz-Harness?style=flat" alt="GitHub stars" /></a>
+  <a href="https://github.com/Ammu78666/Naaz-Harness/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-see%20LICENSE-informational" alt="License" /></a>
+  <img src="https://img.shields.io/badge/TypeScript-powered-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
+</p>
 
-- [What Naaz does](#what-naaz-does)
-- [How a request works](#how-a-request-works)
-- [Architecture](#architecture)
-- [Chat mode and Code mode](#chat-mode-and-code-mode)
-- [Project tools and execution](#project-tools-and-execution)
-- [Multi-agent delegation](#multi-agent-delegation)
-- [Memory, sessions, and checkpoints](#memory-sessions-and-checkpoints)
-- [Browser research with Moli](#browser-research-with-moli)
-- [Models and providers](#models-and-providers)
-- [Dashboard, API, and CLI](#dashboard-api-and-cli)
-- [MCP integrations and skills](#mcp-integrations-and-skills)
-- [Install and run locally](#install-and-run-locally)
-- [Configuration](#configuration)
-- [Security and operational boundaries](#security-and-operational-boundaries)
-- [Development and verification](#development-and-verification)
-- [Current limitations](#current-limitations)
-- [Where to start contributing](#where-to-start-contributing)
+<p align="center">
+  <a href="#quick-start">Get started</a> ·
+  <a href="#what-naaz-does">Explore features</a> ·
+  <a href="docs/ARCHITECTURE.md">Architecture</a> ·
+  <a href="docs/SECURITY.md">Security</a>
+</p>
+
+---
+
+> **The vibe:** one workspace for AI-assisted coding, project tools, browser research, memory, and multi-agent workflows — with the controls and boundaries documented in the code.
+
+## Project snapshot
+
+| | |
+|---|---|
+| **Project** | Naaz Harness |
+| **Category** | Local-first AI agent runtime and developer workspace |
+| **Stack** | TypeScript · React · Vite · Fastify · Electron · SQLite |
+| **Package manager** | pnpm |
+| **Desktop targets** | Windows · macOS · Linux |
+| **Default branch** | `main` |
+
+**Reality check:** Naaz is an actively evolving developer project. This README distinguishes implemented capabilities from external requirements and unfinished areas. Read [PROGRESS.md](PROGRESS.md) for the implementation checklist and [Current limitations](#current-limitations) before relying on a capability in production.
+
+## Screenshots
+
+Real application screenshots are not currently checked into this repository. Rather than show mockups or generated images as if they were the running product, this section will be populated with verified captures from the actual dashboard and desktop app.
+
+---
 
 ## What Naaz does
 
