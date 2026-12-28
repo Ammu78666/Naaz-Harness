@@ -23,6 +23,10 @@ export const ToolSchemas = {
  browser_open:z.object({url:z.string().url()}),
  browser_read:z.object({}),
  browser_click_link:z.object({selector:z.string().min(1).max(500)}),
+ browser_click:z.object({selector:z.string().min(1).max(500)}),
+ browser_save_profile:z.object({name:z.string().min(1).max(40)}),
+ browser_load_profile:z.object({name:z.string().min(1).max(40)}),
+ browser_delete_profile:z.object({name:z.string().min(1).max(40)}),
  browser_type_search:z.object({selector:z.string().min(1).max(500),text:z.string().max(1000)}),
  browser_submit_form:z.object({formSelector:z.string().min(1).max(500),fields:z.record(z.string().min(1).max(500),z.string().max(2000)).refine(fields=>Object.keys(fields).length>=1&&Object.keys(fields).length<=20),submitSelector:z.string().min(1).max(500).optional()}),
  browser_download:z.object({selector:z.string().min(1).max(500),path:z.string().min(1).max(500)}),
@@ -70,6 +74,11 @@ export class ProjectTools {
  async browser_open(input:{url:string}) { return this.browser.open(ToolSchemas.browser_open.parse(input)); }
  async browser_read() { return this.browser.read(); }
  async browser_click_link(input:{selector:string}) { return this.browser.clickLink(ToolSchemas.browser_click_link.parse(input)); }
+ async browser_click(input:{selector:string}) { return this.browser.click(ToolSchemas.browser_click.parse(input)); }
+ async browser_save_profile(input:{name:string}) { return this.browser.saveProfile(ToolSchemas.browser_save_profile.parse(input)); }
+ async browser_load_profile(input:{name:string}) { return this.browser.loadProfile(ToolSchemas.browser_load_profile.parse(input)); }
+ async browser_list_profiles() { return this.browser.listProfiles(); }
+ async browser_delete_profile(input:{name:string}) { return this.browser.deleteProfile(ToolSchemas.browser_delete_profile.parse(input)); }
  async browser_type_search(input:{selector:string;text:string}) { return this.browser.typeSearch(ToolSchemas.browser_type_search.parse(input)); }
  async browser_submit_form(input:unknown) { const parsed=ToolSchemas.browser_submit_form.parse(input); return this.browser.submitForm({formSelector:parsed.formSelector,fields:parsed.fields,...(parsed.submitSelector?{submitSelector:parsed.submitSelector}:{})}); }
  async browser_download(input:unknown) { return this.browser.download(ToolSchemas.browser_download.parse(input)); }
