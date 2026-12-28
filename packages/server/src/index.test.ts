@@ -301,7 +301,7 @@ describe('semantic memory API',()=>{
     vi.stubEnv('NAAZ_EMBEDDING_BASE_URL','http://127.0.0.1:11434/v1');
     vi.stubEnv('NAAZ_EMBEDDING_MODEL','test-embed');
     const embedding= [1,0,0,0,0,0,0,0];
-    const fetchMock=vi.fn().mockResolvedValue(new Response(JSON.stringify({data:[{embedding}]}),{status:200,headers:{'content-type':'application/json'}}));
+    const fetchMock=vi.fn().mockImplementation(async()=>new Response(JSON.stringify({data:[{embedding}]}),{status:200,headers:{'content-type':'application/json'}}));
     vi.stubGlobal('fetch',fetchMock);
     const root=mkdtempSync(join(tmpdir(),'naaz-semantic-memory-'));
     const app=await buildServer({root,databasePath:':memory:',modelConfig:config});
