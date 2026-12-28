@@ -6,7 +6,7 @@
   "main": "dist/main.js",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "package": "pnpm build && node scripts/copy-web.mjs && electron-builder --publish never"
+    "package": "pnpm build && node scripts/copy-web.mjs && node scripts/package.mjs"
   },
   "dependencies": {
     "@naaz/server": "workspace:*"
