@@ -193,6 +193,30 @@ export class MoliBrowser {
     await fs.rm(target);return {deleted:true,name};
   }
 
+  async fill(input:{selector:string;value:string}){
+    if(!input.selector.trim()||input.selector.length>500)throw new Error('A CSS selector of at most 500 characters is required.');
+    if(input.value.length>5000)throw new Error('Browser field values are limited to 5,000 characters.');
+    const page=await this.currentPage();const locator=page.locator(input.selector).first();
+    const kind=await locator.evaluate(element=>{
+      if(!element.isConnected||!element.getClientRects().length||element.hasAttribute('disabled')||element.closest('[inert]'))return 'blocked';
+      if(element instanceof HTMLTextAreaElement)return 'textarea';
+      if(element instanceof HTMLSelectElement)return 'select';
+      if(element instanceof HTMLInputElement&&['text','search','email','url','tel','number','date','time'].includes(element.type))return 'input';
+      return 'blocked';
+    });
+    if(kind==='blocked')throw new Error('Only visible enabled text inputs, textareas and selects can be filled; password, file, hidden and choice controls are blocked.');
+    if(kind==='select')await locator.selectOption(input.value,{timeout:15000});
+    else await locator.fill(input.value,{timeout:15000});
+    return {filled:true,selector:input.selector,...await this.read()};
+  }
+
+  async pressKey(input:{key:string}){
+    const allowed=new Set(['Enter','Tab','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown','Space']);
+    if(!allowed.has(input.key))throw new Error('That keyboard key is not allowed by the browser interaction policy.');
+    const page=await this.currentPage();await page.keyboard.press(input.key==='Space'?' ':input.key);
+    return this.read();
+  }
+
   async click(input:{selector:string}){
     if(!input.selector.trim()||input.selector.length>500)throw new Error('A CSS selector of at most 500 characters is required.');
     const page=await this.currentPage();const locator=page.locator(input.selector).first();
