@@ -15,6 +15,7 @@ import { AgentRuntime } from '@naaz/core';
 import { createModelAdapter, ModelConfigSchema, parseFallbackModels } from '@naaz/models';
 import { maskSecrets, DurableCheckpoints } from '@naaz/safety';
 import { compactMemoryFact, extractDurableMemoryCandidates, isSemanticallyDuplicate, summariseMemoryFacts, MAX_AUTOMATIC_MEMORIES, MEMORY_COMPACTION_BATCH } from './memory-learning.js';
+import { createTextEmbedding, rankEmbeddingMatches, type EmbeddingConfig } from './memory-embeddings.js';
 
 const LOCAL_MODEL_CONTEXT_LENGTH = 16384;
 
@@ -29,7 +30,7 @@ function openDatabase(filename: string) {
   if (filename !== ':memory:') mkdirSync(dirname(resolve(filename)), { recursive: true });
   const db = new Database(filename);
   db.pragma('journal_mode = WAL');
-  db.exec('CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,title TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,session_id TEXT NOT NULL,type TEXT NOT NULL,payload TEXT NOT NULL,created_at TEXT NOT NULL,FOREIGN KEY(session_id) REFERENCES sessions(id));CREATE VIRTUAL TABLE IF NOT EXISTS memory_fts USING fts5(id UNINDEXED,content,created_at UNINDEXED);CREATE TABLE IF NOT EXISTS lifecycle_hooks(id TEXT PRIMARY KEY,name TEXT NOT NULL,stage TEXT NOT NULL,url TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);');
+  db.exec('CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,title TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,session_id TEXT NOT NULL,type TEXT NOT NULL,payload TEXT NOT NULL,created_at TEXT NOT NULL,FOREIGN KEY(session_id) REFERENCES sessions(id));CREATE VIRTUAL TABLE IF NOT EXISTS memory_fts USING fts5(id UNINDEXED,content,created_at UNINDEXED);CREATE TABLE IF NOT EXISTS lifecycle_hooks(id TEXT PRIMARY KEY,name TEXT NOT NULL,stage TEXT NOT NULL,url TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS memory_embeddings(id TEXT PRIMARY KEY,model TEXT NOT NULL,vector TEXT NOT NULL,updated_at TEXT NOT NULL);');
   return db;
 }
 const ChatSchema = z.object({ message: z.string().min(1).max(20000), sessionId: z.string().uuid().optional(), mode: z.enum(['chat','code']).default('chat') });
@@ -102,6 +103,27 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
   const root = resolve(opts.root ?? process.cwd());
   const checkpoints = new DurableCheckpoints(root);
   const db = openDatabase(opts.databasePath ?? '.naaz/naaz.sqlite');
+  const embeddingConfig = ():EmbeddingConfig|undefined => {
+    const baseUrl=process.env.NAAZ_EMBEDDING_BASE_URL?.trim();
+    const model=process.env.NAAZ_EMBEDDING_MODEL?.trim();
+    if(!baseUrl||!model)return undefined;
+    return {baseUrl,model,...(process.env.NAAZ_EMBEDDING_API_KEY?.trim()?{apiKey:process.env.NAAZ_EMBEDDING_API_KEY.trim()}:{}),timeoutMs:20000};
+  };
+  const makeMemoryEmbedding = async (content:string):Promise<{model:string;vector:number[]}|undefined> => {
+    const config=embeddingConfig();if(!config)return undefined;
+    try{return {model:config.model,vector:await createTextEmbedding(content,config)};}
+    catch(error){app.log.warn({err:error},'Memory embedding unavailable; lexical memory search remains active.');return undefined;}
+  };
+  const persistMemoryEmbedding = (id:string,embedding:{model:string;vector:number[]}|undefined) => {
+    if(!embedding)return;
+    try{db.prepare('INSERT OR REPLACE INTO memory_embeddings(id,model,vector,updated_at) VALUES(?,?,?,?)').run(id,embedding.model,JSON.stringify(embedding.vector),new Date().toISOString());}
+    catch(error){app.log.warn({err:error},'Could not persist a memory embedding.');}
+  };
+  const hasEmbeddingDuplicate = async (embedding:{model:string;vector:number[]}|undefined):Promise<boolean> => {
+    if(!embedding)return false;
+    const rows=db.prepare('SELECT id,model,vector FROM memory_embeddings WHERE model=?').all(embedding.model) as Array<{id:string;model:string;vector:string}>;
+    return rankEmbeddingMatches(embedding.vector,rows,1,0.86).length>0;
+  };
   const settingsPath = resolve(root, '.naaz/settings.json');
   const skillsPath = resolve(root, '.naaz/skills'); mkdirSync(skillsPath, { recursive: true });
   const listSkills = () => { const bundledPath=resolve(root,'skills'); const custom=readdirSync(skillsPath,{withFileTypes:true}).filter(e=>e.isFile()&&e.name.endsWith('.md')).map(e=>({name:e.name.slice(0,-3),content:readFileSync(resolve(skillsPath,e.name),'utf8')})); const bundled=existsSync(bundledPath)?readdirSync(bundledPath,{withFileTypes:true}).filter(e=>e.isFile()&&e.name.endsWith('.md')).map(e=>({name:e.name.slice(0,-3),content:readFileSync(resolve(bundledPath,e.name),'utf8')})):[]; const byName=new Map(bundled.map(skill=>[skill.name,skill])); for(const skill of custom)byName.set(skill.name,skill); return [...byName.values()]; };
