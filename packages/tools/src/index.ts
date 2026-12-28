@@ -24,6 +24,8 @@ export const ToolSchemas = {
  browser_read:z.object({}),
  browser_click_link:z.object({selector:z.string().min(1).max(500)}),
  browser_click:z.object({selector:z.string().min(1).max(500)}),
+ browser_fill:z.object({selector:z.string().min(1).max(500),value:z.string().max(5000)}),
+ browser_press_key:z.object({key:z.string().min(1).max(20)}),
  browser_save_profile:z.object({name:z.string().min(1).max(40)}),
  browser_load_profile:z.object({name:z.string().min(1).max(40)}),
  browser_delete_profile:z.object({name:z.string().min(1).max(40)}),
@@ -75,6 +77,8 @@ export class ProjectTools {
  async browser_read() { return this.browser.read(); }
  async browser_click_link(input:{selector:string}) { return this.browser.clickLink(ToolSchemas.browser_click_link.parse(input)); }
  async browser_click(input:{selector:string}) { return this.browser.click(ToolSchemas.browser_click.parse(input)); }
+ async browser_fill(input:{selector:string;value:string}) { return this.browser.fill(ToolSchemas.browser_fill.parse(input)); }
+ async browser_press_key(input:{key:string}) { return this.browser.pressKey(ToolSchemas.browser_press_key.parse(input)); }
  async browser_save_profile(input:{name:string}) { return this.browser.saveProfile(ToolSchemas.browser_save_profile.parse(input)); }
  async browser_load_profile(input:{name:string}) { return this.browser.loadProfile(ToolSchemas.browser_load_profile.parse(input)); }
  async browser_list_profiles() { return this.browser.listProfiles(); }
