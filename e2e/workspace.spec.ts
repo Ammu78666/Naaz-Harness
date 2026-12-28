@@ -10,7 +10,7 @@ test('loads the Naaz workspace and switches between Chat and Code modes',async({
   await expect(page.getByRole('button',{name:/Project chat/})).toBeVisible();
   await expect(page.getByRole('heading',{name:/What are we working on/i})).toBeVisible();
   await expect(page.getByRole('button',{name:/Code/})).toBeVisible();
-  await page.getByRole('button',{name:/Code mode/i}).click();
+  await page.getByRole('button',{name:/Code/}).click();
   await expect(page.getByPlaceholder(/Describe the website, app, software or ML project/i)).toBeVisible();
 });
 
