@@ -6,7 +6,7 @@
   "main": "dist/main.js",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "package": "pnpm build && node scripts/copy-web.mjs && electron-builder"
+    "package": "pnpm build && node scripts/copy-web.mjs && electron-builder --publish never"
   },
   "dependencies": {
     "@naaz/server": "workspace:*"
@@ -57,19 +57,6 @@
           ]
         }
       ]
-    },
-    "linux": {
-      "target": [
-        {
-          "target": "AppImage",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "category": "Development",
-      "desktopName": "Naaz Harness",
-      "synopsis": "AI agent development and software engineering workspace"
     },
     "executableName": "naaz-harness"
   },
