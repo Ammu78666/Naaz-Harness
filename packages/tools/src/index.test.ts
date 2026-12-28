@@ -30,6 +30,12 @@ it('rejects invalid sandbox limits and oversized argument lists',()=>{
  expect(()=>SandboxCommandSchema.parse({command:'node',args:Array.from({length:81},()=> 'x')})).toThrow();
 });
 
+it('supports explicitly gated GPU passthrough only for Python commands',()=>{
+ const parsed=SandboxCommandSchema.parse({command:'python',args:['train.py'],runtime:'python',gpu:true});
+ const args=buildSandboxDockerArgs('/workspace',parsed,'naaz-gpu-test');
+ expect(args).toContain('--gpus');expect(args[args.indexOf('--gpus')+1]).toBe('all');
+ expect(()=>buildSandboxDockerArgs('/workspace',{command:'node',args:[],runtime:'node',gpu:true},'naaz-gpu-node')).toThrow('Python ML');
+});
 it('publishes previews only on loopback inside an isolated internal network',()=>{
  const args=buildPreviewDockerArgs('/workspace',{command:'npm',args:['run','dev','--','--host','0.0.0.0'],cwd:'.',runtime:'node',timeoutMs:20000,network:false,port:5173},'naaz-pv-test','naaz-net-test');
  expect(args[args.indexOf('--network')+1]).toBe('naaz-net-test');
