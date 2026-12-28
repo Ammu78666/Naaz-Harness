@@ -1,5 +1,14 @@
 name: Desktop installers
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/desktop.yml'
+      - 'apps/desktop/**'
+      - 'apps/web/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+      - 'package.json'
   workflow_dispatch:
   release:
     types: [published]
@@ -14,7 +23,7 @@ jobs:
         include:
           - os: windows-latest
             artifact: windows-installer
-          - os: macos-latest
+          - os: macos-15-intel
             artifact: macos-dmg
           - os: ubuntu-latest
             artifact: linux-appimage
