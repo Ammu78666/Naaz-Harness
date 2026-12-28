@@ -153,7 +153,7 @@ export class MoliBrowser {
   async saveProfile(input:{name:string}){
     const name=this.validateProfileName(input.name);await this.start();
     const context=this.browser!.contexts()[0];if(!context)throw new Error('Browser context is unavailable.');
-    const state=await context.storageState({indexedDB:true});
+    const state=await context.storageState();
     const key=await this.profileKey();const iv=randomBytes(12);const cipher=createCipheriv('aes-256-gcm',key,iv);
     const encrypted=Buffer.concat([cipher.update(JSON.stringify(state),'utf8'),cipher.final()]);
     const payload=Buffer.concat([Buffer.from('NAAZ1'),iv,cipher.getAuthTag(),encrypted]);
