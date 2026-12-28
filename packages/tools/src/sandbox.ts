@@ -103,6 +103,7 @@ export class DockerSandbox {
 
   async run(input: SandboxCommand): Promise<{exitCode:number;stdout:string;stderr:string;runtime:string;network:boolean;containerized:true}> {
     const parsed = SandboxCommandSchema.parse(input);
+    if(parsed.gpu&&process.env.NAAZ_ENABLE_GPU!=='1')throw new Error('GPU passthrough is disabled. Set NAAZ_ENABLE_GPU=1 after configuring Docker GPU support and host drivers.');
     const workspace = await fs.realpath(this.root);
     const cwd = await safePath(workspace, parsed.cwd);
     const relativeCwd = path.relative(workspace, cwd);
