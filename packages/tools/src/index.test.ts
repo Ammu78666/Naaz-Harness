@@ -54,6 +54,8 @@ it('validates encrypted browser profile names and visible control selectors',()=
  expect(ToolSchemas.browser_load_profile.parse({name:'work-account'})).toEqual({name:'work-account'});
  expect(ToolSchemas.browser_delete_profile.parse({name:'work-account'})).toEqual({name:'work-account'});
  expect(ToolSchemas.browser_click.parse({selector:'button[type="button"]'}).selector).toBe('button[type="button"]');
+ expect(ToolSchemas.browser_fill.parse({selector:'input[name="email"]',value:'dev@example.com'}).value).toBe('dev@example.com');
+ expect(ToolSchemas.browser_press_key.parse({key:'Enter'}).key).toBe('Enter');
  expect(()=>ToolSchemas.browser_save_profile.parse({name:'../secrets'})).toThrow();
  expect(()=>ToolSchemas.browser_click.parse({selector:''})).toThrow();
 });
