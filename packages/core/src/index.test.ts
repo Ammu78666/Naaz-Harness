@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {AgentRuntime,canParallelizeImplementationDelegates} from './index.js';
+import {AgentRuntime,buildImplementationPlanWaves,canParallelizeImplementationDelegates} from './index.js';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,6 +14,24 @@ describe('AgentRuntime',()=>{
     expect(canParallelizeImplementationDelegates([call(['src/api'],'api'),{name:'read_file',arguments:'{"path":"README.md"}'}])).toBe(false);
   });
 
+  it('builds dependency-aware parallel implementation waves with safe scopes',()=>{
+    const waves=buildImplementationPlanWaves([
+      {id:'api',task:'Implement the API module and tests.',scope:['src/api']},
+      {id:'ui',task:'Implement the independent user interface.',scope:['src/ui']},
+      {id:'integration',task:'Integrate the API and UI modules.',scope:['src/integration'],dependsOn:['api','ui']}
+    ]);
+    expect(waves.map(wave=>wave.map(task=>task.id))).toEqual([['api','ui'],['integration']]);
+    const overlap=buildImplementationPlanWaves([
+      {id:'root',task:'Implement the root module.',scope:['src']},
+      {id:'nested',task:'Implement the nested module.',scope:['src/ui']}
+    ]);
+    expect(overlap.map(wave=>wave.map(task=>task.id))).toEqual([['root'],['nested']]);
+    expect(()=>buildImplementationPlanWaves([
+      {id:'one',task:'Implement the first module.',scope:['src/a'],dependsOn:['two']},
+      {id:'two',task:'Implement the second module.',scope:['src/b'],dependsOn:['one']}
+    ])).toThrow('dependency cycle');
+    expect(()=>buildImplementationPlanWaves([{id:'unsafe',task:'Implement safely.',scope:['../outside']}])).toThrow('safe project-relative');
+  });
   it('completes a text-only run and emits lifecycle events',async()=>{
     const runtime=new AgentRuntime(model as never,{root:process.cwd(),permissionMode:'read-only',maxSteps:2});
     const seen:string[]=[];runtime.on('event',e=>seen.push(e.type));
