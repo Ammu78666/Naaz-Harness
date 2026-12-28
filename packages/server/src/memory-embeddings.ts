@@ -7,7 +7,8 @@ export async function createTextEmbedding(text:string,config:EmbeddingConfig):Pr
   if(!['http:','https:'].includes(baseUrl.protocol)||baseUrl.username||baseUrl.password)throw new Error('Embedding endpoint must be an HTTP(S) URL without embedded credentials.');
   const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),config.timeoutMs??20000);
   try{
-    const response=await fetch(new URL(baseUrl.toString().replace(/\\/$/, '')+'/embeddings'),{
+    const endpoint=baseUrl.toString().endsWith('/')?baseUrl.toString().slice(0,-1):baseUrl.toString();
+    const response=await fetch(endpoint+'/embeddings',{
       method:'POST',headers:{'content-type':'application/json',...(config.apiKey?{authorization:'Bearer '+config.apiKey}:{})},
       body:JSON.stringify({model:config.model,input:text}),signal:controller.signal
     });
