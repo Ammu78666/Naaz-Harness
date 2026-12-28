@@ -4,10 +4,11 @@ import remarkGfm from 'remark-gfm';
 import { Bot, PanelLeft, Plus, Send, ShieldCheck, TerminalSquare, ChevronRight, Activity, FolderOpen, RefreshCw, Settings, KeyRound, Save, Upload, Cpu, Power, BookOpen, Search, Trash2, Pencil, X, Code2 } from 'lucide-react';
 
 type Message = { role: 'user' | 'assistant'; content: string };
-type Page = 'chat' | 'tools' | 'runs' | 'settings' | 'skills' | 'plugins' | 'memory' | 'hooks' | 'observability';
+type Page = 'chat' | 'tools' | 'preview' | 'runs' | 'settings' | 'skills' | 'plugins' | 'memory' | 'hooks' | 'observability';
 type LifecycleHook = {id:string;name:string;stage:string;url:string;enabled:number|boolean;created_at:string;updated_at:string};
 type ObservabilityData = {since:string;generatedAt:string;metrics:{runs:number;failedRuns:number;modelRequests:number;toolCalls:number;failedTools:number;inputTokens:number;outputTokens:number;totalTokens:number;averageModelDurationMs:number|null;averageToolDurationMs:number|null;runFailureRate:number|null;toolFailureRate:number|null;estimatedCostUsd:number|null;pricingConfigured:boolean};daily:Array<{date:string;runs:number;failures:number;modelRequests:number;toolCalls:number;inputTokens:number;outputTokens:number}>};
 type Session = { id: string; title: string; created_at: string; updated_at: string };
+type PreviewSession = { previewId:string; url:string; status:'running' };
 type RunEvent = { id: string; type: string; payload: string; created_at: string };
 type Skill = {name:string;content:string};
 type MemoryRecord = {id:string;content:string;created_at:string};
@@ -48,6 +49,7 @@ export default function App() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [selectedSession, setSelectedSession] = useState<string>();
   const [events, setEvents] = useState<RunEvent[]>([]);
+  const [previews,setPreviews]=useState<PreviewSession[]>([]); const [selectedPreview,setSelectedPreview]=useState<string>(''); const [previewStatus,setPreviewStatus]=useState('');
   const [panelError, setPanelError] = useState('');
   const [observability,setObservability]=useState<ObservabilityData>(); const [observabilityError,setObservabilityError]=useState('');
   const [lifecycleHooks,setLifecycleHooks]=useState<LifecycleHook[]>([]); const [hookName,setHookName]=useState(''); const [hookStage,setHookStage]=useState('afterRun'); const [hookUrl,setHookUrl]=useState(''); const [hookStatus,setHookStatus]=useState('');
@@ -139,6 +141,8 @@ export default function App() {
       await loadPlugins();
     }catch(e){setPluginStatus(current=>({...current,[id]:e instanceof Error?e.message:'MCP connection failed.'}));}
   }
+  async function loadPreviews(){try{const items=await readJson<PreviewSession[]>(await fetch('/api/previews'));setPreviews(items);setSelectedPreview(current=>items.some(item=>item.previewId===current)?current:items[0]?.previewId??'');setPreviewStatus('');}catch(e){setPreviewStatus(e instanceof Error?e.message:'Could not load previews.');}}
+  async function stopPreview(previewId:string){try{await readJson(await fetch('/api/previews/'+encodeURIComponent(previewId),{method:'DELETE'}));setPreviewStatus('Preview stopped.');await loadPreviews();}catch(e){setPreviewStatus(e instanceof Error?e.message:'Could not stop preview.');}}
   async function loadSessions() {
     setPanelError('');
     try {
@@ -176,6 +180,7 @@ export default function App() {
   useEffect(() => {
     if (page === 'runs') { void loadSessions(); void loadCheckpoints(); }
   }, [page]);
+  useEffect(() => { if(page==='preview') void loadPreviews(); },[page]);
   useEffect(() => {
     if (page === 'runs' && selectedSession) void loadEvents(selectedSession);
   }, [page, selectedSession]);
@@ -223,7 +228,7 @@ export default function App() {
     }finally{setBusy(false);}
   }
 
-  const title = page === 'chat' ? 'Project chat' : page === 'tools' ? 'Tools & terminal' : page === 'runs' ? 'Runs & events' : page === 'plugins' ? 'MCP server connections' : page === 'skills' ? 'Skills library' : page === 'memory' ? 'Agent memory' : page === 'hooks' ? 'Lifecycle hooks' : page === 'observability' ? 'Observability' : 'Rules & API key';
+  const title = page === 'chat' ? 'Project chat' : page === 'tools' ? 'Tools & terminal' : page === 'preview' ? 'Live preview' : page === 'runs' ? 'Runs & events' : page === 'plugins' ? 'MCP server connections' : page === 'skills' ? 'Skills library' : page === 'memory' ? 'Agent memory' : page === 'hooks' ? 'Lifecycle hooks' : page === 'observability' ? 'Observability' : 'Rules & API key';
 
   return <div className={`shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
     <aside className="sidebar">
@@ -236,6 +241,7 @@ export default function App() {
       <div className="side-label">WORKSPACE</div>
       <button className={`nav ${page === 'chat' ? 'active' : ''}`} onClick={() => setPage('chat')}><FolderOpen size={17}/> <span>Project chat</span></button>
       <button className={`nav ${page === 'tools' ? 'active' : ''}`} onClick={() => setPage('tools')}><TerminalSquare size={17}/> <span>Tools & terminal</span></button>
+      <button className={`nav ${page === 'preview' ? 'active' : ''}`} onClick={() => setPage('preview')}><Code2 size={17}/> <span>Live preview</span></button>
       <button className={`nav ${page === 'runs' ? 'active' : ''}`} onClick={() => setPage('runs')}><Activity size={17}/> <span>Runs & events</span></button>
       <button className={`nav ${page === 'settings' ? 'active' : ''}`} onClick={() => setPage('settings')}><Settings size={17}/> <span>Rules & API key</span></button>
       <button className={`nav ${page === 'skills' ? 'active' : ''}`} onClick={() => setPage('skills')}><Bot size={17}/> <span>Skills library</span></button>\n      <button className={`nav ${page === 'memory' ? 'active' : ''}`} onClick={() => setPage('memory')}><BookOpen size={17}/> <span>Agent memory</span></button>
@@ -285,6 +291,16 @@ export default function App() {
           <button aria-label="Send message" title="Send message" disabled={!value.trim() || busy} onClick={() => void send()}><Send size={17}/></button>
         </div><div className="hint"><span>↵ to send · Shift + ↵ for new line</span><span><ShieldCheck size={13}/> {mode === 'code' ? 'Code mode uses project-scoped editing and available validation tools; arbitrary shell execution remains restricted' : 'Project-aware answers, memory and public web research'}</span></div></footer>
       </>}
+      {page === 'preview' && <section className="panel-page preview-page">
+        <div className="panel-heading"><div><div className="eyebrow">RUNNING PROJECT CONTAINERS</div><h1>Live preview</h1><p>Open a project preview started by the agent. Previews are bound to localhost and isolated from outbound network access.</p></div><button className="refresh-button" onClick={()=>void loadPreviews()}><RefreshCw size={15}/> Refresh</button></div>
+        {previewStatus&&<p className="settings-status" role="status">{previewStatus}</p>}
+        <div className="preview-layout">
+          <aside className="preview-sessions"><div className="memory-list-heading"><h2>Active previews</h2><span>{previews.length} RUNNING</span></div>
+            {previews.length===0?<p className="muted">No active previews. Ask the agent to start your app in Code mode, then refresh this panel.</p>:previews.map(item=><article className={`preview-session ${selectedPreview===item.previewId?'selected':''}`} key={item.previewId}><button onClick={()=>setSelectedPreview(item.previewId)}><b>{item.previewId}</b><small>{item.url}</small></button><button className="refresh-button" title="Stop preview" onClick={()=>void stopPreview(item.previewId)}><Power size={14}/></button></article>)}
+          </aside>
+          <div className="preview-frame-wrap">{previews.length===0?<div className="preview-empty"><Code2 size={32}/><b>Preview will appear here</b><span>Start a preview from a Code mode session.</span></div>:<><div className="preview-toolbar"><span>{previews.find(item=>item.previewId===selectedPreview)?.url??''}</span><button className="refresh-button" onClick={()=>void loadPreviews()}><RefreshCw size={14}/> Reload list</button></div><iframe key={selectedPreview} title="Naaz project live preview" src={previews.find(item=>item.previewId===selectedPreview)?.url??'about:blank'} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer"/></>}</div>
+        </div>
+      </section>}
       {page === 'observability' && <section className="panel-page">
         <div className="panel-heading"><div><div className="eyebrow">RUNTIME TELEMETRY · LAST 30 DAYS</div><h1>Observability</h1><p>Agent runs, model activity, tool execution, failures, token usage and configured cost estimates.</p></div><button className="refresh-button" onClick={()=>void loadObservability()}><RefreshCw size={15}/> Refresh</button></div>
         {observabilityError&&<p className="settings-status" role="alert">{observabilityError}</p>}
