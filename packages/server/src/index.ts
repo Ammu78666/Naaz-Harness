@@ -325,6 +325,13 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
   attachMcpTools(runtime);
 
   app.get('/health', async () => ({ ok: true, name: 'naaz-harness', version: '0.2.0', instanceId: process.env.NAAZ_DEV_INSTANCE_ID ?? null }));
+  app.get('/api/previews', async () => runtime.tools.list_previews());
+  app.delete('/api/previews/:previewId', async (request, reply) => {
+    const { previewId } = request.params as { previewId: string };
+    if (!/^pv-[a-z0-9]{8}$/.test(previewId)) return reply.code(400).send({ error: 'Invalid preview ID.' });
+    try { return await runtime.tools.stop_preview({ previewId }); }
+    catch (error) { return reply.code(404).send({ error: error instanceof Error ? error.message : 'Preview session not found.' }); }
+  });
   app.get('/api/observability/summary', async (req) => {
     const query=req.query as {since?:string};
     const since=query.since&&Number.isFinite(Date.parse(query.since))?new Date(query.since).toISOString():new Date(Date.now()-30*24*60*60*1000).toISOString();
