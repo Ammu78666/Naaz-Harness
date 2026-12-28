@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import fastifyStatic from '@fastify/static';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import websocket from '@fastify/websocket';
@@ -40,7 +41,7 @@ const LocalModelConnectSchema = z.object({ modelName: z.string().trim().regex(/^
 const SkillSchema = z.object({ name: z.string().regex(/^[a-z0-9][a-z0-9-]{1,48}$/), content: z.string().min(20).max(20000) });
 type StoredSettings = { rules: string; apiKey?: string; modelMode?: 'cloud'|'local'; modelBaseUrl?: string; modelName?: string; modelRuntime?: 'lm-studio'|'ollama' };
 
-export async function buildServer(opts: { root?: string; databasePath?: string; modelConfig?: unknown } = {}): Promise<FastifyInstance> {
+export async function buildServer(opts: { root?: string; databasePath?: string; modelConfig?: unknown; webRoot?: string } = {}): Promise<FastifyInstance> {
   const app = Fastify({ logger: true, bodyLimit: 1024 * 1024 });
   app.setErrorHandler((error, request, reply) => {
     const details = error && typeof error === 'object'
@@ -953,6 +954,13 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       } catch { socket.send(JSON.stringify({ type: 'error', message: 'Invalid request or agent failure.' })); }
     });
   });
+  if(opts.webRoot&&existsSync(resolve(opts.webRoot,'index.html'))){
+    await app.register(fastifyStatic,{root:resolve(opts.webRoot),prefix:'/',decorateReply:false});
+    app.setNotFoundHandler((request,reply)=>{
+      if(request.method==='GET'&&!request.url.startsWith('/api/')&&request.url!=='/health'&&request.url!=='/ws')return reply.type('text/html').sendFile('index.html');
+      return reply.code(404).send({error:'Route not found.'});
+    });
+  }
   app.addHook('onClose', async () => { await Promise.all([...mcpConnections.values()].map(connection=>connection.client.close().catch(()=>undefined)));mcpConnections.clear();await runtime.dispose();db.close(); });
   return app;
 }
