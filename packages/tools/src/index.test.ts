@@ -49,6 +49,14 @@ it('rejects unsafe preview port, network-enabled preview and shell commands',()=
  expect(()=>buildPreviewDockerArgs('/workspace',{command:'sh',args:['-c','id'],cwd:'.',runtime:'node',timeoutMs:20000,network:false,port:5173},'naaz-pv-test','naaz-net-test')).toThrow();
 });
 
+it('validates encrypted browser profile names and visible control selectors',()=>{
+ expect(ToolSchemas.browser_save_profile.parse({name:'work-account'})).toEqual({name:'work-account'});
+ expect(ToolSchemas.browser_load_profile.parse({name:'work-account'})).toEqual({name:'work-account'});
+ expect(ToolSchemas.browser_delete_profile.parse({name:'work-account'})).toEqual({name:'work-account'});
+ expect(ToolSchemas.browser_click.parse({selector:'button[type="button"]'}).selector).toBe('button[type="button"]');
+ expect(()=>ToolSchemas.browser_save_profile.parse({name:'../secrets'})).toThrow();
+ expect(()=>ToolSchemas.browser_click.parse({selector:''})).toThrow();
+});
 it('validates bounded browser form submissions',()=>{
  const parsed=ToolSchemas.browser_submit_form.parse({formSelector:'form#contact',fields:{'input[name="name"]':'Ammu','textarea[name="message"]':'Hello'},submitSelector:'button[type="submit"]'});
  expect(parsed.formSelector).toBe('form#contact');expect(Object.keys(parsed.fields)).toHaveLength(2);
