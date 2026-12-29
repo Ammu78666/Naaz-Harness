@@ -25,7 +25,8 @@ async function createWindow(){
   await fs.mkdir(workspace,{recursive:true});
   const webRoot=path.join(app.getAppPath(),'web');
   if(!server){
-    server=await buildServer({root:workspace,databasePath:path.join(userData,'naaz.sqlite'),webRoot});
+    const skillsRoot=app.isPackaged?path.join(process.resourcesPath,'skills'):path.resolve(app.getAppPath(),'../../skills');
+    server=await buildServer({root:workspace,databasePath:path.join(userData,'naaz.sqlite'),webRoot,skillsRoot});
     await server.listen({port:0,host:'127.0.0.1'});
   }
   const address=server.server.address();
