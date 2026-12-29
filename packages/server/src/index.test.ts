@@ -31,10 +31,12 @@ describe('HTTP server',()=>{
       const skillsDir=join(root,'skills');
       mkdirSync(skillsDir,{recursive:true});
       writeFileSync(join(skillsDir,'software-builder.md'),'---\nname: software-builder\ndescription: Build complete software projects.\n---\nUse a real implementation workflow.','utf8');
+      writeFileSync(join(skillsDir,'README.md'),'Documentation only; not an agent skill.','utf8');
       const app=await buildServer({root,databasePath:':memory:',modelConfig:config});
       const response=await app.inject({method:'GET',url:'/api/skills'});
       expect(response.statusCode).toBe(200);
       expect(response.json()).toEqual(expect.arrayContaining([expect.objectContaining({name:'software-builder',content:expect.stringContaining('real implementation workflow')})]));
+      expect(response.json().some((skill:{name:string})=>skill.name.toLowerCase()==='readme')).toBe(false);
       await app.close();
     }finally{rmSync(root,{recursive:true,force:true});}
   });
