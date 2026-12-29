@@ -145,7 +145,9 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
 
   const settingsPath = resolve(root, '.naaz/settings.json');
   const skillsPath = resolve(root, '.naaz/skills'); mkdirSync(skillsPath, { recursive: true });
-  const listSkills = () => { const bundledPath=resolve(root,'skills'); const custom=readdirSync(skillsPath,{withFileTypes:true}).filter(e=>e.isFile()&&e.name.endsWith('.md')).map(e=>({name:e.name.slice(0,-3),content:readFileSync(resolve(skillsPath,e.name),'utf8')})); const bundled=existsSync(bundledPath)?readdirSync(bundledPath,{withFileTypes:true}).filter(e=>e.isFile()&&e.name.endsWith('.md')).map(e=>({name:e.name.slice(0,-3),content:readFileSync(resolve(bundledPath,e.name),'utf8')})):[]; const byName=new Map(bundled.map(skill=>[skill.name,skill])); for(const skill of custom)byName.set(skill.name,skill); return [...byName.values()]; };
+  const readBundledSkills = () => { const bundledPath=resolve(root,'skills'); return existsSync(bundledPath)?readdirSync(bundledPath,{withFileTypes:true}).filter(e=>e.isFile()&&e.name.endsWith('.md')).map(e=>({name:e.name.slice(0,-3),content:readFileSync(resolve(bundledPath,e.name),'utf8')})):[]; };
+  const isBundledSkill = (name: string) => existsSync(resolve(root,'skills',name+'.md'));
+  const listSkills = () => { const bundled=readBundledSkills(); const protectedNames=new Set(bundled.map(skill=>skill.name)); const custom=readdirSync(skillsPath,{withFileTypes:true}).filter(e=>e.isFile()&&e.name.endsWith('.md')).map(e=>({name:e.name.slice(0,-3),content:readFileSync(resolve(skillsPath,e.name),'utf8')})).filter(skill=>!protectedNames.has(skill.name)); return [...bundled.map(skill=>({...skill,locked:true})),...custom.map(skill=>({...skill,locked:false}))]; };
   async function installGithubSkill(args: unknown) {
     const input = z.object({ repo: z.string().min(3).max(500), skill_path: z.string().max(500).optional() }).parse(args);
     let repoText = input.repo.trim().replace(/\.git$/i, '');
@@ -189,6 +191,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       const rawName = (folder && folder.toLowerCase() !== 'skills' ? folder : selectedPath.split('/').at(-1)?.replace(/\.md$/i, '') || repository) ?? 'github-skill';
       const name = rawName.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/^-+|-+$/g, '').slice(0, 49);
       if (!/^[a-z0-9][a-z0-9-]{1,48}$/.test(name)) throw new Error(`Could not derive a valid local skill name for "${selectedPath}".`);
+      if (isBundledSkill(name)) throw new Error('The skill "' + name + '" is bundled with Naaz and is locked. It cannot be replaced by an installed skill.');
       const source = '<!-- Installed from https://github.com/' + owner + '/' + repository + '/blob/' + branch + '/' + selectedPath + ' -->' + String.fromCharCode(10, 10);
       writeFileSync(resolve(skillsPath, name + '.md'), source + content, { encoding: 'utf8', mode: 0o600 });
       installed.push({ name, path: selectedPath, source: rawUrl });
@@ -674,8 +677,8 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
   });
 
   app.get('/api/skills', async () => listSkills());
-  app.put('/api/skills/:name', async (req, reply) => { const parsed=SkillSchema.safeParse({...(req.body as object),name:(req.params as {name:string}).name}); if(!parsed.success)return reply.code(400).send({error:parsed.error.flatten()}); writeFileSync(resolve(skillsPath,parsed.data.name+'.md'),parsed.data.content,{encoding:'utf8',mode:0o600}); await runtime.dispose();runtime=createRuntime();attachEvents(runtime);attachMcpTools(runtime);return {ok:true,name:parsed.data.name}; });
-  app.delete('/api/skills/:name', async (req, reply) => { const name=(req.params as {name:string}).name;if(!/^[a-z0-9][a-z0-9-]{1,48}$/.test(name))return reply.code(400).send({error:'Invalid skill name.'});const file=resolve(skillsPath,name+'.md');if(!existsSync(file))return reply.code(404).send({error:'Skill not found.'});unlinkSync(file);await runtime.dispose();runtime=createRuntime();attachEvents(runtime);attachMcpTools(runtime);return {ok:true}; });
+  app.put('/api/skills/:name', async (req, reply) => { const parsed=SkillSchema.safeParse({...(req.body as object),name:(req.params as {name:string}).name}); if(!parsed.success)return reply.code(400).send({error:parsed.error.flatten()}); if(isBundledSkill(parsed.data.name))return reply.code(403).send({error:'This skill is bundled with Naaz and locked. It cannot be changed from the Skills library.'}); writeFileSync(resolve(skillsPath,parsed.data.name+'.md'),parsed.data.content,{encoding:'utf8',mode:0o600}); await runtime.dispose();runtime=createRuntime();attachEvents(runtime);attachMcpTools(runtime);return {ok:true,name:parsed.data.name}; });
+  app.delete('/api/skills/:name', async (req, reply) => { const name=(req.params as {name:string}).name;if(!/^[a-z0-9][a-z0-9-]{1,48}$/.test(name))return reply.code(400).send({error:'Invalid skill name.'});if(isBundledSkill(name))return reply.code(403).send({error:'This skill is bundled with Naaz and locked. It cannot be removed from the Skills library.'});const file=resolve(skillsPath,name+'.md');if(!existsSync(file))return reply.code(404).send({error:'Skill not found.'});unlinkSync(file);await runtime.dispose();runtime=createRuntime();attachEvents(runtime);attachMcpTools(runtime);return {ok:true}; });
   const mcpPath = resolve(root, '.naaz/mcp-servers.json');
   type McpConfig = { enabled: boolean; transport: 'stdio' | 'http'; command: string; args: string[]; url: string; env: Record<string,string> };
   const mcpCatalog: Array<{id:string;name:string;category:string;description:string;transport:'stdio'|'http';command:string;args:string[];url?:string;requiredEnv:string[]}> = [
