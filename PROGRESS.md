@@ -17,6 +17,7 @@ Updated: 2026-12-28
 - API protections: loopback-only by default, optional bearer auth, state-changing origin checks, request rate limits, WebSocket origin allowlisting and message limits.
 - Persistent HTTPS lifecycle webhook registry with public-address DNS validation, pinned HTTPS connections, redirect rejection and bounded dispatch.
 - React/Vite dashboard with chat, tools, runs, settings, skills, MCP, memory, checkpoint, webhook, observability and live preview views.
+- Protected core skills: software, frontend design, desktop and machine-learning playbooks are bundled, loaded into relevant agent runs, and blocked from replacement or deletion through the Skills UI/API; custom skills cannot shadow built-in names.
 - Fastify server can optionally serve the production web build for desktop packaging. CLI provides diagnostics and interactive chat.
 - Electron desktop shell starts the local server and loads the packaged web app. electron-builder configuration targets Windows NSIS, macOS DMG and Linux AppImage; the desktop workflow builds platform-specific artifacts. Code-signing credentials are supported through protected CI secrets.
 - Deterministic safety/runtime evaluations, model smoke tests, scored coding benchmark runner and Chromium browser E2E tests are included in the repository/CI configuration. The broader benchmark requires provider credentials and uses model-based grading.
