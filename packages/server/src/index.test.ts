@@ -41,6 +41,21 @@ describe('HTTP server',()=>{
     }finally{rmSync(root,{recursive:true,force:true});}
   });
 
+  it('loads protected skills from an explicit packaged resource directory',async()=>{
+    const root=mkdtempSync(join(tmpdir(),'naaz-packaged-skills-'));
+    const resources=join(root,'resources','skills');
+    try{
+      mkdirSync(resources,{recursive:true});
+      writeFileSync(join(resources,'desktop-app-builder.md'),'---\\nname: desktop-app-builder\\n---\\nPackaged desktop skill.','utf8');
+      const app=await buildServer({root,databasePath:':memory:',modelConfig:config,skillsRoot:resources});
+      try{
+        const response=await app.inject({method:'GET',url:'/api/skills'});
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual([expect.objectContaining({name:'desktop-app-builder',locked:true,content:expect.stringContaining('Packaged desktop skill.')})]);
+      }finally{await app.close();}
+    }finally{rmSync(root,{recursive:true,force:true});}
+  });
+
   it('keeps bundled skills permanently locked through the skills API and ignores local overrides',async()=>{
     const root=mkdtempSync(join(tmpdir(),'naaz-locked-skills-'));
     try{
