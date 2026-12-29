@@ -41,7 +41,7 @@ const LocalModelConnectSchema = z.object({ modelName: z.string().trim().regex(/^
 const SkillSchema = z.object({ name: z.string().regex(/^[a-z0-9][a-z0-9-]{1,48}$/), content: z.string().min(20).max(20000) });
 type StoredSettings = { rules: string; apiKey?: string; modelMode?: 'cloud'|'local'; modelBaseUrl?: string; modelName?: string; modelRuntime?: 'lm-studio'|'ollama' };
 
-export async function buildServer(opts: { root?: string; databasePath?: string; modelConfig?: unknown; webRoot?: string } = {}): Promise<FastifyInstance> {
+export async function buildServer(opts: { root?: string; databasePath?: string; modelConfig?: unknown; webRoot?: string; skillsRoot?: string } = {}): Promise<FastifyInstance> {
   const app = Fastify({ logger: true, bodyLimit: 1024 * 1024 });
   app.setErrorHandler((error, request, reply) => {
     const details = error && typeof error === 'object'
@@ -145,8 +145,9 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
 
   const settingsPath = resolve(root, '.naaz/settings.json');
   const skillsPath = resolve(root, '.naaz/skills'); mkdirSync(skillsPath, { recursive: true });
-  const readBundledSkills = () => { const bundledPath=resolve(root,'skills'); return existsSync(bundledPath)?readdirSync(bundledPath,{withFileTypes:true}).filter(e=>e.isFile()&&e.name.endsWith('.md')&&e.name.toLowerCase()!=='readme.md').map(e=>({name:e.name.slice(0,-3),content:readFileSync(resolve(bundledPath,e.name),'utf8')})):[]; };
-  const isBundledSkill = (name: string) => existsSync(resolve(root,'skills',name+'.md'));
+  const bundledSkillsPath=opts.skillsRoot??resolve(root,'skills');
+  const readBundledSkills = () => existsSync(bundledSkillsPath)?readdirSync(bundledSkillsPath,{withFileTypes:true}).filter(e=>e.isFile()&&e.name.endsWith('.md')&&e.name.toLowerCase()!=='readme.md').map(e=>({name:e.name.slice(0,-3),content:readFileSync(resolve(bundledSkillsPath,e.name),'utf8')})):[];
+  const isBundledSkill = (name: string) => existsSync(resolve(bundledSkillsPath,name+'.md'));
   const listSkills = () => { const bundled=readBundledSkills(); const protectedNames=new Set(bundled.map(skill=>skill.name)); const custom=readdirSync(skillsPath,{withFileTypes:true}).filter(e=>e.isFile()&&e.name.endsWith('.md')).map(e=>({name:e.name.slice(0,-3),content:readFileSync(resolve(skillsPath,e.name),'utf8')})).filter(skill=>!protectedNames.has(skill.name)); return [...bundled.map(skill=>({...skill,locked:true})),...custom.map(skill=>({...skill,locked:false}))]; };
   async function installGithubSkill(args: unknown) {
     const input = z.object({ repo: z.string().min(3).max(500), skill_path: z.string().max(500).optional() }).parse(args);
