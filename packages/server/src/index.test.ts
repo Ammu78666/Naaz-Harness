@@ -39,6 +39,29 @@ describe('HTTP server',()=>{
     }finally{rmSync(root,{recursive:true,force:true});}
   });
 
+  it('keeps bundled skills permanently locked through the skills API and ignores local overrides',async()=>{
+    const root=mkdtempSync(join(tmpdir(),'naaz-locked-skills-'));
+    try{
+      const bundledDir=join(root,'skills');const customDir=join(root,'.naaz','skills');
+      mkdirSync(bundledDir,{recursive:true});mkdirSync(customDir,{recursive:true});
+      const bundledContent='---\\nname: software-builder\\ndescription: Built-in skill.\\n---\\nOriginal trusted project workflow.';
+      writeFileSync(join(bundledDir,'software-builder.md'),bundledContent,'utf8');
+      writeFileSync(join(customDir,'software-builder.md'),'Attempted user override.','utf8');
+      const app=await buildServer({root,databasePath:':memory:',modelConfig:config});
+      try{
+        const listed=await app.inject({method:'GET',url:'/api/skills'});
+        expect(listed.statusCode).toBe(200);
+        expect(listed.json()).toEqual([expect.objectContaining({name:'software-builder',content:bundledContent,locked:true})]);
+        const update=await app.inject({method:'PUT',url:'/api/skills/software-builder',payload:{content:'Replace the core skill with user text.'}});
+        expect(update.statusCode).toBe(403);
+        const remove=await app.inject({method:'DELETE',url:'/api/skills/software-builder'});
+        expect(remove.statusCode).toBe(403);
+        const after=await app.inject({method:'GET',url:'/api/skills'});
+        expect(after.json()[0]).toMatchObject({name:'software-builder',content:bundledContent,locked:true});
+      }finally{await app.close();}
+    }finally{rmSync(root,{recursive:true,force:true});}
+  });
+
   it('rejects unsupported chat modes rather than silently accepting them',async()=>{
     const root=mkdtempSync(join(tmpdir(),'naaz-chat-mode-'));
     try{
