@@ -145,7 +145,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
 
   const settingsPath = resolve(root, '.naaz/settings.json');
   const skillsPath = resolve(root, '.naaz/skills'); mkdirSync(skillsPath, { recursive: true });
-  const readBundledSkills = () => { const bundledPath=resolve(root,'skills'); return existsSync(bundledPath)?readdirSync(bundledPath,{withFileTypes:true}).filter(e=>e.isFile()&&e.name.endsWith('.md')).map(e=>({name:e.name.slice(0,-3),content:readFileSync(resolve(bundledPath,e.name),'utf8')})):[]; };
+  const readBundledSkills = () => { const bundledPath=resolve(root,'skills'); return existsSync(bundledPath)?readdirSync(bundledPath,{withFileTypes:true}).filter(e=>e.isFile()&&e.name.endsWith('.md')&&e.name.toLowerCase()!=='readme.md').map(e=>({name:e.name.slice(0,-3),content:readFileSync(resolve(bundledPath,e.name),'utf8')})):[]; };
   const isBundledSkill = (name: string) => existsSync(resolve(root,'skills',name+'.md'));
   const listSkills = () => { const bundled=readBundledSkills(); const protectedNames=new Set(bundled.map(skill=>skill.name)); const custom=readdirSync(skillsPath,{withFileTypes:true}).filter(e=>e.isFile()&&e.name.endsWith('.md')).map(e=>({name:e.name.slice(0,-3),content:readFileSync(resolve(skillsPath,e.name),'utf8')})).filter(skill=>!protectedNames.has(skill.name)); return [...bundled.map(skill=>({...skill,locked:true})),...custom.map(skill=>({...skill,locked:false}))]; };
   async function installGithubSkill(args: unknown) {
