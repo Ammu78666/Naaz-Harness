@@ -68,6 +68,12 @@
         "repo": "Naaz-Harness",
         "releaseType": "release"
       }
+    ],
+    "extraResources": [
+      {
+        "from": "../../skills",
+        "to": "skills"
+      }
     ]
   },
   "description": "Local-first AI agent development and software engineering workspace",
