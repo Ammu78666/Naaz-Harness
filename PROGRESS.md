@@ -1,6 +1,6 @@
 # Implementation status
 
-Updated: 2026-12-28
+Updated: 2026-12-29
 
 ## Implemented
 - Explicit Chat and Code modes with project-aware software-building instructions for websites, applications, desktop projects, developer tools and ML workflows.
