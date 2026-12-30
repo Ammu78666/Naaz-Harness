@@ -4,6 +4,8 @@ Naaz ships with a protected set of core Markdown skills. Every bundled skill is 
 
 ## Built-in skills
 
+The dedicated **Anime Video Studio** workspace provides a separate project conversation for the anime video skill. It requests connected media tools and FFmpeg-based export when available; external providers and local media executables must be configured on the user's machine.
+
 - `software-builder.md` — software project implementation and delivery.
 - `frontend-design.md` — distinctive, accessible interface design.
 - `desktop-app-builder.md` — desktop architecture and packaging.
