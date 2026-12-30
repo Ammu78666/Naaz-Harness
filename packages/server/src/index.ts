@@ -1001,7 +1001,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
         return reply.code(503).send({ sessionId, error: 'API key is missing. Open Settings in Naaz and add your OpenRouter API key.', statusCode: 503 });
       }
       const memories = await recallMemories(parsed.data.message,6);
-      const memoryContext = memories.map((item,index)=>'['+(index+1)+'] '+item.content).join('\\n').slice(0,6000);
+      const memoryContext = memories.map((item,index)=>'['+(index+1)+'] '+item.content).join('\n').slice(0,6000);
       const result = await runtime.run(parsed.data.message, { sessionId, mode: agent?.mode??parsed.data.mode, approve: async () => false, ...(agent?{agentName:agent.name,agentInstructions:agent.instructions}:{}), ...(memoryContext ? {context:memoryContext} : {}) });
       const assistantMessages=result.messages.filter(m=>m.role==='assistant').map(m=>maskSecrets(m.content));
       const savedAt=new Date().toISOString();for(const content of assistantMessages)db.prepare('INSERT INTO chat_messages(id,session_id,role,content,created_at) VALUES(?,?,?,?,?)').run(randomUUID(),sessionId,'assistant',content,savedAt);
