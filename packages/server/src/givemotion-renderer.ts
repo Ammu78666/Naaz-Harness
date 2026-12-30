@@ -7,7 +7,7 @@ import { check, ensureChrome, render, snapshot } from 'givemotion';
 export type GivemotionAnimeOptions = { script:string; compositionHtml:string; outputDir:string; projectRoot:string; durationSeconds?:number; width?:number; height?:number; fps?:number };
 export type GivemotionAnimeResult = { status:'rendered'; engine:'givemotion'; outputPath:string; sourcePath:string; snapshotPath:string; durationSeconds:number; width:number; height:number; fps:number; codec:'h264'; audio:'present'|'not-present'; scenes:number; fileSizeBytes:number; renderSeconds:number; verified:true };
 
-export function prepareAnimeComposition(html:string,durationSeconds:number):string {
+export function prepareAnimeComposition(html:string,durationSeconds:number,width=1280,height=720,fps=24):string {
   if(html.length<100||html.length>500_000)throw new Error('Composition HTML must be between 100 bytes and 500 KB.');
   if(!/^\s*<!doctype\s+html\b/i.test(html)||!/<html\b/i.test(html)||!/<body\b/i.test(html))throw new Error('Provide a complete HTML document with doctype, html and body elements.');
   const forbidden:Array<[RegExp,string]>=[
@@ -55,7 +55,7 @@ export async function renderAnimeVideo(options:GivemotionAnimeOptions):Promise<G
   if(![1280,1920].includes(width)||![720,1080].includes(height)||(fps!==24&&fps!==30))throw new Error('Unsupported output settings. Use 720p or 1080p at 24 or 30 FPS.');
   const projectRoot=resolve(options.projectRoot);const outputDir=resolve(options.outputDir);
   if(outputDir!==projectRoot&&!outputDir.startsWith(projectRoot+sep))throw new Error('Video output must stay inside the current project.');
-  const composition=prepareAnimeComposition(options.compositionHtml,duration);
+  const composition=prepareAnimeComposition(options.compositionHtml,duration,width,height,fps);
   await prepareFfmpegPath();await ensureChrome({install:true});
   const id=randomUUID().replace(/-/g,'').slice(0,8);const sourceDir=resolve(outputDir,'..','..','source');const previewDir=resolve(outputDir,'..','previews');
   await mkdir(sourceDir,{recursive:true});await mkdir(previewDir,{recursive:true});await mkdir(outputDir,{recursive:true});
