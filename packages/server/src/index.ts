@@ -240,7 +240,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     agent.registerTool('render_anime_video', 'Render an original procedural 2D anime-style MP4 from a script using FFmpeg. This creates animated geometric character art and motion effects, not hand-drawn or AI-generated footage. Requires FFmpeg installed on the host. Output is saved inside the project anime-video folder and includes a silent audio track.', {type:'object',properties:{script:{type:'string',minLength:20,maxLength:20000},durationSeconds:{type:'integer',minimum:5,maximum:600},resolution:{type:'string',enum:['720p','1080p']},fps:{type:'integer',enum:[24,30]}},required:['script'],additionalProperties:false}, async args => {
       const input=z.object({script:z.string().trim().min(20).max(20000),durationSeconds:z.number().int().min(5).max(600).optional(),resolution:z.enum(['720p','1080p']).default('720p'),fps:z.union([z.literal(24),z.literal(30)]).default(24)}).parse(args);
       const projectSlug='episode-'+new Date().toISOString().slice(0,10);
-      const result=await renderAnimeVideo({script:input.script,outputDir:resolve(root,'anime-video',projectSlug,'renders','final'),projectRoot:root,durationSeconds:input.durationSeconds??30,width:input.resolution==='1080p'?1920:1280,height:input.resolution==='1080p'?1080:720,fps:input.fps});
+      const result=await renderAnimeVideo({script:input.script,outputDir:resolve(root,'anime-video',projectSlug,'renders','final'),projectRoot:root,durationSeconds:input.durationSeconds??150,width:input.resolution==='1080p'?1920:1280,height:input.resolution==='1080p'?1080:720,fps:input.fps});
       return {...result,relativePath:result.outputPath.slice(root.length).replace(/^[/\\\\]+/,'')};
     });
     let activeDelegates=0;
