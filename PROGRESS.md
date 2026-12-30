@@ -43,3 +43,11 @@ Updated: 2026-12-31
 ## Verification
 - CI is the source of truth for typecheck, tests, build and deterministic evaluations.
 - Do not mark a check passed until the corresponding workflow completes successfully.
+
+
+## Anime video engine update
+- Integrated the MIT-licensed Givemotion HTML/CSS/JavaScript renderer as the Anime Video Agent's primary video engine.
+- The protected render tool now accepts a full HTML composition authored by the agent, checks it, creates a contact sheet, renders H.264 MP4 and verifies the file with FFprobe.
+- Added a dedicated Givemotion agent skill and toolchain documentation, including Chrome, FFmpeg and FFprobe requirements.
+- The previous geometric FFmpeg renderer remains in the repository as legacy code but is no longer the agent's normal rendering path.
+- Limitation: this is code-generated animation, not diffusion-generated anime footage. FFmpeg and FFprobe are still host requirements; Chrome is auto-installed by Givemotion.
