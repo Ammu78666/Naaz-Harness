@@ -43,7 +43,7 @@ The YouTube Channel Agent helps with channel planning, scripts, production notes
 ## Low-end laptop and CPU support
 
 - The dashboard, agent library, chat, scripts and text workflows do **not** require a discrete GPU.
-- Local AI inference can run through Ollama or LM Studio on CPU, but speed and model size depend on available RAM and processor.
+- The local-model default is Qwen3 1.7B with an 8K context to reduce memory pressure. Ollama or LM Studio can run it on CPU; the model weights, context cache and runtime all need RAM, so speed and compatibility still depend on the machine.
 - Cloud model providers need an internet connection and a configured API key.
 - Docker is used for isolated project commands and previews; it is optional for opening the dashboard and basic chat.
 - AI image/video diffusion is not a baseline CPU feature. Anime/YouTube agents use lightweight production plans and report missing render tools honestly.
