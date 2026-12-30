@@ -500,3 +500,24 @@ main{height:100dvh;min-height:0;overflow:hidden}
 footer{flex:0 0 auto}
 .update-card{margin-top:18px}
 @media(max-width:767px){.sidebar{height:100dvh;max-height:100dvh}.shell{height:100dvh}}
+
+
+/* Dedicated Anime Video Studio */
+.anime-page .panel-heading h1{display:flex;align-items:center;gap:10px}
+.anime-page .panel-heading h1 svg{color:var(--crt)}
+.anime-workspace{display:flex;min-height:400px;flex-direction:column;gap:14px;margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:8px;background:#172536}
+.anime-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.anime-toolbar label{color:var(--beige);font:11px var(--mono)}
+.anime-toolbar select{min-width:190px;padding:9px;border:1px solid var(--line);border-radius:5px;background:#101c28;color:var(--offwhite)}
+.anime-toolbar span{margin-left:auto;color:var(--muted);font:10px var(--mono)}
+.anime-empty{display:flex;min-height:270px;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
+.anime-empty h2{margin:0;color:var(--offwhite);font:30px var(--display)}
+.anime-empty p{max-width:620px;color:var(--muted);font-size:13px;line-height:1.7}
+.anime-steps{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.anime-steps span{padding:9px 12px;border:1px solid var(--line);border-radius:5px;color:var(--crt);font:10px var(--mono)}
+.anime-conversation{max-height:55vh;overflow-y:auto;padding:8px 4px}
+.anime-composer{display:flex;align-items:stretch;gap:10px;padding-top:12px;border-top:1px solid var(--line)}
+.anime-composer textarea{flex:1;min-width:0;resize:vertical;padding:13px;border:1px solid var(--line);border-radius:6px;background:#101c28;color:var(--offwhite);font:13px/1.6 var(--sans)}
+.anime-composer button{display:flex;align-items:center;justify-content:center;gap:8px;align-self:flex-end;min-height:42px;padding:10px 15px;border:1px solid var(--crt);border-radius:5px;background:var(--crt);color:#15212d;font:700 11px var(--mono);cursor:pointer}
+.anime-composer button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:700px){.anime-toolbar{align-items:flex-start;flex-direction:column}.anime-toolbar span{margin-left:0}.anime-composer{flex-direction:column}.anime-composer button{align-self:stretch}}
