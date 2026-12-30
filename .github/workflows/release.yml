@@ -53,27 +53,19 @@ jobs:
           if [ "$VERSION" != "$PACKAGE_VERSION" ]; then echo "Requested version $VERSION does not match desktop package version $PACKAGE_VERSION"; exit 1; fi
           if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]]; then echo "Invalid semantic version: $VERSION"; exit 1; fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-      - name: Create release tag
+      - name: Create draft GitHub release and tag
         id: tag
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
           TAG="v${RELEASE_VERSION#v}"
-          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then echo "Tag $TAG already exists; refusing to overwrite a published release."; exit 1; fi
-          gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" -f "ref=refs/tags/${TAG}" -f "sha=${GITHUB_SHA}"
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-      - name: Create draft GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ steps.version.outputs.version }}
-          RELEASE_TAG: ${{ steps.tag.outputs.tag }}
-        run: |
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            echo "Reusing existing draft release $RELEASE_TAG"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Reusing existing draft release $TAG"
           else
-            gh release create "$RELEASE_TAG" --draft --title "Naaz Harness $RELEASE_VERSION" --notes "Naaz Harness $RELEASE_VERSION. See the repository changelog for details."
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --title "Naaz Harness $RELEASE_VERSION" --notes "Naaz Harness $RELEASE_VERSION. See the repository changelog for details."
           fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
   build-and-publish:
     needs: validate-and-tag
