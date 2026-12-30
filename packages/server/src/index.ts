@@ -6,6 +6,7 @@ import websocket from '@fastify/websocket';
 import Database from 'better-sqlite3';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
+import { realpath, stat } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import https from 'node:https';
 import { lookup } from 'node:dns/promises';
@@ -420,16 +421,29 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
   app.get('/api/previews', async () => runtime.tools.list_previews());
   app.get('/api/anime-video/:episode/:filename', async (request, reply) => {
     const { episode, filename } = request.params as { episode: string; filename: string };
-    if (!/^episode-\d{4}-\d{2}-\d{2}$/.test(episode) || !/^anime-[a-f0-9]{8}\.mp4$/.test(filename)) return reply.code(400).send({error:'Invalid anime video path.'});
+    if (!/^episode-\\d{4}-\\d{2}-\\d{2}$/.test(episode) || !/^anime-[a-f0-9]{8}\\.mp4$/.test(filename)) return reply.code(400).send({error:'Invalid anime video path.'});
     const filePath=resolve(root,'anime-video',episode,'renders','final',filename);
     const allowedRoot=resolve(root,'anime-video')+sep;
     if(!filePath.startsWith(allowedRoot)||!existsSync(filePath))return reply.code(404).send({error:'Anime video not found.'});
-    const info=await import('node:fs/promises').then(fs=>fs.stat(filePath));
+    let actualPath:string;
+    try { actualPath=await realpath(filePath); } catch { return reply.code(404).send({error:'Anime video not found.'}); }
+    if(!actualPath.startsWith(allowedRoot))return reply.code(404).send({error:'Anime video path is outside the project.'});
+    const info=await stat(actualPath);
     if(!info.isFile()||info.size<1024)return reply.code(404).send({error:'Anime video is not a valid file.'});
-    reply.header('content-type','video/mp4').header('content-length',String(info.size)).header('content-disposition','inline; filename="'+filename+'"').header('accept-ranges','bytes').header('cache-control','private, no-store');
-    return reply.send(createReadStream(filePath));
+    reply.header('content-type','video/mp4').header('accept-ranges','bytes').header('cache-control','private, no-store');
+    const range=request.headers.range;
+    if(range){
+      const match=/^bytes=(\\d*)-(\\d*)$/.exec(range);
+      if(!match)return reply.code(416).header('content-range','bytes */'+info.size).send();
+      const startByte=match[1]?Number(match[1]):Math.max(0,info.size-Number(match[2]||0));
+      const endByte=match[2]?Number(match[2]):info.size-1;
+      if(!Number.isSafeInteger(startByte)||!Number.isSafeInteger(endByte)||startByte<0||endByte<startByte||endByte>=info.size)return reply.code(416).header('content-range','bytes */'+info.size).send();
+      reply.code(206).header('content-range','bytes '+startByte+'-'+endByte+'/'+info.size).header('content-length',String(endByte-startByte+1)).header('content-disposition','inline; filename="'+filename+'"');
+      return reply.send(createReadStream(actualPath,{start:startByte,end:endByte}));
+    }
+    reply.header('content-length',String(info.size)).header('content-disposition','inline; filename="'+filename+'"');
+    return reply.send(createReadStream(actualPath));
   });
-
   app.delete('/api/previews/:previewId', async (request, reply) => {
     const { previewId } = request.params as { previewId: string };
     if (!/^pv-[a-z0-9]{8}$/.test(previewId)) return reply.code(400).send({ error: 'Invalid preview ID.' });
