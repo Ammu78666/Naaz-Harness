@@ -49,3 +49,8 @@ test('saves and searches a durable memory record in the dashboard',async({page})
   await page.getByRole('button',{name:/Search/}).click();
   await expect(page.getByText(record.content)).toBeVisible();
 });
+
+test('shows the running build version in the brand area',async({page})=>{
+  await page.goto('/');
+  await expect(page.locator('.brand-version')).toHaveText('WEB / DEV BUILD');
+});
