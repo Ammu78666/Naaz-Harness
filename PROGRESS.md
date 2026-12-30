@@ -1,11 +1,11 @@
 # Implementation status
 
-Updated: 2026-12-30
+Updated: 2026-12-31
 
 ## Implemented
 - Persistent Agent Library in the dashboard: built-in Anime Video Agent, YouTube Channel Agent, Software Builder, Research Agent and Frontend Designer; create/edit/delete custom agents; protected built-ins; isolated agent sessions and SQLite-persisted chat history.
 - Dedicated Updates navigation page; desktop updater checks on startup and every six hours in packaged builds. A manual GitHub Actions release workflow validates the version, runs ten test cycles plus build/evaluation/E2E checks, creates a tag, and builds/publishes Windows NSIS, macOS DMG/ZIP and Linux AppImage packages with updater metadata.
-- Anime Video Agent is available inside the Agent Library with isolated, persistent sessions. It asks the agent to inspect connected MCP media tools and FFmpeg, then create storyboard/character/voice/clip manifests and attempt media generation/export. Media providers and an end-to-end renderer/download service are still external or not implemented. This is a workflow UI, not proof that media providers are configured or that an MP4 renderer/download service is present.
+- Anime Video Agent has a built-in TypeScript/FFmpeg procedural 2D renderer exposed as a Code-mode tool. It creates moving geometric character scenes, scene-specific backgrounds and effects, writes H.264 MP4, adds a silent audio stream, verifies output with ffprobe and exposes an in-app preview route. Default target is 150 seconds (30-second intro + 120-second story).
 - Explicit Chat and Code modes with project-aware software-building instructions for websites, applications, desktop projects, developer tools and ML workflows.
 - Strict TypeScript pnpm workspace, developer documentation, bundled skills for frontend, software engineering, desktop packaging and CPU-first ML.
 - Safety primitives: project path containment with symlink checks, secret masking, permission decisions and durable checkpoints with review/restore.
@@ -21,7 +21,7 @@ Updated: 2026-12-30
 - Persistent HTTPS lifecycle webhook registry with public-address DNS validation, pinned HTTPS connections, redirect rejection and bounded dispatch.
 - React/Vite dashboard with chat, tools, runs, settings, skills, MCP, memory, checkpoint, webhook, observability and live preview views.
 - Protected core skills: software, frontend design, desktop and machine-learning playbooks are bundled, loaded into relevant agent runs, and blocked from replacement or deletion through the Skills UI/API; custom skills cannot shadow built-in names.
-- Protected Anime Video Generating Agent skill: complete-script breakdown, persistent character/voice bibles, resumable shot manifests, connected-provider discovery, real clip generation, per-clip playable preview links, provider/local assembly, MP4 verification and a two-question final review gate. Default target is 150 seconds (30-second intro + 120-second story). The skill is automatically loaded and locked in the Skills UI/API. These instructions do not bundle a video model, provider account, credits or credentials.
+- Protected Anime Video Generating Agent skill: complete-script breakdown, procedural renderer invocation, resumable planning, verified MP4 output and playable in-app preview. Default target is 150 seconds (30-second intro + 120-second story). The skill is automatically loaded and locked in the Skills UI/API.
 - Fastify server can optionally serve the production web build for desktop packaging. CLI provides diagnostics and interactive chat.
 - Electron desktop shell starts the local server and loads the packaged web app. electron-builder configuration targets Windows NSIS, macOS DMG and Linux AppImage; the desktop workflow builds platform-specific artifacts. Code-signing credentials are supported through protected CI secrets.
 - Deterministic safety/runtime evaluations, model smoke tests, scored coding benchmark runner and Chromium browser E2E tests are included in the repository/CI configuration. The broader benchmark requires provider credentials and uses model-based grading.
@@ -31,7 +31,7 @@ Updated: 2026-12-30
 - CPU-first local model default: Qwen3 1.7B with an 8K context to reduce memory requirements; performance still depends on system RAM and CPU.
 
 ## Not implemented or externally dependent
-- A dedicated native video-agent dashboard/job queue and integrated in-app video player/download UI; current workflow can only expose genuine preview/download URLs returned by connected media tools in chat. Bundled FFmpeg/OpenToonz runtime and end-to-end provider-backed MP4 tests are also not present. The protected skill orchestrates connected tools but does not bundle a video model, provider account, credits or credentials.
+- High-fidelity anime production is not implemented: the built-in renderer is procedural geometric 2D motion graphics, not hand-drawn frame animation, rigged character animation, or 3D/Three.js scenes. Character identity/pose continuity is not yet production-grade. Dialogue, voice synthesis, music and sound-effect generation/mixing are not implemented; generated MP4s contain a silent audio stream. FFmpeg/ffprobe executables are required on the host and are not bundled in the desktop installer. There is no persistent background render queue; a long render runs inside the agent tool call.
 - Multi-user identity, account management, roles and per-user data isolation; interactive provider OAuth login.
 - A fully interactive browser/computer-control experience and a user-facing credential-entry flow. Encrypted browser profiles preserve existing authenticated state, but the browser tool does not expose password-field entry or bypass access controls.
 - Autonomous plan generation remains model-guided: the main agent must propose the task breakdown and dependency graph. The dependency-aware plan executor handles validation, wave scheduling, concurrency and blocked downstream tasks.
