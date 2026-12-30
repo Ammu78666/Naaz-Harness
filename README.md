@@ -96,6 +96,12 @@ Naaz Harness is a local-first AI development environment. It brings an AI agent 
   </tr>
 </table>
 
+## 🤖 Agent workspaces
+
+Open **Agents** in the sidebar to use built-in specialists or create your own. Built-in agents include Anime Video Agent, YouTube Channel Agent, Software Builder, Research Agent and Frontend Designer. Each agent has its own instructions and persistent conversation sessions. Custom agents are stored locally in SQLite; built-in agents are protected. Skills are reusable playbooks and are separate from agents.
+
+The **Updates** page checks for official desktop releases. Packaged desktop builds check for updates at startup and periodically; downloaded updates install when you restart. Releases must be published through the repository's release workflow before clients can receive them. Web development mode cannot install desktop updates.
+
 ## 🖼️ Product preview
 
 Real application screenshots have not yet been added to this repository. Rather than show mockups as if they were working product screens, this section will be updated with captures from a verified build.
@@ -175,9 +181,9 @@ Naaz also supports local and remote MCP servers. MCP tools can interact with ext
 
 - Node.js 22+
 - pnpm 9+
-- An AI provider/API key, or a local model server such as Ollama
-- Docker Desktop or Docker Engine for sandboxed commands, dependency installation, and previews
-- Moli installed for browser research
+- An AI provider/API key, or a local model server such as Ollama (cloud providers require internet; local CPU inference depends on RAM and model size)
+- Docker Desktop or Docker Engine for sandboxed commands, dependency installation, and previews (Docker is not required just to open the dashboard or use chat)
+- Moli installed for browser research (optional)
 
 ### 1. Clone and install
 
@@ -287,6 +293,10 @@ Optional checks:
 - `NAAZ_DOCKER_INTEGRATION_EVAL=1` — enable optional Docker runtime and preview integration checks.
 
 CI is the source of truth for whether a commit passed. A commit by itself does not mean tests passed.
+
+## 💻 Low-end laptop support
+
+Naaz's dashboard, agent registry and text workflows do not require a discrete GPU. For local inference, use a small quantized model supported by Ollama or LM Studio and ensure system RAM is sufficient; CPU-only generation will be slower than cloud inference. Heavy image/video diffusion is not a baseline feature. Video export requires a real media renderer/FFmpeg executable in the permitted environment; the Anime and YouTube agents detect and report missing tools rather than creating fake MP4s.
 
 ## ⚠️ Current limitations
 
