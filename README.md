@@ -36,7 +36,7 @@ Open **Agents** in the left navigation.
 4. Choose **Create agent** to define a custom specialist.
 5. Duplicate a built-in agent to customize its instructions. Built-in agents cannot be edited or deleted.
 
-The Anime Video Agent is a protected, no-interruption workflow with a built-in procedural 2D MP4 renderer. Upload one script; the agent can create animated geometric character scenes, moving effects and a verified H.264 MP4 locally using FFmpeg, then show an in-app preview. Default timing is 30-second intro + 120-second story (150 seconds total). The renderer requires FFmpeg and ffprobe on the host (or configured executable paths). It is procedural motion graphics, not hand-drawn or AI-generated anime footage; dialogue, music and sound effects are not yet generated, and the current audio track is silent. The agent must report rendering errors honestly and never create placeholder MP4s.
+The Anime Video Agent is a protected, no-interruption workflow using the MIT-licensed Givemotion engine. Upload one script; the agent authors a complete HTML/CSS/JavaScript composition with SVG, Canvas and WebGL animation, then Givemotion checks it, creates a storyboard contact sheet and renders a verified H.264 MP4. Default timing is 30-second intro + 120-second story (150 seconds total). Chrome is installed automatically on first render; FFmpeg and FFprobe must be available on PATH. This is code-generated animation, not diffusion-generated footage. The output has audio only when the composition actually creates an audio stream. See docs/ANIME_VIDEO_TOOLCHAIN.md. The agent must report rendering errors honestly and never create placeholder MP4s.
 
 The YouTube Channel Agent helps with channel planning, scripts, production notes, titles, descriptions, tags, chapters, thumbnails and upload preparation. Actual YouTube uploads require an authorized YouTube integration. Google does not provide a first-party YouTube MCP server; publishing requires OAuth authorization through a supported provider or a future native integration.
 
@@ -98,13 +98,7 @@ Supported package targets: Windows NSIS installer, macOS DMG and Linux AppImage.
 
 ## Publish desktop updates
 
-The repository has a manual **Publish desktop release** workflow:
-
-1. Update the version in `apps/desktop/package.json`.
-2. Push the change to `main` and wait for CI.
-3. Open GitHub **Actions → Publish desktop release → Run workflow**.
-4. Enter the exact desktop package version (for example `0.2.2`).
-5. The workflow validates the requested version, runs the ten-cycle suite plus build/evaluation/E2E checks, creates a tag, then builds and publishes Windows, macOS and Linux packages with updater metadata directly from the release workflow.
+The **Publish desktop release** workflow now starts automatically when `apps/desktop/package.json` changes on `main`. It validates the version, runs typecheck, the ten-cycle suite, build/evaluation/E2E checks and the Givemotion render integration test, creates a version tag, then builds and publishes Windows, macOS and Linux packages with updater metadata. Manual workflow dispatch remains available when needed.
 
 Installed desktop clients check for updates at startup and every six hours. When a compatible update has downloaded, restart Naaz to install it. Updates cannot arrive until a release has actually been published. macOS automatic updates require signing and a native macOS release build.
 
