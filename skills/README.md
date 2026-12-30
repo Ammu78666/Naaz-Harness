@@ -22,4 +22,4 @@ Skills are instruction text, not executable code. They are untrusted guidance an
 - `youtube-channel-agent.md` — CPU-first YouTube content planning, production packaging, metadata and authenticated publishing workflow.
 
 
-- `givemotion-anime-video-agent.md` — supplementary production playbook for the Givemotion renderer, including composition authoring, local-only resource rules, checks, snapshots and output verification.
+- `givemotion.md` — upstream Givemotion agent skill (MIT), installed as a protected built-in skill. It teaches HTML/CSS/JavaScript composition, animation choreography, frame checks, snapshots and MP4 rendering.
