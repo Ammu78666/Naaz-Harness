@@ -12,7 +12,7 @@ import https from 'node:https';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync, readdirSync, unlinkSync, createReadStream } from 'node:fs';
-import { basename, dirname, resolve } from 'node:path';
+import { basename, dirname, resolve, sep } from 'node:path';
 import { AgentRuntime } from '@naaz/core';
 import { createModelAdapter, ModelConfigSchema, parseFallbackModels } from '@naaz/models';
 import { maskSecrets, DurableCheckpoints } from '@naaz/safety';
