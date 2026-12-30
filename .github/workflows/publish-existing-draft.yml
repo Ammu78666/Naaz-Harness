@@ -1,0 +1,29 @@
+name: Publish existing draft release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-existing-draft.yml'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Draft release tag to publish (for example v0.2.6)"
+        required: true
+        default: "v0.2.6"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish draft release after assets are uploaded
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_TAG: ${{ inputs.tag || 'v0.2.6' }}
+        run: |
+          gh release view "$REQUESTED_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null
+          gh release edit "$REQUESTED_TAG" --draft=false --repo "$GITHUB_REPOSITORY"
