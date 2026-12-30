@@ -17,6 +17,7 @@ import { createModelAdapter, ModelConfigSchema, parseFallbackModels } from '@naa
 import { maskSecrets, DurableCheckpoints } from '@naaz/safety';
 import { compactMemoryFact, extractDurableMemoryCandidates, isSemanticallyDuplicate, summariseMemoryFacts, MAX_AUTOMATIC_MEMORIES, MEMORY_COMPACTION_BATCH } from './memory-learning.js';
 import { createTextEmbedding, rankEmbeddingMatches, type EmbeddingConfig } from './memory-embeddings.js';
+import { BUILT_IN_AGENTS } from './agents.js';
 
 const LOCAL_MODEL_CONTEXT_LENGTH = 16384;
 
@@ -31,14 +32,20 @@ function openDatabase(filename: string) {
   if (filename !== ':memory:') mkdirSync(dirname(resolve(filename)), { recursive: true });
   const db = new Database(filename);
   db.pragma('journal_mode = WAL');
-  db.exec('CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,title TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,session_id TEXT NOT NULL,type TEXT NOT NULL,payload TEXT NOT NULL,created_at TEXT NOT NULL,FOREIGN KEY(session_id) REFERENCES sessions(id));CREATE VIRTUAL TABLE IF NOT EXISTS memory_fts USING fts5(id UNINDEXED,content,created_at UNINDEXED);CREATE TABLE IF NOT EXISTS lifecycle_hooks(id TEXT PRIMARY KEY,name TEXT NOT NULL,stage TEXT NOT NULL,url TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS memory_embeddings(id TEXT PRIMARY KEY,model TEXT NOT NULL,vector TEXT NOT NULL,updated_at TEXT NOT NULL);');
+  db.exec('CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,title TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,session_id TEXT NOT NULL,type TEXT NOT NULL,payload TEXT NOT NULL,created_at TEXT NOT NULL,FOREIGN KEY(session_id) REFERENCES sessions(id));CREATE VIRTUAL TABLE IF NOT EXISTS memory_fts USING fts5(id UNINDEXED,content,created_at UNINDEXED);CREATE TABLE IF NOT EXISTS lifecycle_hooks(id TEXT PRIMARY KEY,name TEXT NOT NULL,stage TEXT NOT NULL,url TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS memory_embeddings(id TEXT PRIMARY KEY,model TEXT NOT NULL,vector TEXT NOT NULL,updated_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS agents(id TEXT PRIMARY KEY,name TEXT NOT NULL,description TEXT NOT NULL,instructions TEXT NOT NULL,mode TEXT NOT NULL,icon TEXT NOT NULL,builtin INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS chat_messages(id TEXT PRIMARY KEY,session_id TEXT NOT NULL,role TEXT NOT NULL,content TEXT NOT NULL,created_at TEXT NOT NULL,FOREIGN KEY(session_id) REFERENCES sessions(id) ON DELETE CASCADE);');
+  const sessionColumns=db.prepare('PRAGMA table_info(sessions)').all() as Array<{name:string}>;
+  if(!sessionColumns.some(column=>column.name==='agent_id'))db.exec('ALTER TABLE sessions ADD COLUMN agent_id TEXT');
+  const insertAgent=db.prepare('INSERT OR IGNORE INTO agents(id,name,description,instructions,mode,icon,builtin,created_at,updated_at) VALUES(?,?,?,?,?,?,1,?,?)');
+  const seededAt=new Date().toISOString();
+  for(const agent of BUILT_IN_AGENTS)insertAgent.run(agent.id,agent.name,agent.description,agent.instructions,agent.mode,agent.icon,seededAt,seededAt);
   return db;
 }
-const ChatSchema = z.object({ message: z.string().min(1).max(20000), sessionId: z.string().uuid().optional(), mode: z.enum(['chat','code']).default('chat') });
+const ChatSchema = z.object({ message: z.string().min(1).max(20000), sessionId: z.string().uuid().optional(), agentId: z.string().regex(/^[a-z0-9][a-z0-9-]{1,48}$/).optional(), mode: z.enum(['chat','code']).default('chat') });
 const MemorySchema = z.object({ content: z.string().min(1).max(10000) });
 const SettingsSchema = z.object({ rules: z.string().max(30000).default(''), apiKey: z.string().max(1000).optional(), modelMode: z.enum(['cloud','local']).optional(), modelBaseUrl: z.string().url().optional(), modelName: z.string().min(1).max(300).optional(), modelRuntime: z.enum(['lm-studio','ollama']).optional() });
 const LocalModelConnectSchema = z.object({ modelName: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{1,299}$/).default('qwen3-4b-instruct-2507-heretic-Q4_K_M'), modelPath: z.string().trim().max(2048).optional() });
 const SkillSchema = z.object({ name: z.string().regex(/^[a-z0-9][a-z0-9-]{1,48}$/), content: z.string().min(20).max(20000) });
+const AgentSchema = z.object({ name:z.string().trim().min(2).max(60), description:z.string().trim().max(240).default(''), instructions:z.string().trim().min(20).max(12000), mode:z.enum(['chat','code']).default('chat'), icon:z.string().regex(/^[a-z-]{2,24}$/).default('bot') });
 type StoredSettings = { rules: string; apiKey?: string; modelMode?: 'cloud'|'local'; modelBaseUrl?: string; modelName?: string; modelRuntime?: 'lm-studio'|'ollama' };
 
 export async function buildServer(opts: { root?: string; databasePath?: string; modelConfig?: unknown; webRoot?: string; skillsRoot?: string } = {}): Promise<FastifyInstance> {
@@ -677,6 +684,42 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     return reply.code(503).send({error:'Naaz could not connect the requested local model. '+diagnostics.join(' | '),diagnostics,requestedModel:parsed.data.modelName});
   });
 
+  app.get('/api/agents',async()=>db.prepare('SELECT id,name,description,instructions,mode,icon,builtin,created_at,updated_at FROM agents ORDER BY builtin DESC,name COLLATE NOCASE').all());
+  app.post('/api/agents',async(req,reply)=>{
+    const parsed=AgentSchema.safeParse(req.body);
+    if(!parsed.success)return reply.code(400).send({error:parsed.error.flatten()});
+    const id=randomUUID();const now=new Date().toISOString();
+    db.prepare('INSERT INTO agents(id,name,description,instructions,mode,icon,builtin,created_at,updated_at) VALUES(?,?,?,?,?,?,0,?,?)').run(id,parsed.data.name,parsed.data.description,parsed.data.instructions,parsed.data.mode,parsed.data.icon,now,now);
+    return reply.code(201).send({id,...parsed.data,builtin:0,created_at:now,updated_at:now});
+  });
+  app.put('/api/agents/:id',async(req,reply)=>{
+    const id=(req.params as {id:string}).id;const existing=db.prepare('SELECT builtin FROM agents WHERE id=?').get(id) as {builtin:number}|undefined;
+    if(!existing)return reply.code(404).send({error:'Agent not found.'});
+    if(existing.builtin)return reply.code(403).send({error:'Built-in agents are protected. Duplicate the agent to customize it.'});
+    const parsed=AgentSchema.safeParse(req.body);if(!parsed.success)return reply.code(400).send({error:parsed.error.flatten()});
+    const now=new Date().toISOString();
+    db.prepare('UPDATE agents SET name=?,description=?,instructions=?,mode=?,icon=?,updated_at=? WHERE id=?').run(parsed.data.name,parsed.data.description,parsed.data.instructions,parsed.data.mode,parsed.data.icon,now,id);
+    return {id,...parsed.data,builtin:0,updated_at:now};
+  });
+  app.delete('/api/agents/:id',async(req,reply)=>{
+    const id=(req.params as {id:string}).id;const existing=db.prepare('SELECT builtin FROM agents WHERE id=?').get(id) as {builtin:number}|undefined;
+    if(!existing)return reply.code(404).send({error:'Agent not found.'});
+    if(existing.builtin)return reply.code(403).send({error:'Built-in agents cannot be deleted.'});
+    const sessions=db.prepare('SELECT COUNT(*) AS count FROM sessions WHERE agent_id=?').get(id) as {count:number};
+    if(sessions.count)return reply.code(409).send({error:'This agent has saved sessions. Keep it so its conversation history remains accessible.'});
+    db.prepare('DELETE FROM agents WHERE id=?').run(id);return {ok:true,id};
+  });
+  app.get('/api/agents/:id/sessions',async(req,reply)=>{
+    const id=(req.params as {id:string}).id;
+    if(!db.prepare('SELECT id FROM agents WHERE id=?').get(id))return reply.code(404).send({error:'Agent not found.'});
+    return db.prepare('SELECT id,title,created_at,updated_at FROM sessions WHERE agent_id=? ORDER BY updated_at DESC LIMIT 100').all(id);
+  });
+  app.get('/api/sessions/:id/messages',async(req,reply)=>{
+    const id=(req.params as {id:string}).id;
+    if(!db.prepare('SELECT id FROM sessions WHERE id=?').get(id))return reply.code(404).send({error:'Session not found.'});
+    return db.prepare('SELECT id,role,content,created_at FROM chat_messages WHERE session_id=? ORDER BY created_at,id').all(id);
+  });
+
   app.get('/api/skills', async () => listSkills());
   app.put('/api/skills/:name', async (req, reply) => { const parsed=SkillSchema.safeParse({...(req.body as object),name:(req.params as {name:string}).name}); if(!parsed.success)return reply.code(400).send({error:parsed.error.flatten()}); if(isBundledSkill(parsed.data.name))return reply.code(403).send({error:'This skill is bundled with Naaz and locked. It cannot be changed from the Skills library.'}); writeFileSync(resolve(skillsPath,parsed.data.name+'.md'),parsed.data.content,{encoding:'utf8',mode:0o600}); await runtime.dispose();runtime=createRuntime();attachEvents(runtime);attachMcpTools(runtime);return {ok:true,name:parsed.data.name}; });
   app.delete('/api/skills/:name', async (req, reply) => { const name=(req.params as {name:string}).name;if(!/^[a-z0-9][a-z0-9-]{1,48}$/.test(name))return reply.code(400).send({error:'Invalid skill name.'});if(isBundledSkill(name))return reply.code(403).send({error:'This skill is bundled with Naaz and locked. It cannot be removed from the Skills library.'});const file=resolve(skillsPath,name+'.md');if(!existsSync(file))return reply.code(404).send({error:'Skill not found.'});unlinkSync(file);await runtime.dispose();runtime=createRuntime();attachEvents(runtime);attachMcpTools(runtime);return {ok:true}; });
@@ -856,7 +899,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     const id=(req.params as {id:string}).id;
     try{await checkpoints.remove(id);return {ok:true,id};}catch(error){return reply.code(404).send({error:'Checkpoint not found.'});}
   });
-  app.get('/api/sessions', async () => db.prepare('SELECT id,title,created_at,updated_at FROM sessions ORDER BY updated_at DESC LIMIT 100').all());
+  app.get('/api/sessions', async () => db.prepare('SELECT id,title,agent_id,created_at,updated_at FROM sessions ORDER BY updated_at DESC LIMIT 100').all());
   app.post('/api/memory', async (req, reply) => {
     const parsed = MemorySchema.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
@@ -914,7 +957,11 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
   app.post('/api/chat/stream',async(req,reply)=>{
     const parsed=ChatSchema.safeParse(req.body);
     if(!parsed.success)return reply.code(400).send({error:parsed.error.flatten(),statusCode:400});
+    const agent=parsed.data.agentId?db.prepare('SELECT id,name,instructions,mode FROM agents WHERE id=?').get(parsed.data.agentId) as {id:string;name:string;instructions:string;mode:'chat'|'code'}|undefined:undefined;
+    if(parsed.data.agentId&&!agent)return reply.code(404).send({error:'Selected agent not found.'});
     const sessionId=parsed.data.sessionId??randomUUID();
+    const existingSession=db.prepare('SELECT agent_id FROM sessions WHERE id=?').get(sessionId) as {agent_id:string|null}|undefined;
+    if(existingSession&&(existingSession.agent_id??null)!==(parsed.data.agentId??null))return reply.code(409).send({error:'This conversation belongs to a different agent. Start a new session.'});
     const activeRuntime=runtime;
     reply.hijack();
     reply.raw.writeHead(200,{'content-type':'text/event-stream; charset=utf-8','cache-control':'no-cache, no-transform','connection':'keep-alive','x-accel-buffering':'no'});
@@ -923,13 +970,16 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     activeRuntime.on('event',listener);
     try{
       const now=new Date().toISOString();
-      db.prepare('INSERT INTO sessions(id,title,created_at,updated_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET updated_at=excluded.updated_at').run(sessionId,parsed.data.message.slice(0,100),now,now);
+      db.prepare('INSERT INTO sessions(id,title,agent_id,created_at,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET updated_at=excluded.updated_at').run(sessionId,parsed.data.message.slice(0,100),parsed.data.agentId??null,now,now);
+      db.prepare('INSERT INTO chat_messages(id,session_id,role,content,created_at) VALUES(?,?,?,?,?)').run(randomUUID(),sessionId,'user',maskSecrets(parsed.data.message),now);
       if(!effectiveApiKey()&&settings.modelMode!=='local'&&(process.env.NAAZ_PROVIDER??'openai-compatible')!=='ollama'){send({type:'error',error:'API key is missing. Open Settings and configure the selected model provider.'});return;}
       const memories=await recallMemories(parsed.data.message,6);
       const memoryContext=memories.map((item,index)=>'['+(index+1)+'] '+item.content).join('\n').slice(0,6000);
-      const result=await activeRuntime.run(parsed.data.message,{sessionId,mode:parsed.data.mode,approve:async()=>false,...(memoryContext?{context:memoryContext}:{})});
+      const result=await activeRuntime.run(parsed.data.message,{sessionId,mode:agent?.mode??parsed.data.mode,approve:async()=>false,...(agent?{agentName:agent.name,agentInstructions:agent.instructions}:{}),...(memoryContext?{context:memoryContext}:{})});
+      const assistantMessages=result.messages.filter(message=>message.role==='assistant').map(message=>maskSecrets(message.content));
+      const savedAt=new Date().toISOString();for(const content of assistantMessages)db.prepare('INSERT INTO chat_messages(id,session_id,role,content,created_at) VALUES(?,?,?,?,?)').run(randomUUID(),sessionId,'assistant',content,savedAt);
       if(result.status==='completed')learnMemoryInBackground(parsed.data.message);
-      send({type:'done',sessionId,status:result.status,messages:result.messages.filter(message=>message.role==='assistant').map(message=>maskSecrets(message.content))});
+      send({type:'done',sessionId,status:result.status,messages:assistantMessages});
     }catch(error){send({type:'error',sessionId,error:'Chat request failed: '+maskSecrets(error instanceof Error?error.message:String(error))});}
     finally{activeRuntime.off('event',listener);if(!reply.raw.destroyed)reply.raw.end();}
     return reply;
@@ -947,7 +997,11 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       }
       const memories = await recallMemories(parsed.data.message,6);
       const memoryContext = memories.map((item,index)=>'['+(index+1)+'] '+item.content).join('\n').slice(0,6000);
-      const result = await runtime.run(parsed.data.message, { sessionId, mode: parsed.data.mode, approve: async () => false, ...(memoryContext ? {context:memoryContext} : {}) });
+      const agent=parsed.data.agentId?db.prepare('SELECT id,name,instructions,mode FROM agents WHERE id=?').get(parsed.data.agentId) as {id:string;name:string;instructions:string;mode:'chat'|'code'}|undefined:undefined;
+      if(parsed.data.agentId&&!agent)return reply.code(404).send({error:'Selected agent not found.'});
+      const existingSession=db.prepare('SELECT agent_id FROM sessions WHERE id=?').get(sessionId) as {agent_id:string|null}|undefined;
+      if(existingSession&&(existingSession.agent_id??null)!==(parsed.data.agentId??null))return reply.code(409).send({error:'This conversation belongs to a different agent. Start a new session.'});
+      const result = await runtime.run(parsed.data.message, { sessionId, mode: agent?.mode??parsed.data.mode, approve: async () => false, ...(agent?{agentName:agent.name,agentInstructions:agent.instructions}:{}), ...(memoryContext ? {context:memoryContext} : {}) });
       if(result.status==='completed')learnMemoryInBackground(parsed.data.message);
       return { sessionId, status: result.status, messages: result.messages.filter(m => m.role === 'assistant').map(m => maskSecrets(m.content)) };
     } catch (error) {
