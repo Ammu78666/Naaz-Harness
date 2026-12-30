@@ -1,10 +1,10 @@
 import { spawn } from 'node:child_process';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, stat } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
 export type AnimeRenderOptions = { script: string; outputDir: string; projectRoot?: string; durationSeconds?: number; width?: number; height?: number; fps?: number };
-export type AnimeRenderResult = { status: 'rendered'; outputPath: string; scenes: number; durationSeconds: number; width: number; height: number; fps: number; codec: 'h264'; audio: 'silent-track'; style: 'procedural-2d' };
+export type AnimeRenderResult = { status: 'rendered'; outputPath: string; scenes: number; durationSeconds: number; width: number; height: number; fps: number; codec: 'h264'; audio: 'silent-track'; style: 'procedural-2d'; fileSizeBytes: number; verified: true };
 
 function sceneColour(text: string): string {
   let hash = 2166136261;
@@ -49,6 +49,28 @@ export function buildAnimeFilterGraph(sceneCount: number, _duration: number, wid
   }
   filters.push(Array.from({ length: sceneCount }, (_, index) => "[v" + index + "]").join("") + "concat=n=" + sceneCount + ":v=1:a=0[outv]");
   return filters.join(";");
+}
+
+function runFfprobe(outputPath: string): Promise<{ duration: number; videoCodec: string; audioCodec: string; width: number; height: number }> {
+  return new Promise((resolvePromise, reject) => {
+    const child = spawn(process.env.NAAZ_FFPROBE_PATH || 'ffprobe', ['-v','error','-show_entries','format=duration:stream=codec_name,codec_type,width,height','-of','json',outputPath], { stdio: ['ignore','pipe','pipe'], windowsHide: true });
+    let stdout = '', stderr = '';
+    child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8');
+    child.stdout.on('data', chunk => { stdout += chunk; });
+    child.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-4000); });
+    child.once('error', error => reject(new Error('ffprobe could not start: ' + error.message + '. Install ffprobe and ensure it is on PATH, or set NAAZ_FFPROBE_PATH.')));
+    child.once('close', code => {
+      if (code !== 0) { reject(new Error('ffprobe failed: ' + stderr)); return; }
+      try {
+        const data = JSON.parse(stdout) as { format?: { duration?: string }; streams?: Array<{ codec_type?: string; codec_name?: string; width?: number; height?: number }> };
+        const video = data.streams?.find(stream => stream.codec_type === 'video');
+        const audio = data.streams?.find(stream => stream.codec_type === 'audio');
+        const duration = Number(data.format?.duration);
+        if (!video || !audio || !Number.isFinite(duration) || duration <= 0 || video.codec_name !== 'h264' || video.width !== widthExpected || video.height !== heightExpected) throw new Error('MP4 verification failed: expected H.264 video, audio stream, duration and requested dimensions.');
+        resolvePromise({ duration, videoCodec: video.codec_name ?? '', audioCodec: audio.codec_name ?? '', width: video.width ?? 0, height: video.height ?? 0 });
+      } catch (error) { reject(error); }
+    });
+  });
 }
 
 function runFfmpeg(args: string[]): Promise<void> {
