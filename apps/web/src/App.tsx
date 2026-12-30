@@ -1,18 +1,22 @@
 import { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Bot, PanelLeft, Plus, Send, ShieldCheck, TerminalSquare, ChevronRight, Activity, FolderOpen, RefreshCw, Settings, KeyRound, Save, Upload, Cpu, Power, BookOpen, Search, Trash2, Pencil, X, Code2, Film, Clapperboard } from 'lucide-react';
+import { Bot, PanelLeft, Plus, Send, ShieldCheck, TerminalSquare, ChevronRight, Activity, FolderOpen, RefreshCw, Settings, KeyRound, Save, Upload, Cpu, Power, BookOpen, Search, Trash2, Pencil, X, Code2, Users, Youtube, Sparkles, Copy, MessageSquare, ArrowLeft } from 'lucide-react';
 
 type Message = { role: 'user' | 'assistant'; content: string };
 type UpdateStatus = {state:'checking'|'available'|'not-available'|'downloading'|'downloaded'|'error';message:string;version?:string};
 declare global { interface Window { naazUpdater?: {checkForUpdates:()=>Promise<void>;installUpdate:()=>void;onStatus:(callback:(status:UpdateStatus)=>void)=>()=>void} } }
-type Page = 'chat' | 'anime' | 'tools' | 'preview' | 'runs' | 'settings' | 'skills' | 'plugins' | 'memory' | 'hooks' | 'observability';
+type Page = 'chat' | 'agents' | 'agentChat' | 'updates' | 'tools' | 'preview' | 'runs' | 'settings' | 'skills' | 'plugins' | 'memory' | 'hooks' | 'observability';
 type LifecycleHook = {id:string;name:string;stage:string;url:string;enabled:number|boolean;created_at:string;updated_at:string};
 type ObservabilityData = {since:string;generatedAt:string;metrics:{runs:number;failedRuns:number;modelRequests:number;toolCalls:number;failedTools:number;inputTokens:number;outputTokens:number;totalTokens:number;averageModelDurationMs:number|null;averageToolDurationMs:number|null;runFailureRate:number|null;toolFailureRate:number|null;estimatedCostUsd:number|null;pricingConfigured:boolean};daily:Array<{date:string;runs:number;failures:number;modelRequests:number;toolCalls:number;inputTokens:number;outputTokens:number}>};
 type Session = { id: string; title: string; created_at: string; updated_at: string };
 type PreviewSession = { previewId:string; url:string; status:'running' };
 type RunEvent = { id: string; type: string; payload: string; created_at: string };
 type Skill = {name:string;content:string;locked:boolean};
+type Agent = {id:string;name:string;description:string;instructions:string;mode:'chat'|'code';icon:string;builtin:number;created_at:string;updated_at:string};
+type AgentSession = {id:string;title:string;created_at:string;updated_at:string};
+type AgentMessage = {role:'user'|'assistant';content:string};
+type AgentDraft = {name:string;description:string;instructions:string;mode:'chat'|'code';icon:string};
 type MemoryRecord = {id:string;content:string;created_at:string};
 type Checkpoint={id:string;createdAt:string;label:string;files:string[]};
 type CheckpointPreview={id:string;createdAt:string;label:string;files:Array<{path:string;status:'unchanged'|'modified'|'created'|'deleted';before:string;after:string}>};
@@ -41,11 +45,12 @@ async function readJson<T>(response: Response): Promise<T> {
 
 export default function App() {
   const [messages, setMessages] = useState<Message[]>([]);
-  const [animeMessages,setAnimeMessages]=useState<Message[]>([]);
-  const [animeValue,setAnimeValue]=useState('');
-  const [animeSession,setAnimeSession]=useState<string>();
-  const [animeBusy,setAnimeBusy]=useState(false);
-  const [animeResolution,setAnimeResolution]=useState<'720p'|'1080p'|'2K'>('1080p');
+  const [agents,setAgents]=useState<Agent[]>([]); const [agentsLoading,setAgentsLoading]=useState(false); const [agentsStatus,setAgentsStatus]=useState('');
+  const [selectedAgent,setSelectedAgent]=useState<Agent>(); const [agentSessions,setAgentSessions]=useState<AgentSession[]>([]); const [agentSessionId,setAgentSessionId]=useState<string>();
+  const [agentMessages,setAgentMessages]=useState<AgentMessage[]>([]); const [agentValue,setAgentValue]=useState(''); const [agentBusy,setAgentBusy]=useState(false);
+  const [agentEditorOpen,setAgentEditorOpen]=useState(false); const [agentEditingId,setAgentEditingId]=useState<string>();
+  const [agentDraft,setAgentDraft]=useState<AgentDraft>({name:'',description:'',instructions:'',mode:'code',icon:'bot'});
+  const [agentResolution,setAgentResolution]=useState<'720p'|'1080p'|'2K'>('720p');
   const [value, setValue] = useState('');
   const [mode, setMode] = useState<'chat'|'code'>('chat');
   const [busy, setBusy] = useState(false);
@@ -177,6 +182,7 @@ export default function App() {
   }
 
   useEffect(() => { void checkHealth(); void loadSettings(); if(window.naazUpdater){const unsubscribe=window.naazUpdater.onStatus(setUpdateStatus);return unsubscribe;} }, []);
+  useEffect(() => { if(page==='agents')void loadAgents(); },[page]);
   useEffect(() => {
     if (page === 'skills') void loadSkills();
   }, [page]);
@@ -204,53 +210,34 @@ export default function App() {
     setPage('chat');
   }
 
-  async function sendAnime(){
-    const script=animeValue.trim();
-    if(!script||animeBusy)return;
-    setAnimeValue('');
-    setAnimeMessages(current=>[...current,{role:'user',content:script}]);
-    setAnimeBusy(true);
-    let streamed='';
-    let hasStreamedMessage=false;
-    const instruction='You are operating in the dedicated Anime Video session. Follow the bundled anime-video-generating-agent skill. Do not ask questions. Treat the user text below as the complete script or production instruction. First inspect the workspace and available connected MCP/media tools and installed executables. Create a complete storyboard and scene/clip manifest, persistent character and voice bibles, and project assets. Use available licensed image/video generation, TTS/voice and audio tools when they actually exist; do not pretend unavailable integrations exist. Generate scene clips and dialogue/audio where possible, then use FFmpeg/ffprobe to normalize, combine, mux and verify one downloadable MP4 at '+animeResolution+'. Use a CPU-friendly preview first when useful. Save outputs under a dedicated project output folder and report exact paths, completed clips, provider/tool names, FFmpeg checks, and blockers. If media generation or FFmpeg is unavailable, complete the storyboard and manifests, clearly mark the render blocked, and state exactly what must be installed or connected. Never claim an MP4 exists unless it was rendered and verified.\n\nUSER SCRIPT / REQUEST:\n'+script;
+  async function loadAgents(){setAgentsLoading(true);try{setAgents(await readJson<Agent[]>(await fetch('/api/agents')));setAgentsStatus('');}catch(e){setAgentsStatus(e instanceof Error?e.message:'Could not load agents.');}finally{setAgentsLoading(false);}}
+  async function loadAgentSessions(agentId:string){try{setAgentSessions(await readJson<AgentSession[]>(await fetch('/api/agents/'+encodeURIComponent(agentId)+'/sessions')));}catch(e){setAgentsStatus(e instanceof Error?e.message:'Could not load agent sessions.');}}
+  async function loadAgentMessages(sessionId:string){try{const data=await readJson<Array<{role:'user'|'assistant';content:string}>>(await fetch('/api/sessions/'+encodeURIComponent(sessionId)+'/messages'));setAgentMessages(data.map(item=>({role:item.role,content:item.content})));}catch(e){setAgentsStatus(e instanceof Error?e.message:'Could not load conversation history.');}}
+  function openAgent(agent:Agent){setSelectedAgent(agent);setAgentSessionId(undefined);setAgentMessages([]);setAgentValue('');setAgentSessions([]);setAgentsStatus('');setPage('agentChat');void loadAgentSessions(agent.id);}
+  function startAgentSession(){setAgentSessionId(undefined);setAgentMessages([]);setAgentValue('');setAgentsStatus('');}
+  async function openAgentSession(item:AgentSession){setAgentSessionId(item.id);setAgentMessages([]);await loadAgentMessages(item.id);}
+  function createAgent(){setAgentEditingId(undefined);setAgentDraft({name:'',description:'',instructions:'',mode:'code',icon:'bot'});setAgentEditorOpen(true);setAgentsStatus('');}
+  function editAgent(agent:Agent){setAgentEditingId(agent.id);setAgentDraft({name:agent.name,description:agent.description,instructions:agent.instructions,mode:agent.mode,icon:agent.icon});setAgentEditorOpen(true);setAgentsStatus('');}
+  function duplicateAgent(agent:Agent){setAgentEditingId(undefined);setAgentDraft({name:agent.name+' Custom',description:agent.description,instructions:agent.instructions,mode:agent.mode,icon:agent.icon});setAgentEditorOpen(true);setAgentsStatus('Built-in agent copied. Save it to create your own editable agent.');}
+  async function saveAgent(){setAgentsStatus('Saving agent…');try{const response=await fetch(agentEditingId?'/api/agents/'+encodeURIComponent(agentEditingId):'/api/agents',{method:agentEditingId?'PUT':'POST',headers:{'content-type':'application/json'},body:JSON.stringify(agentDraft)});const saved=await readJson<Agent>(response);setAgentEditorOpen(false);setAgentsStatus(agentEditingId?'Agent updated.':'Agent created.');await loadAgents();if(!agentEditingId)openAgent(saved);}catch(e){setAgentsStatus(e instanceof Error?e.message:'Could not save agent.');}}
+  async function removeAgent(agent:Agent){try{const response=await fetch('/api/agents/'+encodeURIComponent(agent.id),{method:'DELETE'});await readJson<{ok:boolean;error?:string}>(response);setAgentsStatus('Agent removed.');await loadAgents();}catch(e){setAgentsStatus(e instanceof Error?e.message:'Could not remove agent.');}}
+  async function sendAgentMessage(){
+    const prompt=agentValue.trim();if(!prompt||agentBusy||!selectedAgent)return;
+    const message=selectedAgent.id==='anime-video'?prompt+'\\n\\nRequested final output resolution: '+agentResolution+'. Prefer a 720p CPU-friendly preview first.':prompt;
+    setAgentValue('');setAgentMessages(current=>[...current,{role:'user',content:prompt}]);setAgentBusy(true);
+    let streamed='';let hasStreamedMessage=false;
     try{
-      const response=await fetch('/api/chat/stream',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:instruction,sessionId:animeSession,mode:'code'})});
-      if(!response.ok)throw new Error((await readJson<{error?:string}>(response)).error??'Anime agent request failed.');
+      const response=await fetch('/api/chat/stream',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message,sessionId:agentSessionId,agentId:selectedAgent.id,mode:selectedAgent.mode})});
+      if(!response.ok)throw new Error((await readJson<{error?:string}>(response)).error??'Agent request failed.');
       if(!response.body)throw new Error('The browser did not provide a readable response stream.');
-      const reader=response.body.getReader();
-      const decoder=new TextDecoder();
-      let buffer='';
-      let finalMessages:string[]=[];
-      const consume=(frame:string)=>{
-        const dataLine=frame.split(/\r?\n/).find(line=>line.startsWith('data:'));
-        if(!dataLine)return;
-        const event=JSON.parse(dataLine.slice(5).trim()) as {type?:string;sessionId?:string;data?:{delta?:string};error?:string;messages?:string[]};
-        if(event.sessionId)setAnimeSession(event.sessionId);
-        if(event.type==='assistant.delta'&&event.data?.delta){
-          streamed+=event.data.delta;
-          if(!hasStreamedMessage){hasStreamedMessage=true;setAnimeMessages(current=>[...current,{role:'assistant',content:event.data!.delta!}]);}
-          else setAnimeMessages(current=>{const next=[...current];const last=next.at(-1);if(last?.role==='assistant')next[next.length-1]={...last,content:streamed};return next;});
-        }else if(event.type==='done')finalMessages=event.messages??[];
-        else if(event.type==='error')throw new Error(event.error??'Anime agent run failed.');
-      };
-      while(true){
-        const {done,value}=await reader.read();
-        if(done)break;
-        buffer+=decoder.decode(value,{stream:true});
-        let boundary=buffer.indexOf('\n\n');
-        while(boundary>=0){consume(buffer.slice(0,boundary));buffer=buffer.slice(boundary+2);boundary=buffer.indexOf('\n\n');}
-      }
-      buffer+=decoder.decode();
-      if(buffer.trim())consume(buffer);
-      if(!hasStreamedMessage)setAnimeMessages(current=>[...current,{role:'assistant',content:finalMessages.at(-1)??'Completed.'}]);
-    }catch(error){
-      const message='Error: '+(error instanceof Error?error.message:'Unknown error');
-      if(hasStreamedMessage)setAnimeMessages(current=>{const next=[...current];const last=next.at(-1);if(last?.role==='assistant')next[next.length-1]={...last,content:streamed+'\n\n'+message};return next;});
-      else setAnimeMessages(current=>[...current,{role:'assistant',content:message}]);
-    }finally{setAnimeBusy(false);}
+      const reader=response.body.getReader();const decoder=new TextDecoder();let buffer='';
+      const consume=(frame:string)=>{const line=frame.split(/\\r?\\n/).find(value=>value.startsWith('data:'));if(!line)return;const event=JSON.parse(line.slice(5).trim()) as {type?:string;sessionId?:string;data?:{delta?:string};error?:string;messages?:string[]};if(event.sessionId)setAgentSessionId(event.sessionId);if(event.type==='assistant.delta'&&event.data?.delta){streamed+=event.data.delta;if(!hasStreamedMessage){hasStreamedMessage=true;setAgentMessages(current=>[...current,{role:'assistant',content:event.data!.delta!}]);}else setAgentMessages(current=>{const next=[...current];const last=next.at(-1);if(last?.role==='assistant')next[next.length-1]={...last,content:streamed};return next;});}else if(event.type==='error')throw new Error(event.error??'Agent run failed.');};
+      while(true){const {done,value}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});let boundary=buffer.indexOf('\\n\\n');while(boundary>=0){consume(buffer.slice(0,boundary));buffer=buffer.slice(boundary+2);boundary=buffer.indexOf('\\n\\n');}}
+      buffer+=decoder.decode();if(buffer.trim())consume(buffer);
+      if(!hasStreamedMessage)setAgentMessages(current=>[...current,{role:'assistant',content:'The agent completed without a streamed response. Check the run events for details.'}]);
+    }catch(e){const error='Error: '+(e instanceof Error?e.message:'Agent run failed.');if(hasStreamedMessage)setAgentMessages(current=>{const next=[...current];const last=next.at(-1);if(last?.role==='assistant')next[next.length-1]={...last,content:streamed+'\\n\\n'+error};return next;});else setAgentMessages(current=>[...current,{role:'assistant',content:error}]);}
+    finally{setAgentBusy(false);if(selectedAgent)void loadAgentSessions(selectedAgent.id);}
   }
-
-  function newAnimeSession(){setAnimeMessages([]);setAnimeValue('');setAnimeSession(undefined);setPage('anime');}
 
   async function send() {
     const prompt=value.trim();
@@ -287,7 +274,7 @@ export default function App() {
     }finally{setBusy(false);}
   }
 
-  const title = page === 'anime' ? 'Anime Video Studio' : page === 'chat' ? 'Project chat' : page === 'tools' ? 'Tools & terminal' : page === 'preview' ? 'Live preview' : page === 'runs' ? 'Runs & events' : page === 'plugins' ? 'MCP server connections' : page === 'skills' ? 'Skills library' : page === 'memory' ? 'Agent memory' : page === 'hooks' ? 'Lifecycle hooks' : page === 'observability' ? 'Observability' : 'Rules & API key';
+  const title = page === 'agents' ? 'Agent library' : page === 'agentChat' ? selectedAgent?.name ?? 'Agent session' : page === 'updates' ? 'Updates' : page === 'chat' ? 'Project chat' : page === 'tools' ? 'Tools & terminal' : page === 'preview' ? 'Live preview' : page === 'runs' ? 'Runs & events' : page === 'plugins' ? 'MCP server connections' : page === 'skills' ? 'Skills library' : page === 'memory' ? 'Agent memory' : page === 'hooks' ? 'Lifecycle hooks' : page === 'observability' ? 'Observability' : 'Rules & API key';
 
   return <div className={`shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
     <aside className="sidebar">
@@ -299,7 +286,8 @@ export default function App() {
       <button className="new" onClick={newSession}><Plus size={16}/> <span>New session</span></button>
       <div className="side-label">WORKSPACE</div>
       <button className={`nav ${page === 'chat' ? 'active' : ''}`} onClick={() => setPage('chat')}><FolderOpen size={17}/> <span>Project chat</span></button>
-      <button className={`nav ${page === 'anime' ? 'active' : ''}`} onClick={() => setPage('anime')}><Film size={17}/> <span>Anime Video Studio</span></button>
+      <button className={`nav ${page === 'agents' || page === 'agentChat' ? 'active' : ''}`} onClick={() => setPage('agents')}><Users size={17}/> <span>Agents</span></button>
+      <button className={`nav ${page === 'updates' ? 'active' : ''}`} onClick={() => setPage('updates')}><Upload size={17}/> <span>Updates</span></button>
       <button className={`nav ${page === 'tools' ? 'active' : ''}`} onClick={() => setPage('tools')}><TerminalSquare size={17}/> <span>Tools & terminal</span></button>
       <button className={`nav ${page === 'preview' ? 'active' : ''}`} onClick={() => setPage('preview')}><Code2 size={17}/> <span>Live preview</span></button>
       <button className={`nav ${page === 'runs' ? 'active' : ''}`} onClick={() => setPage('runs')}><Activity size={17}/> <span>Runs & events</span></button>
@@ -352,15 +340,43 @@ export default function App() {
           <button aria-label="Send message" title="Send message" disabled={!value.trim() || busy} onClick={() => void send()}><Send size={17}/></button>
         </div><div className="hint"><span>↵ to send · Shift + ↵ for new line</span><span><ShieldCheck size={13}/> {mode === 'code' ? 'Code mode uses project-scoped editing and available validation tools; arbitrary shell execution remains restricted' : 'Project-aware answers, memory and public web research'}</span></div></footer>
       </>}
-      {page === 'anime' && <section className="panel-page anime-page">
-        <div className="panel-heading"><div><div className="eyebrow">DEDICATED CREATIVE AGENT SESSION</div><h1><Clapperboard size={26}/> Anime Video Studio</h1><p>Paste a complete script. Naaz will plan scenes, inspect connected media tools, generate available assets and attempt a verified MP4 render.</p></div><button className="refresh-button" onClick={newAnimeSession}><Plus size={15}/> New anime project</button></div>
-        <div className="registry-summary"><div><span>WORKFLOW</span><strong>Script → Scenes</strong><small>Automatic storyboard and clip plan</small></div><div><span>MEDIA</span><strong>Connected tools</strong><small>Video, voice, music and effects when configured</small></div><div><span>EXPORT</span><strong>FFmpeg MP4</strong><small>Render and verify when installed</small></div></div>
-        <div className="anime-workspace">
-          <div className="anime-toolbar"><label htmlFor="anime-resolution">Final video resolution</label><select id="anime-resolution" value={animeResolution} onChange={event=>setAnimeResolution(event.target.value as '720p'|'1080p'|'2K')}><option value="720p">720p · 1280 × 720</option><option value="1080p">1080p · 1920 × 1080</option><option value="2K">2K QHD · 2560 × 1440</option></select><span>CPU-first workflow · original characters and licensed assets</span></div>
-          {animeMessages.length===0?<div className="anime-empty"><div className="hero-icon"><Film size={30}/></div><h2>Turn your script into an anime project</h2><p>Paste your full story below. No setup questions — the agent will use sensible defaults and report unavailable tools honestly.</p><div className="anime-steps"><span>01 · Storyboard</span><span>02 · Generate clips & audio</span><span>03 · FFmpeg MP4 export</span></div></div>:<div className="conversation anime-conversation">{animeMessages.map((message,index)=><article className={`message ${message.role}`} key={index}><div className="bubble-avatar">{message.role==='assistant'?<Bot size={18}/>: 'Y'}</div><div className="message-body"><label>{message.role==='assistant'?'NAAZ · ANIME AGENT':'YOUR SCRIPT'}</label><div className="message-content"><ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content}</ReactMarkdown></div></div></article>)}{animeBusy&&<div className="thinking"><span/><span/><span/> Anime agent is working…</div>}</div>}
-          <div className="anime-composer"><textarea value={animeValue} onChange={event=>setAnimeValue(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();void sendAnime();}}} placeholder="Paste your complete anime script or describe the video to create…" rows={5}/><button disabled={!animeValue.trim()||animeBusy} onClick={()=>void sendAnime()}><Send size={16}/> {animeBusy?'Working…':'Create anime project'}</button></div>
-          <p className="field-help">Each Anime Video Studio project has its own chat session, separate from Project Chat. Video/voice generation depends on configured providers; FFmpeg must be installed and allowed by the workspace runtime before MP4 export can complete.</p>
-        </div>
+      {page === 'agents' && <section className="panel-page agents-page">
+        <div className="panel-heading"><div><div className="eyebrow">SPECIALIST WORKSPACES</div><h1>Agent library</h1><p>Open a built-in specialist, continue an earlier conversation, or create an agent with its own instructions and sessions.</p></div><button className="save-settings" onClick={createAgent}><Plus size={16}/> Create agent</button></div>
+        {agentsStatus&&<p className="settings-status" role="status">{agentsStatus}</p>}
+        {agentEditorOpen&&<article className="settings-card agent-editor"><div className="settings-card-title"><Sparkles size={19}/><div><h2>{agentEditingId?'Edit agent':'Build a new agent'}</h2><p>Give this agent a clear role and concrete instructions. Its conversations are stored separately.</p></div></div>
+          <label>Agent name</label><input className="settings-input" value={agentDraft.name} maxLength={60} onChange={e=>setAgentDraft({...agentDraft,name:e.target.value})} placeholder="Example: Podcast Researcher"/>
+          <label>Description</label><input className="settings-input" value={agentDraft.description} maxLength={240} onChange={e=>setAgentDraft({...agentDraft,description:e.target.value})} placeholder="What this agent does"/>
+          <label>Instructions</label><textarea className="settings-textarea" rows={8} maxLength={12000} value={agentDraft.instructions} onChange={e=>setAgentDraft({...agentDraft,instructions:e.target.value})} placeholder="Describe the agent's role, workflow, tools, constraints and final output."/>
+          <div className="agent-form-row"><label>Default mode<select className="settings-input" value={agentDraft.mode} onChange={e=>setAgentDraft({...agentDraft,mode:e.target.value as 'chat'|'code'})}><option value="chat">Chat · research and planning</option><option value="code">Code · project work and tools</option></select></label><label>Icon<select className="settings-input" value={agentDraft.icon} onChange={e=>setAgentDraft({...agentDraft,icon:e.target.value})}><option value="bot">General agent</option><option value="youtube">YouTube</option><option value="clapperboard">Video</option><option value="code">Software</option><option value="search">Research</option><option value="palette">Design</option></select></label></div>
+          <div className="settings-actions"><button className="save-settings" disabled={agentDraft.name.trim().length<2||agentDraft.instructions.trim().length<20} onClick={()=>void saveAgent()}><Save size={15}/> Save agent</button><button className="refresh-button" onClick={()=>setAgentEditorOpen(false)}><X size={14}/> Cancel</button></div>
+        </article>}
+        <div className="agent-grid">{agentsLoading?<p className="muted">Loading agent library…</p>:agents.length===0?<p className="muted">No agents found.</p>:agents.map(agent=><article className="agent-card" key={agent.id}>
+          <button className="agent-open" onClick={()=>openAgent(agent)}><div className="agent-icon">{agent.icon==='youtube'?<Youtube size={22}/>:agent.icon==='clapperboard'?<Clapperboard size={22}/>:agent.icon==='search'?<Search size={22}/>:agent.icon==='palette'?<Sparkles size={22}/>:agent.icon==='code'?<Code2 size={22}/>:<Bot size={22}/>}</div><div className="agent-card-copy"><div className="agent-card-top"><h2>{agent.name}</h2><span>{agent.builtin?'BUILT IN':'CUSTOM'}</span></div><p>{agent.description}</p><small>{agent.mode.toUpperCase()} MODE · CLICK TO OPEN</small></div></button>
+          <div className="agent-card-actions">{agent.builtin?<button className="refresh-button" onClick={()=>duplicateAgent(agent)}><Copy size={13}/> Duplicate</button>:<><button className="refresh-button" onClick={()=>editAgent(agent)}><Pencil size={13}/> Edit</button><button className="refresh-button" onClick={()=>void removeAgent(agent)}><Trash2 size={13}/> Delete</button></>}</div>
+        </article>)}</div>
+        <p className="field-help">Built-in agents are protected. Custom agents are saved locally in Naaz's SQLite database. A configured model provider is required to run an agent.</p>
+      </section>}
+      {page === 'agentChat' && <section className="panel-page agent-chat-page">
+        {!selectedAgent?<div className="panel-heading"><div><h1>Choose an agent</h1><p>Select an agent from the library to begin.</p></div><button className="refresh-button" onClick={()=>setPage('agents')}><ArrowLeft size={14}/> Back to agents</button></div>:<>
+          <div className="panel-heading"><div><div className="eyebrow">DEDICATED AGENT SESSION · {selectedAgent.mode.toUpperCase()} MODE</div><h1>{selectedAgent.name}</h1><p>{selectedAgent.description}</p></div><div className="settings-actions"><button className="refresh-button" onClick={()=>setPage('agents')}><ArrowLeft size={14}/> Agent library</button><button className="save-settings" onClick={startAgentSession}><Plus size={15}/> New session</button></div></div>
+          {selectedAgent.id==='anime-video'&&<div className="agent-resolution"><label>Output resolution</label><select className="settings-input" value={agentResolution} onChange={e=>setAgentResolution(e.target.value as '720p'|'1080p'|'2K')}><option value="720p">720p · CPU friendly</option><option value="1080p">1080p</option><option value="2K">2K QHD</option></select><span>CPU-first; AI video providers are optional.</span></div>}
+          <div className="agent-chat-layout"><aside className="agent-session-list"><div className="memory-list-heading"><h2>Past sessions</h2><span>{agentSessions.length}</span></div>{agentSessions.length===0?<p className="muted">No saved sessions yet.</p>:agentSessions.map(item=><button className={agentSessionId===item.id?'selected':''} key={item.id} onClick={()=>void openAgentSession(item)}><b>{item.title||'Untitled session'}</b><small>{new Date(item.updated_at).toLocaleString()}</small></button>)}</aside>
+            <div className="agent-chat-main">{agentMessages.length===0?<div className="agent-chat-empty"><div className="hero-icon">{selectedAgent.id==='youtube-channel'?<Youtube size={28}/>:selectedAgent.id==='anime-video'?<Clapperboard size={28}/>:<Bot size={28}/>}</div><h2>Start working with {selectedAgent.name}</h2><p>Every agent has its own saved conversations. Continue an earlier session or start a new one.</p></div>:<div className="conversation agent-conversation">{agentMessages.map((message,index)=><article className={'message '+message.role} key={index}><div className="bubble-avatar">{message.role==='assistant'?<Bot size={18}/>: 'Y'}</div><div className="message-body"><label>{message.role==='assistant'?selectedAgent.name.toUpperCase():'YOU'}</label><div className="message-content"><ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content}</ReactMarkdown></div></div></article>)}{agentBusy&&<div className="thinking"><span/><span/><span/> Agent is working…</div>}</div>}
+              <div className="agent-composer"><textarea value={agentValue} onChange={e=>setAgentValue(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();void sendAgentMessage();}}} placeholder={selectedAgent.id==='anime-video'?'Paste your complete anime script…':selectedAgent.id==='youtube-channel'?'Describe the YouTube video or channel task…':'What should this agent work on?'} rows={4}/><button disabled={!agentValue.trim()||agentBusy} onClick={()=>void sendAgentMessage()}><Send size={16}/>{agentBusy?'Working…':'Send to agent'}</button></div>
+            </div>
+          </div>
+          <p className="field-help">Agent conversations are stored locally. Actual video rendering and YouTube publishing depend on available media executables and configured integrations; Naaz reports missing capabilities instead of simulating them.</p>
+        </>}
+      </section>}
+      {page === 'updates' && <section className="panel-page updates-page">
+        <div className="panel-heading"><div><div className="eyebrow">OFFICIAL RELEASE CHANNEL</div><h1>Naaz updates</h1><p>Check for published releases, download available desktop updates, and restart to install them.</p></div><a className="refresh-button" href="https://github.com/Ammu78666/Naaz-Harness/releases" target="_blank" rel="noreferrer">View release history ↗</a></div>
+        <article className="settings-card update-card"><div className="settings-card-title"><Upload size={19}/><div><h2>Application update status</h2><p>Installed desktop builds check the official GitHub release feed. Web development mode cannot install desktop updates.</p></div></div>
+          <div className="settings-actions"><button className="save-settings" onClick={()=>void checkForDesktopUpdates()} disabled={checkingUpdates}><RefreshCw size={15}/>{checkingUpdates?'Checking…':'Check for updates'}</button>{updateStatus.state==='downloaded'&&<button className="save-settings" onClick={()=>window.naazUpdater?.installUpdate()}><Power size={15}/> Restart & install update</button>}</div>
+          <p className="settings-status" role="status">{updateStatus.message}</p>
+          {updateStatus.state==='downloading'&&<div className="update-progress"><span>Update download in progress</span></div>}
+        </article>
+        <div className="registry-summary"><div><span>UPDATE SOURCE</span><strong>GitHub Releases</strong><small>Official Naaz Harness repository</small></div><div><span>DOWNLOAD</span><strong>Automatic</strong><small>When a published compatible release is found</small></div><div><span>INSTALL</span><strong>On restart</strong><small>Restart after download completes</small></div></div>
+        <p className="field-help">Updates require a packaged desktop app and a published release containing platform-specific installer and updater metadata. Linux distributions may require manual package replacement depending on the build target.</p>
       </section>}
       {page === 'preview' && <section className="panel-page preview-page">
         <div className="panel-heading"><div><div className="eyebrow">RUNNING PROJECT CONTAINERS</div><h1>Live preview</h1><p>Open a project preview started by the agent. Previews are bound to localhost and isolated from outbound network access.</p></div><button className="refresh-button" onClick={()=>void loadPreviews()}><RefreshCw size={15}/> Refresh</button></div>
