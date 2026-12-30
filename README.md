@@ -104,7 +104,7 @@ The repository has a manual **Publish desktop release** workflow:
 2. Push the change to `main` and wait for CI.
 3. Open GitHub **Actions → Publish desktop release → Run workflow**.
 4. Enter the exact desktop package version (for example `0.2.2`).
-5. The workflow creates the matching tag, runs validation on Windows and Linux, repeats the test suite ten times, builds the installers and publishes updater metadata to GitHub Releases.
+5. The workflow validates the requested version, runs the ten-cycle suite plus build/evaluation/E2E checks, creates a GitHub Release, and triggers the Desktop installers workflow to build and attach Windows, macOS and Linux packages with updater metadata.
 
 Installed desktop clients check for updates at startup and every six hours. When a compatible update has downloaded, restart Naaz to install it. Updates cannot arrive until a release has actually been published. macOS automatic updates require signing and a native macOS release build.
 
