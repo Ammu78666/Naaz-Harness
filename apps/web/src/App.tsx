@@ -71,7 +71,7 @@ export default function App() {
   const [rules, setRules] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [hasApiKey, setHasApiKey] = useState(false);
-  const [modelMode,setModelMode]=useState<'cloud'|'local'>('cloud'); const [localModelName,setLocalModelName]=useState('qwen3-4b-instruct-2507-heretic-Q4_K_M'); const [localModelPath,setLocalModelPath]=useState(''); const [localModelStatus,setLocalModelStatus]=useState(''); const [connectingLocalModel,setConnectingLocalModel]=useState(false);
+  const [modelMode,setModelMode]=useState<'cloud'|'local'>('cloud'); const [localModelName,setLocalModelName]=useState('qwen3:1.7b'); const [localModelPath,setLocalModelPath]=useState(''); const [localModelStatus,setLocalModelStatus]=useState(''); const [connectingLocalModel,setConnectingLocalModel]=useState(false);
   const [settingsStatus, setSettingsStatus] = useState('');
   const [updateStatus,setUpdateStatus]=useState<UpdateStatus>({state:'not-available',message:'Update check has not been run.'});
   const [checkingUpdates,setCheckingUpdates]=useState(false);
@@ -456,7 +456,7 @@ export default function App() {
           </article>
         </div>
           <article className="settings-card local-model-card">
-            <div className="settings-card-title"><Cpu size={19}/><div><h2>Local model</h2><p>Start the local model runtime and connect Naaz automatically. Supports LM Studio and Ollama on this computer.</p></div></div>
+            <div className="settings-card-title"><Cpu size={19}/><div><h2>Local model</h2><p>Start the local model runtime and connect Naaz automatically. For CPU-only or lower-memory machines, start with a small quantized model such as Qwen3 1.7B and an 8K context; larger models need more RAM and run slower.</p></div></div>
             <div className="key-state"><span className={modelMode==='local'?'key-dot connected':'key-dot'}/>{modelMode==='local'?'Local model active':'No local model selected'}</div>
             <label htmlFor="local-model-name">Installed model identifier</label>
             <input id="local-model-name" className="settings-input" value={localModelName} onChange={e=>setLocalModelName(e.target.value)} placeholder="qwen3-4b-instruct-2507-heretic-Q4_K_M"/>
