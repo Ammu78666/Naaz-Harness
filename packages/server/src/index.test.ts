@@ -357,3 +357,59 @@ describe('semantic memory API',()=>{
     }finally{await app.close();rmSync(root,{recursive:true,force:true});}
   });
 });
+
+
+describe('agent library API',()=>{
+  it('seeds protected built-in specialist agents',async()=>{
+    const root=mkdtempSync(join(tmpdir(),'naaz-agent-seed-'));
+    try{
+      const app=await buildServer({root,databasePath:':memory:',modelConfig:config});
+      try{
+        const response=await app.inject({method:'GET',url:'/api/agents'});
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual(expect.arrayContaining([
+          expect.objectContaining({id:'anime-video',name:'Anime Video Agent',builtin:1,mode:'code'}),
+          expect.objectContaining({id:'youtube-channel',name:'YouTube Channel Agent',builtin:1,mode:'code'})
+        ]));
+        const update=await app.inject({method:'PUT',url:'/api/agents/anime-video',payload:{name:'Changed',instructions:'Trying to replace a protected built-in agent.'}});
+        expect(update.statusCode).toBe(403);
+        const remove=await app.inject({method:'DELETE',url:'/api/agents/youtube-channel'});
+        expect(remove.statusCode).toBe(403);
+      }finally{await app.close();}
+    }finally{rmSync(root,{recursive:true,force:true});}
+  });
+
+  it('creates, updates and deletes custom agents with validated instructions',async()=>{
+    const root=mkdtempSync(join(tmpdir(),'naaz-agent-crud-'));
+    try{
+      const app=await buildServer({root,databasePath:':memory:',modelConfig:config});
+      try{
+        const invalid=await app.inject({method:'POST',url:'/api/agents',payload:{name:'X',instructions:'short'}});
+        expect(invalid.statusCode).toBe(400);
+        const created=await app.inject({method:'POST',url:'/api/agents',payload:{name:'Podcast Researcher',description:'Research and script podcasts.',instructions:'Research reliable sources, write a structured podcast script, and cite all factual claims.',mode:'chat',icon:'search'}});
+        expect(created.statusCode).toBe(201);
+        const agent=created.json() as {id:string;name:string};
+        expect(agent.name).toBe('Podcast Researcher');
+        const updated=await app.inject({method:'PUT',url:'/api/agents/'+agent.id,payload:{name:'Podcast Producer',description:'Create podcast episodes.',instructions:'Research reliable sources, draft episodes, prepare production notes and cite factual claims.',mode:'chat',icon:'bot'}});
+        expect(updated.statusCode).toBe(200);
+        expect(updated.json()).toMatchObject({id:agent.id,name:'Podcast Producer',builtin:0});
+        const removed=await app.inject({method:'DELETE',url:'/api/agents/'+agent.id});
+        expect(removed.statusCode).toBe(200);
+        const missing=await app.inject({method:'PUT',url:'/api/agents/'+agent.id,payload:{name:'Podcast Producer',instructions:'Research sources and prepare a complete episode script.'}});
+        expect(missing.statusCode).toBe(404);
+      }finally{await app.close();}
+    }finally{rmSync(root,{recursive:true,force:true});}
+  });
+
+  it('rejects agent chat requests that reference an unknown agent',async()=>{
+    const root=mkdtempSync(join(tmpdir(),'naaz-agent-chat-'));
+    try{
+      const app=await buildServer({root,databasePath:':memory:',modelConfig:config});
+      try{
+        const response=await app.inject({method:'POST',url:'/api/chat/stream',payload:{message:'Hello',agentId:'missing-agent'}});
+        expect(response.statusCode).toBe(404);
+        expect(response.json().error).toContain('Selected agent not found');
+      }finally{await app.close();}
+    }finally{rmSync(root,{recursive:true,force:true});}
+  });
+});
