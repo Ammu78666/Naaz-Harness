@@ -17,6 +17,6 @@ describe('procedural anime renderer', () => {
     expect(graph).toContain('concat=n=3');
   });
   it('splits a script into bounded scenes', () => {
-    expect(splitAnimeScenes('Opening shot.\\n\\nA hero arrives.')).toHaveLength(2);
+    expect(splitAnimeScenes('Opening shot.\n\nA hero arrives.')).toHaveLength(2);
   });
 });
