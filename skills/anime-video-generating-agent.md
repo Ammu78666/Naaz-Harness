@@ -208,3 +208,37 @@ Always report:
 10. Remaining limitations and any unavailable features.
 
 Use status labels accurately: **Implemented**, **Rendered and verified**, **Partially completed**, or **Blocked**. Never describe a storyboard, still-image slideshow or preview as a fully animated AI-generated anime film.
+
+## Connected media-provider integration contract
+
+At the start of every Anime Video Studio run, inspect the currently connected MCP servers and their exposed tool descriptions. Select tools by capability, not by guessed provider or tool name. A usable integration must expose a real operation for the required output.
+
+Classify available tools into:
+- image/reference generation for character sheets, backgrounds, props and keyframes
+- text-to-video or image-to-video generation for moving clips
+- text-to-speech or approved voice generation for dialogue
+- music generation or licensed music retrieval
+- sound-effect generation or licensed sound retrieval
+- optional transcription, subtitle timing and lip-sync
+
+For each selected tool, inspect its input schema and output. Pass only supported arguments, keep returned asset identifiers/URLs/paths in the project manifest, and verify every downloaded or generated asset before using it. Do not assume a connected server supports all modalities. Do not substitute image generation for video generation or claim a still image is a video clip.
+
+If a category is unavailable, continue with the best truthful fallback: procedural/2D animation for visual clips, licensed local TTS or user-provided permitted recordings for dialogue, and generated/recorded silence or locally created original effects only when supported. Clearly label approximations. Never synthesize a real person's voice without explicit consent or use unlicensed music/assets.
+
+### Dedicated Anime Video Studio session
+
+The Anime Video Studio page is a separate chat session from Project Chat. It sends requests in Code mode so the agent can use project-scoped file tools and connected MCP tools. Keep storyboard, character bible, voice bible, clip manifest, render logs and outputs in a dedicated project folder (for example `.naaz/anime-projects/<project-id>/`). A new anime project starts a fresh conversation session; follow-up messages in the same project reuse its session ID and persistent project artifacts.
+
+### FFmpeg export requirements
+
+When FFmpeg and ffprobe are installed and executable through the permitted workspace command runner:
+1. Check `ffmpeg -version` and `ffprobe -version`; record versions.
+2. Render each scene to a consistent intermediate format, resolution, frame rate, pixel format and audio sample rate.
+3. Use a concat/filter workflow that handles differing clip streams safely; do not rely on stream-copy concat unless all streams are proven compatible.
+4. Mix dialogue, music and effects with dialogue ducking, safe peak levels and no unintended clipping.
+5. Encode H.264 video and AAC audio in MP4 with `yuv420p` when supported.
+6. Verify the output using ffprobe (duration, dimensions, frame rate, codecs, audio stream) and decode the file to detect corruption.
+7. Expose a download link only through an existing verified file-serving/download capability. A path alone is not a clickable download.
+8. If FFmpeg is missing or blocked by the safe-command policy, report the exact blocker. Do not bypass the policy, install binaries without authorization, or report a completed export.
+
+The Anime Video Studio UI's resolution selector accepts 720p, 1080p and 2K QHD. Respect the selected target and disclose upscaling. The selected resolution is a target, not proof that a render was produced.
