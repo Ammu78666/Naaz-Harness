@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 
 const platform=process.platform;
-const target=platform==='win32'?['--win','nsis']:platform==='darwin'?['--mac','dmg']:platform==='linux'?['--linux','AppImage']:undefined;
+const target=platform==='win32'?['--win','nsis']:platform==='darwin'?['--mac','dmg','zip']:platform==='linux'?['--linux','AppImage']:undefined;
 if(!target){process.stderr.write('Naaz desktop packaging is supported on Windows, macOS and Linux.\\n');process.exit(2);}
 const executable=process.platform==='win32'?'pnpm.cmd':'pnpm';
 // Manual runs build downloadable artifacts only. Publish updater files only for an existing published GitHub Release (which has a valid tag).
