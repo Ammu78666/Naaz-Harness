@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Bot, PanelLeft, Plus, Send, ShieldCheck, TerminalSquare, ChevronRight, Activity, FolderOpen, RefreshCw, Settings, KeyRound, Save, Upload, Cpu, Power, BookOpen, Search, Trash2, Pencil, X, Code2 } from 'lucide-react';
+import { Bot, PanelLeft, Plus, Send, ShieldCheck, TerminalSquare, ChevronRight, Activity, FolderOpen, RefreshCw, Settings, KeyRound, Save, Upload, Cpu, Power, BookOpen, Search, Trash2, Pencil, X, Code2, Film, Clapperboard } from 'lucide-react';
 
 type Message = { role: 'user' | 'assistant'; content: string };
 type UpdateStatus = {state:'checking'|'available'|'not-available'|'downloading'|'downloaded'|'error';message:string;version?:string};
 declare global { interface Window { naazUpdater?: {checkForUpdates:()=>Promise<void>;installUpdate:()=>void;onStatus:(callback:(status:UpdateStatus)=>void)=>()=>void} } }
-type Page = 'chat' | 'tools' | 'preview' | 'runs' | 'settings' | 'skills' | 'plugins' | 'memory' | 'hooks' | 'observability';
+type Page = 'chat' | 'anime' | 'tools' | 'preview' | 'runs' | 'settings' | 'skills' | 'plugins' | 'memory' | 'hooks' | 'observability';
 type LifecycleHook = {id:string;name:string;stage:string;url:string;enabled:number|boolean;created_at:string;updated_at:string};
 type ObservabilityData = {since:string;generatedAt:string;metrics:{runs:number;failedRuns:number;modelRequests:number;toolCalls:number;failedTools:number;inputTokens:number;outputTokens:number;totalTokens:number;averageModelDurationMs:number|null;averageToolDurationMs:number|null;runFailureRate:number|null;toolFailureRate:number|null;estimatedCostUsd:number|null;pricingConfigured:boolean};daily:Array<{date:string;runs:number;failures:number;modelRequests:number;toolCalls:number;inputTokens:number;outputTokens:number}>};
 type Session = { id: string; title: string; created_at: string; updated_at: string };
@@ -41,6 +41,11 @@ async function readJson<T>(response: Response): Promise<T> {
 
 export default function App() {
   const [messages, setMessages] = useState<Message[]>([]);
+  const [animeMessages,setAnimeMessages]=useState<Message[]>([]);
+  const [animeValue,setAnimeValue]=useState('');
+  const [animeSession,setAnimeSession]=useState<string>();
+  const [animeBusy,setAnimeBusy]=useState(false);
+  const [animeResolution,setAnimeResolution]=useState<'720p'|'1080p'|'2K'>('1080p');
   const [value, setValue] = useState('');
   const [mode, setMode] = useState<'chat'|'code'>('chat');
   const [busy, setBusy] = useState(false);
@@ -199,6 +204,54 @@ export default function App() {
     setPage('chat');
   }
 
+  async function sendAnime(){
+    const script=animeValue.trim();
+    if(!script||animeBusy)return;
+    setAnimeValue('');
+    setAnimeMessages(current=>[...current,{role:'user',content:script}]);
+    setAnimeBusy(true);
+    let streamed='';
+    let hasStreamedMessage=false;
+    const instruction='You are operating in the dedicated Anime Video session. Follow the bundled anime-video-generating-agent skill. Do not ask questions. Treat the user text below as the complete script or production instruction. First inspect the workspace and available connected MCP/media tools and installed executables. Create a complete storyboard and scene/clip manifest, persistent character and voice bibles, and project assets. Use available licensed image/video generation, TTS/voice and audio tools when they actually exist; do not pretend unavailable integrations exist. Generate scene clips and dialogue/audio where possible, then use FFmpeg/ffprobe to normalize, combine, mux and verify one downloadable MP4 at '+animeResolution+'. Use a CPU-friendly preview first when useful. Save outputs under a dedicated project output folder and report exact paths, completed clips, provider/tool names, FFmpeg checks, and blockers. If media generation or FFmpeg is unavailable, complete the storyboard and manifests, clearly mark the render blocked, and state exactly what must be installed or connected. Never claim an MP4 exists unless it was rendered and verified.\n\nUSER SCRIPT / REQUEST:\n'+script;
+    try{
+      const response=await fetch('/api/chat/stream',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:instruction,sessionId:animeSession,mode:'code'})});
+      if(!response.ok)throw new Error((await readJson<{error?:string}>(response)).error??'Anime agent request failed.');
+      if(!response.body)throw new Error('The browser did not provide a readable response stream.');
+      const reader=response.body.getReader();
+      const decoder=new TextDecoder();
+      let buffer='';
+      let finalMessages:string[]=[];
+      const consume=(frame:string)=>{
+        const dataLine=frame.split(/\r?\n/).find(line=>line.startsWith('data:'));
+        if(!dataLine)return;
+        const event=JSON.parse(dataLine.slice(5).trim()) as {type?:string;sessionId?:string;data?:{delta?:string};error?:string;messages?:string[]};
+        if(event.sessionId)setAnimeSession(event.sessionId);
+        if(event.type==='assistant.delta'&&event.data?.delta){
+          streamed+=event.data.delta;
+          if(!hasStreamedMessage){hasStreamedMessage=true;setAnimeMessages(current=>[...current,{role:'assistant',content:event.data!.delta!}]);}
+          else setAnimeMessages(current=>{const next=[...current];const last=next.at(-1);if(last?.role==='assistant')next[next.length-1]={...last,content:streamed};return next;});
+        }else if(event.type==='done')finalMessages=event.messages??[];
+        else if(event.type==='error')throw new Error(event.error??'Anime agent run failed.');
+      };
+      while(true){
+        const {done,value}=await reader.read();
+        if(done)break;
+        buffer+=decoder.decode(value,{stream:true});
+        let boundary=buffer.indexOf('\n\n');
+        while(boundary>=0){consume(buffer.slice(0,boundary));buffer=buffer.slice(boundary+2);boundary=buffer.indexOf('\n\n');}
+      }
+      buffer+=decoder.decode();
+      if(buffer.trim())consume(buffer);
+      if(!hasStreamedMessage)setAnimeMessages(current=>[...current,{role:'assistant',content:finalMessages.at(-1)??'Completed.'}]);
+    }catch(error){
+      const message='Error: '+(error instanceof Error?error.message:'Unknown error');
+      if(hasStreamedMessage)setAnimeMessages(current=>{const next=[...current];const last=next.at(-1);if(last?.role==='assistant')next[next.length-1]={...last,content:streamed+'\n\n'+message};return next;});
+      else setAnimeMessages(current=>[...current,{role:'assistant',content:message}]);
+    }finally{setAnimeBusy(false);}
+  }
+
+  function newAnimeSession(){setAnimeMessages([]);setAnimeValue('');setAnimeSession(undefined);setPage('anime');}
+
   async function send() {
     const prompt=value.trim();
     if(!prompt||busy)return;
@@ -234,7 +287,7 @@ export default function App() {
     }finally{setBusy(false);}
   }
 
-  const title = page === 'chat' ? 'Project chat' : page === 'tools' ? 'Tools & terminal' : page === 'preview' ? 'Live preview' : page === 'runs' ? 'Runs & events' : page === 'plugins' ? 'MCP server connections' : page === 'skills' ? 'Skills library' : page === 'memory' ? 'Agent memory' : page === 'hooks' ? 'Lifecycle hooks' : page === 'observability' ? 'Observability' : 'Rules & API key';
+  const title = page === 'anime' ? 'Anime Video Studio' : page === 'chat' ? 'Project chat' : page === 'tools' ? 'Tools & terminal' : page === 'preview' ? 'Live preview' : page === 'runs' ? 'Runs & events' : page === 'plugins' ? 'MCP server connections' : page === 'skills' ? 'Skills library' : page === 'memory' ? 'Agent memory' : page === 'hooks' ? 'Lifecycle hooks' : page === 'observability' ? 'Observability' : 'Rules & API key';
 
   return <div className={`shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
     <aside className="sidebar">
@@ -246,6 +299,7 @@ export default function App() {
       <button className="new" onClick={newSession}><Plus size={16}/> <span>New session</span></button>
       <div className="side-label">WORKSPACE</div>
       <button className={`nav ${page === 'chat' ? 'active' : ''}`} onClick={() => setPage('chat')}><FolderOpen size={17}/> <span>Project chat</span></button>
+      <button className={`nav ${page === 'anime' ? 'active' : ''}`} onClick={() => setPage('anime')}><Film size={17}/> <span>Anime Video Studio</span></button>
       <button className={`nav ${page === 'tools' ? 'active' : ''}`} onClick={() => setPage('tools')}><TerminalSquare size={17}/> <span>Tools & terminal</span></button>
       <button className={`nav ${page === 'preview' ? 'active' : ''}`} onClick={() => setPage('preview')}><Code2 size={17}/> <span>Live preview</span></button>
       <button className={`nav ${page === 'runs' ? 'active' : ''}`} onClick={() => setPage('runs')}><Activity size={17}/> <span>Runs & events</span></button>
@@ -298,6 +352,16 @@ export default function App() {
           <button aria-label="Send message" title="Send message" disabled={!value.trim() || busy} onClick={() => void send()}><Send size={17}/></button>
         </div><div className="hint"><span>↵ to send · Shift + ↵ for new line</span><span><ShieldCheck size={13}/> {mode === 'code' ? 'Code mode uses project-scoped editing and available validation tools; arbitrary shell execution remains restricted' : 'Project-aware answers, memory and public web research'}</span></div></footer>
       </>}
+      {page === 'anime' && <section className="panel-page anime-page">
+        <div className="panel-heading"><div><div className="eyebrow">DEDICATED CREATIVE AGENT SESSION</div><h1><Clapperboard size={26}/> Anime Video Studio</h1><p>Paste a complete script. Naaz will plan scenes, inspect connected media tools, generate available assets and attempt a verified MP4 render.</p></div><button className="refresh-button" onClick={newAnimeSession}><Plus size={15}/> New anime project</button></div>
+        <div className="registry-summary"><div><span>WORKFLOW</span><strong>Script → Scenes</strong><small>Automatic storyboard and clip plan</small></div><div><span>MEDIA</span><strong>Connected tools</strong><small>Video, voice, music and effects when configured</small></div><div><span>EXPORT</span><strong>FFmpeg MP4</strong><small>Render and verify when installed</small></div></div>
+        <div className="anime-workspace">
+          <div className="anime-toolbar"><label htmlFor="anime-resolution">Final video resolution</label><select id="anime-resolution" value={animeResolution} onChange={event=>setAnimeResolution(event.target.value as '720p'|'1080p'|'2K')}><option value="720p">720p · 1280 × 720</option><option value="1080p">1080p · 1920 × 1080</option><option value="2K">2K QHD · 2560 × 1440</option></select><span>CPU-first workflow · original characters and licensed assets</span></div>
+          {animeMessages.length===0?<div className="anime-empty"><div className="hero-icon"><Film size={30}/></div><h2>Turn your script into an anime project</h2><p>Paste your full story below. No setup questions — the agent will use sensible defaults and report unavailable tools honestly.</p><div className="anime-steps"><span>01 · Storyboard</span><span>02 · Generate clips & audio</span><span>03 · FFmpeg MP4 export</span></div></div>:<div className="conversation anime-conversation">{animeMessages.map((message,index)=><article className={`message ${message.role}`} key={index}><div className="bubble-avatar">{message.role==='assistant'?<Bot size={18}/>: 'Y'}</div><div className="message-body"><label>{message.role==='assistant'?'NAAZ · ANIME AGENT':'YOUR SCRIPT'}</label><div className="message-content"><ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content}</ReactMarkdown></div></div></article>)}{animeBusy&&<div className="thinking"><span/><span/><span/> Anime agent is working…</div>}</div>}
+          <div className="anime-composer"><textarea value={animeValue} onChange={event=>setAnimeValue(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();void sendAnime();}}} placeholder="Paste your complete anime script or describe the video to create…" rows={5}/><button disabled={!animeValue.trim()||animeBusy} onClick={()=>void sendAnime()}><Send size={16}/> {animeBusy?'Working…':'Create anime project'}</button></div>
+          <p className="field-help">Each Anime Video Studio project has its own chat session, separate from Project Chat. Video/voice generation depends on configured providers; FFmpeg must be installed and allowed by the workspace runtime before MP4 export can complete.</p>
+        </div>
+      </section>}
       {page === 'preview' && <section className="panel-page preview-page">
         <div className="panel-heading"><div><div className="eyebrow">RUNNING PROJECT CONTAINERS</div><h1>Live preview</h1><p>Open a project preview started by the agent. Previews are bound to localhost and isolated from outbound network access.</p></div><button className="refresh-button" onClick={()=>void loadPreviews()}><RefreshCw size={15}/> Refresh</button></div>
         {previewStatus&&<p className="settings-status" role="status">{previewStatus}</p>}
