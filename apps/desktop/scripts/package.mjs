@@ -3,9 +3,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const here=path.dirname(fileURLToPath(import.meta.url));
-await fs.mkdir(path.join(here,'dist'),{recursive:true});
-await fs.copyFile(path.join(here,'src','preload.cjs'),path.join(here,'dist','preload.cjs'));
+const scriptsDir=path.dirname(fileURLToPath(import.meta.url));
+const desktopRoot=path.resolve(scriptsDir,'..');
+await fs.mkdir(path.join(desktopRoot,'dist'),{recursive:true});
+await fs.copyFile(path.join(desktopRoot,'src','preload.cjs'),path.join(desktopRoot,'dist','preload.cjs'));
 
 const platform=process.platform;
 const target=platform==='win32'?['--win','nsis']:platform==='darwin'?['--mac','dmg','zip']:platform==='linux'?['--linux','AppImage']:undefined;
