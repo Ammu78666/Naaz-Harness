@@ -12,13 +12,24 @@ permissions:
   contents: write
 
 jobs:
-  prepare:
+  validate-and-publish:
     runs-on: ubuntu-latest
-    outputs:
-      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
-      - name: Validate release version
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.4
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm typecheck
+      - run: pnpm test:10
+      - run: pnpm build
+      - run: pnpm eval
+      - run: pnpm e2e
+      - name: Validate requested version
         env:
           RELEASE_VERSION: ${{ inputs.version }}
         run: |
@@ -32,41 +43,10 @@ jobs:
           TAG="v${RELEASE_VERSION#v}"
           gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" -f "ref=refs/tags/${TAG}" -f "sha=${GITHUB_SHA}"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-
-  build-and-publish:
-    needs: prepare
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.prepare.outputs.tag }}
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 9.15.4
-      - run: pnpm install --no-frozen-lockfile
-      - if: runner.os == 'Linux'
-        run: pnpm exec playwright install --with-deps chromium
-      - if: runner.os == 'Windows'
-        run: pnpm exec playwright install chromium
-      - run: pnpm typecheck
-      - run: pnpm test:10
-      - run: pnpm build
-      - run: pnpm eval
-      - run: pnpm e2e
-      - name: Build and publish platform installer and updater metadata
+      - name: Publish release record
         env:
           GH_TOKEN: ${{ github.token }}
-          NAAZ_PUBLISH_RELEASE: "1"
-        run: pnpm --filter @naaz/desktop package
-      - uses: actions/upload-artifact@v7
-        with:
-          name: naaz-release-${{ runner.os }}
-          path: apps/desktop/release/*
-          if-no-files-found: error
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          TAG="v${RELEASE_VERSION#v}"
+          gh release create "$TAG" --title "Naaz Harness $TAG" --notes "Validated desktop release. The Desktop installers workflow will now build and attach Windows, macOS and Linux packages with updater metadata."
