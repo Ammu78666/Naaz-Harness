@@ -5,7 +5,7 @@ import { Bot, PanelLeft, Plus, Send, ShieldCheck, TerminalSquare, ChevronRight, 
 
 type Message = { role: 'user' | 'assistant'; content: string };
 type UpdateStatus = {state:'checking'|'available'|'not-available'|'downloading'|'downloaded'|'error';message:string;version?:string};
-declare global { interface Window { naazUpdater?: {checkForUpdates:()=>Promise<void>;installUpdate:()=>void;onStatus:(callback:(status:UpdateStatus)=>void)=>()=>void} } }
+declare global { interface Window { naazUpdater?: {checkForUpdates:()=>Promise<void>;getVersion?:()=>Promise<string>;installUpdate:()=>void;onStatus:(callback:(status:UpdateStatus)=>void)=>()=>void} } }
 type Page = 'chat' | 'agents' | 'agentChat' | 'updates' | 'tools' | 'preview' | 'runs' | 'settings' | 'skills' | 'plugins' | 'memory' | 'hooks' | 'observability';
 type LifecycleHook = {id:string;name:string;stage:string;url:string;enabled:number|boolean;created_at:string;updated_at:string};
 type ObservabilityData = {since:string;generatedAt:string;metrics:{runs:number;failedRuns:number;modelRequests:number;toolCalls:number;failedTools:number;inputTokens:number;outputTokens:number;totalTokens:number;averageModelDurationMs:number|null;averageToolDurationMs:number|null;runFailureRate:number|null;toolFailureRate:number|null;estimatedCostUsd:number|null;pricingConfigured:boolean};daily:Array<{date:string;runs:number;failures:number;modelRequests:number;toolCalls:number;inputTokens:number;outputTokens:number}>};
@@ -55,6 +55,7 @@ export default function App() {
   const [mode, setMode] = useState<'chat'|'code'>('chat');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('Connecting');
+  const [appVersion,setAppVersion]=useState('Web / development build');
   const [session, setSession] = useState<string>();
   const [page, setPage] = useState<Page>('chat');
   const [collapsed, setCollapsed] = useState(false);
@@ -181,7 +182,7 @@ export default function App() {
     }
   }
 
-  useEffect(() => { void checkHealth(); void loadSettings(); if(window.naazUpdater){const unsubscribe=window.naazUpdater.onStatus(setUpdateStatus);return unsubscribe;} }, []);
+  useEffect(() => { void checkHealth(); void loadSettings(); if(window.naazUpdater){const unsubscribe=window.naazUpdater.onStatus(setUpdateStatus);if(window.naazUpdater.getVersion)void window.naazUpdater.getVersion().then(setAppVersion).catch(()=>undefined);return unsubscribe;} }, []);
   useEffect(() => { if(page==='agents')void loadAgents(); },[page]);
   useEffect(() => {
     if (page === 'skills') void loadSkills();
@@ -374,7 +375,7 @@ export default function App() {
           <div className="settings-actions"><button className="save-settings" onClick={()=>void checkForDesktopUpdates()} disabled={checkingUpdates}><RefreshCw size={15}/>{checkingUpdates?'Checking…':'Check for updates'}</button>{updateStatus.state==='downloaded'&&<button className="save-settings" onClick={()=>window.naazUpdater?.installUpdate()}><Power size={15}/> Restart & install update</button>}</div>
           <p className="settings-status" role="status">{updateStatus.message}</p>
         </article>
-        <div className="registry-summary"><div><span>UPDATE SOURCE</span><strong>GitHub Releases</strong><small>Official Naaz Harness repository</small></div><div><span>DOWNLOAD</span><strong>Automatic</strong><small>When a published compatible release is found</small></div><div><span>INSTALL</span><strong>On restart</strong><small>Restart after download completes</small></div></div>
+        <div className="registry-summary"><div><span>INSTALLED VERSION</span><strong>{appVersion}</strong><small>Current desktop build</small></div><div><span>UPDATE SOURCE</span><strong>GitHub Releases</strong><small>Official Naaz Harness repository</small></div><div><span>DOWNLOAD</span><strong>Automatic</strong><small>When a published compatible release is found</small></div><div><span>INSTALL</span><strong>On restart</strong><small>Restart after download completes</small></div></div>
         <p className="field-help">Updates require a packaged desktop app and a published release containing platform-specific installer and updater metadata. Linux distributions may require manual package replacement depending on the build target.</p>
       </section>}
       {page === 'preview' && <section className="panel-page preview-page">
