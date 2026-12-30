@@ -425,7 +425,7 @@ describe('agent conversation persistence',()=>{
       try{
         const response=await app.inject({method:'POST',url:'/api/chat/stream',payload:{message:'Create a short anime storyboard.',agentId:'anime-video'}});
         expect(response.statusCode).toBe(200);
-        const dataLine=response.body.split('\\n').find(line=>line.startsWith('data:'));
+        const dataLine=response.body.split('\n').find(line=>line.startsWith('data:'));
         expect(dataLine).toBeTruthy();
         const event=JSON.parse(dataLine!.slice(5).trim()) as {sessionId?:string;error?:string};
         expect(event.sessionId).toBeTruthy();
