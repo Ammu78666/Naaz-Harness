@@ -36,7 +36,7 @@ Givemotion has no required npm runtime dependencies. Chrome and FFmpeg are separ
 
 ## Troubleshooting
 
-Run npx givemotion doctor in a development checkout to inspect Chrome, FFmpeg and the agent skill. Install FFmpeg and FFprobe using a trusted OS package manager and ensure both are on PATH. For custom executable paths, set NAAZ_FFMPEG_PATH and NAAZ_FFPROBE_PATH before starting Naaz.
+Run npx givemotion doctor in a development checkout to inspect Chrome, FFmpeg and the agent skill. Install FFmpeg and FFprobe using a trusted OS package manager and ensure both are on PATH. For custom executable paths, set NAAZ_FFMPEG_PATH and NAAZ_FFPROBE_PATH before starting Naaz. On Linux hosts where AppArmor blocks Chrome's user-namespace sandbox, set GIVEMOTION_NO_SANDBOX=1 only when running in a trusted, isolated environment; this disables Chrome's sandbox and is not enabled by default.
 
 ## Upstream references and licensing
 
