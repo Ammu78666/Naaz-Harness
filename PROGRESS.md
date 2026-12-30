@@ -3,6 +3,7 @@
 Updated: 2026-12-30
 
 ## Implemented
+- Dedicated Anime Video Studio page and isolated conversation session: users can paste a full script, choose 720p/1080p/2K output target, and invoke the protected anime skill in Code mode. The page asks the agent to inspect connected MCP media tools and FFmpeg, then create the storyboard/character/voice/clip manifests and attempt media generation/export. This is a workflow UI, not proof that media providers are configured or that an MP4 renderer/download service is present.
 - Explicit Chat and Code modes with project-aware software-building instructions for websites, applications, desktop projects, developer tools and ML workflows.
 - Strict TypeScript pnpm workspace, developer documentation, bundled skills for frontend, software engineering, desktop packaging and CPU-first ML.
 - Safety primitives: project path containment with symlink checks, secret masking, permission decisions and durable checkpoints with review/restore.
