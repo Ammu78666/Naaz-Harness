@@ -420,7 +420,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
   app.get('/api/previews', async () => runtime.tools.list_previews());
   app.get('/api/anime-video/:episode/:filename', async (request, reply) => {
     const { episode, filename } = request.params as { episode: string; filename: string };
-    if (!/^episode-\\d{4}-\\d{2}-\\d{2}$/.test(episode) || !/^anime-[a-f0-9]{8}\\.mp4$/.test(filename)) return reply.code(400).send({error:'Invalid anime video path.'});
+    if (!/^episode-\d{4}-\d{2}-\d{2}$/.test(episode) || !/^anime-[a-f0-9]{8}\.mp4$/.test(filename)) return reply.code(400).send({error:'Invalid anime video path.'});
     const filePath=resolve(root,'anime-video',episode,'renders','final',filename);
     const allowedRoot=resolve(root,'anime-video')+sep;
     if(!filePath.startsWith(allowedRoot)||!existsSync(filePath))return reply.code(404).send({error:'Anime video not found.'});
