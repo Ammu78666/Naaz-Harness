@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
-export type AnimeRenderOptions = { script: string; outputDir: string; durationSeconds?: number; width?: number; height?: number; fps?: number };
+export type AnimeRenderOptions = { script: string; outputDir: string; projectRoot?: string; durationSeconds?: number; width?: number; height?: number; fps?: number };
 export type AnimeRenderResult = { status: 'rendered'; outputPath: string; scenes: number; durationSeconds: number; width: number; height: number; fps: number; codec: 'h264'; audio: 'silent-track'; style: 'procedural-2d' };
 
 function sceneColour(text: string): string {
@@ -70,7 +70,7 @@ export async function renderAnimeVideo(options: AnimeRenderOptions): Promise<Ani
   if (![640, 854, 1280, 1920].includes(width) || ![360, 480, 720, 1080].includes(height)) throw new Error('Unsupported output dimensions.');
   if (fps !== 24 && fps !== 30) throw new Error('FPS must be 24 or 30.');
   const scenes = splitAnimeScenes(script);
-  const outputDir = resolve(options.outputDir), projectRoot = resolve(process.cwd());
+  const outputDir = resolve(options.outputDir), projectRoot = resolve(options.projectRoot ?? process.cwd());
   if (outputDir !== projectRoot && !outputDir.startsWith(projectRoot + sep)) throw new Error('Video output must stay inside the current project directory.');
   await mkdir(outputDir, { recursive: true });
   const outputPath = resolve(outputDir, 'anime-' + randomUUID().slice(0, 8) + '.mp4');
