@@ -10,7 +10,7 @@ import { spawn } from 'node:child_process';
 import https from 'node:https';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync, readdirSync, unlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync, readdirSync, unlinkSync, createReadStream } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { AgentRuntime } from '@naaz/core';
 import { createModelAdapter, ModelConfigSchema, parseFallbackModels } from '@naaz/models';
@@ -241,7 +241,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       const input=z.object({script:z.string().trim().min(20).max(20000),durationSeconds:z.number().int().min(5).max(600).optional(),resolution:z.enum(['720p','1080p']).default('720p'),fps:z.union([z.literal(24),z.literal(30)]).default(24)}).parse(args);
       const projectSlug='episode-'+new Date().toISOString().slice(0,10);
       const result=await renderAnimeVideo({script:input.script,outputDir:resolve(root,'anime-video',projectSlug,'renders','final'),projectRoot:root,durationSeconds:input.durationSeconds??150,width:input.resolution==='1080p'?1920:1280,height:input.resolution==='1080p'?1080:720,fps:input.fps});
-      return {...result,relativePath:result.outputPath.slice(root.length).replace(/^[/\\\\]+/,'')};
+      return {...result,relativePath:result.outputPath.slice(root.length).replace(/^[/\\\\]+/,''),previewUrl:'/api/anime-video/'+projectSlug+'/'+basename(result.outputPath)};
     });
     let activeDelegates=0;
     agent.registerTool('delegate_readonly_task','Delegate an independent codebase inspection or reasoning task to a bounded read-only helper agent. Use for separable subtasks; the helper cannot edit files or run commands.',{type:'object',properties:{task:{type:'string',minLength:10,maxLength:4000}},required:['task'],additionalProperties:false},async args=>{
@@ -418,6 +418,18 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
 
   app.get('/health', async () => ({ ok: true, name: 'naaz-harness', version: '0.2.0', instanceId: process.env.NAAZ_DEV_INSTANCE_ID ?? null }));
   app.get('/api/previews', async () => runtime.tools.list_previews());
+  app.get('/api/anime-video/:episode/:filename', async (request, reply) => {
+    const { episode, filename } = request.params as { episode: string; filename: string };
+    if (!/^episode-\\d{4}-\\d{2}-\\d{2}$/.test(episode) || !/^anime-[a-f0-9]{8}\\.mp4$/.test(filename)) return reply.code(400).send({error:'Invalid anime video path.'});
+    const filePath=resolve(root,'anime-video',episode,'renders','final',filename);
+    const allowedRoot=resolve(root,'anime-video')+sep;
+    if(!filePath.startsWith(allowedRoot)||!existsSync(filePath))return reply.code(404).send({error:'Anime video not found.'});
+    const info=await import('node:fs/promises').then(fs=>fs.stat(filePath));
+    if(!info.isFile()||info.size<1024)return reply.code(404).send({error:'Anime video is not a valid file.'});
+    reply.header('content-type','video/mp4').header('content-length',String(info.size)).header('content-disposition','inline; filename="'+filename+'"').header('accept-ranges','bytes').header('cache-control','private, no-store');
+    return reply.send(createReadStream(filePath));
+  });
+
   app.delete('/api/previews/:previewId', async (request, reply) => {
     const { previewId } = request.params as { previewId: string };
     if (!/^pv-[a-z0-9]{8}$/.test(previewId)) return reply.code(400).send({ error: 'Invalid preview ID.' });
