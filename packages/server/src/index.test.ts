@@ -413,3 +413,32 @@ describe('agent library API',()=>{
     }finally{rmSync(root,{recursive:true,force:true});}
   });
 });
+
+
+describe('agent conversation persistence',()=>{
+  it('saves agent sessions and user messages even when the model provider is not configured',async()=>{
+    vi.stubEnv('NAAZ_API_KEY','');
+    vi.stubEnv('NAAZ_PROVIDER','openai-compatible');
+    const root=mkdtempSync(join(tmpdir(),'naaz-agent-history-'));
+    try{
+      const app=await buildServer({root,databasePath:':memory:',modelConfig:config});
+      try{
+        const response=await app.inject({method:'POST',url:'/api/chat/stream',payload:{message:'Create a short anime storyboard.',agentId:'anime-video'}});
+        expect(response.statusCode).toBe(200);
+        const dataLine=response.body.split('\\n').find(line=>line.startsWith('data:'));
+        expect(dataLine).toBeTruthy();
+        const event=JSON.parse(dataLine!.slice(5).trim()) as {sessionId?:string;error?:string};
+        expect(event.sessionId).toBeTruthy();
+        expect(event.error).toContain('API key is missing');
+        const sessions=await app.inject({method:'GET',url:'/api/agents/anime-video/sessions'});
+        expect(sessions.statusCode).toBe(200);
+        expect(sessions.json()).toEqual(expect.arrayContaining([expect.objectContaining({id:event.sessionId})]));
+        const messages=await app.inject({method:'GET',url:'/api/sessions/'+event.sessionId+'/messages'});
+        expect(messages.statusCode).toBe(200);
+        expect(messages.json()).toEqual([expect.objectContaining({role:'user',content:'Create a short anime storyboard.'})]);
+        const wrongAgent=await app.inject({method:'POST',url:'/api/chat/stream',payload:{message:'Continue',sessionId:event.sessionId,agentId:'youtube-channel'}});
+        expect(wrongAgent.statusCode).toBe(409);
+      }finally{await app.close();}
+    }finally{rmSync(root,{recursive:true,force:true});}
+  });
+});
