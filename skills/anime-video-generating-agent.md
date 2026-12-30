@@ -174,11 +174,15 @@ Then assemble all clips in storyboard order. Normalize resolution, frame rate, p
 - Provide exact file paths and an actual preview/download link only when the host exposes a verified link. Never invent sandbox paths or claim a download button exists if it does not.
 - Keep the project resumable: retain storyboard, character bible, voice mapping, clip manifest and completed clips.
 
-## Tool and dependency discovery
+## Tool and dependency policy (Naaz built-in renderer)
 
-Before using a renderer, inspect available commands and versions (for example `ffmpeg -version`, `ffprobe -version`, `python --version`, `opentoonz`, `pyscenedetect --version`). Use only commands supported by the current Harness execution environment and its safe-command policy. If FFmpeg or Python is unavailable, do not silently assume it exists. Explain the blocker and produce the most useful planning assets possible without pretending the MP4 was rendered.
+For the built-in Anime Video Agent workflow, do not ask the user to inspect or install developer tools and do not attempt environment-discovery shell commands. Call the registered `render_anime_video` tool directly with the complete Givemotion HTML composition. The renderer owns Chrome setup, rendering and FFprobe verification.
 
-Prefer Python standard library for orchestration. If a dependency is necessary, explain why and use the project's existing package manager and approval policy. Avoid adding heavyweight dependencies to the core Naaz installation.
+- Docker is NOT required and must never be presented as a prerequisite.
+- Do not ask the user to run `git`, `npm`, `pnpm`, `python`, `docker`, `ffmpeg` or `ffprobe` commands.
+- Do not treat a missing Git repository, command allowlist, shell, package manager or Python runtime as a video-rendering blocker. Those checks are unrelated to the registered render tool.
+- Do not use Python or package-manager commands for orchestration. Use the registered render tool.
+- If the render tool itself reports that FFmpeg/FFprobe is missing or unavailable, relay that exact error. Never invent a successful render or a fake output file.
 
 ## No-question policy
 
