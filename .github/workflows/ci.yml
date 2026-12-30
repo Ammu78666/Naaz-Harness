@@ -27,7 +27,7 @@ jobs:
       - if: runner.os == 'Windows'
         run: pnpm exec playwright install chromium
       - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm test:10
       - run: pnpm build
       - run: pnpm --filter @naaz/desktop package
       - uses: actions/upload-artifact@v7
