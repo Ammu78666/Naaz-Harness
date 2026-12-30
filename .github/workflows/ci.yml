@@ -25,11 +25,17 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - if: runner.os == 'Linux'
+        run: pnpm --filter @naaz/server exec givemotion install
+      - if: runner.os == 'Linux'
         run: pnpm exec playwright install --with-deps chromium
       - if: runner.os == 'Windows'
         run: pnpm exec playwright install chromium
       - run: pnpm typecheck
       - run: pnpm test:10
+      - if: runner.os == 'Linux'
+        run: pnpm --filter @naaz/server exec vitest run src/givemotion-renderer.integration.test.ts
+        env:
+          NAAZ_RUN_GIVEMOTION_INTEGRATION: '1'
       - run: pnpm build
       - run: pnpm --filter @naaz/desktop package
       - uses: actions/upload-artifact@v7
