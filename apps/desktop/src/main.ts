@@ -12,11 +12,11 @@ autoUpdater.autoDownload=true;
 autoUpdater.autoInstallOnAppQuit=true;
 autoUpdater.on('checking-for-update',()=>mainWindow?.webContents.send('naaz:update-status',{state:'checking',message:'Checking for updates…'}));
 autoUpdater.on('update-available',info=>mainWindow?.webContents.send('naaz:update-status',{state:'available',version:info.version,message:'Version '+info.version+' found. Downloading…'}));
-autoUpdater.on('update-not-available',()=>mainWindow?.webContents.send('naaz:update-status',{state:'not-available',message:'You are already using the latest published version.'}));
+autoUpdater.on('update-not-available',info=>mainWindow?.webContents.send('naaz:update-status',{state:'not-available',version:info.version,message:'Naaz Harness is up to date. Installed version: '+app.getVersion()+'. Latest published version: '+info.version+'.'}));
 autoUpdater.on('download-progress',progress=>mainWindow?.webContents.send('naaz:update-status',{state:'downloading',message:'Downloading update: '+Math.round(progress.percent)+'%'}));
 autoUpdater.on('update-downloaded',info=>mainWindow?.webContents.send('naaz:update-status',{state:'downloaded',version:info.version,message:'Update '+info.version+' downloaded. Restart to install.'}));
 autoUpdater.on('error',error=>mainWindow?.webContents.send('naaz:update-status',{state:'error',message:'Update failed: '+error.message}));
-ipcMain.handle('naaz:check-for-updates',async()=>{await autoUpdater.checkForUpdates();});
+ipcMain.handle('naaz:check-for-updates',async()=>{if(!app.isPackaged)throw new Error('Install the packaged desktop app to use automatic updates.');try{return await autoUpdater.checkForUpdates();}catch(error){const message=error instanceof Error?error.message:'Unknown update error';mainWindow?.webContents.send('naaz:update-status',{state:'error',message:'Could not check GitHub Releases: '+message});throw error;}});
 ipcMain.handle('naaz:get-version',()=>app.getVersion());
 ipcMain.on('naaz:install-update',()=>autoUpdater.quitAndInstall());
 
