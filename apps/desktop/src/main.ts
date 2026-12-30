@@ -40,7 +40,7 @@ async function createWindow(){
   mainWindow=new BrowserWindow({
     width:1440,height:960,minWidth:900,minHeight:640,show:false,
     title:'Naaz Harness',
-    webPreferences:{preload:path.join(app.getAppPath(),'dist','preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true}
+    webPreferences:{preload:path.join(app.getAppPath(),'dist','preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}
   });
   mainWindow.once('ready-to-show',()=>mainWindow?.show());
   mainWindow.webContents.setWindowOpenHandler(({url})=>{void shell.openExternal(url);return {action:'deny'};});
