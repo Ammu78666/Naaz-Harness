@@ -972,7 +972,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       const now=new Date().toISOString();
       db.prepare('INSERT INTO sessions(id,title,agent_id,created_at,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET updated_at=excluded.updated_at').run(sessionId,parsed.data.message.slice(0,100),parsed.data.agentId??null,now,now);
       db.prepare('INSERT INTO chat_messages(id,session_id,role,content,created_at) VALUES(?,?,?,?,?)').run(randomUUID(),sessionId,'user',maskSecrets(parsed.data.message),now);
-      if(!effectiveApiKey()&&settings.modelMode!=='local'&&(process.env.NAAZ_PROVIDER??'openai-compatible')!=='ollama'){send({type:'error',error:'API key is missing. Open Settings and configure the selected model provider.'});return;}
+      if(!effectiveApiKey()&&settings.modelMode!=='local'&&(process.env.NAAZ_PROVIDER??'openai-compatible')!=='ollama'){send({type:'error',sessionId,error:'API key is missing. Open Settings and configure the selected model provider.'});return;}
       const memories=await recallMemories(parsed.data.message,6);
       const memoryContext=memories.map((item,index)=>'['+(index+1)+'] '+item.content).join('\n').slice(0,6000);
       const result=await activeRuntime.run(parsed.data.message,{sessionId,mode:agent?.mode??parsed.data.mode,approve:async()=>false,...(agent?{agentName:agent.name,agentInstructions:agent.instructions}:{}),...(memoryContext?{context:memoryContext}:{})});
@@ -987,23 +987,26 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
   app.post('/api/chat', async (req, reply) => {
     const parsed = ChatSchema.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten(), statusCode: 400 });
+    const agent=parsed.data.agentId?db.prepare('SELECT id,name,instructions,mode FROM agents WHERE id=?').get(parsed.data.agentId) as {id:string;name:string;instructions:string;mode:'chat'|'code'}|undefined:undefined;
+    if(parsed.data.agentId&&!agent)return reply.code(404).send({error:'Selected agent not found.'});
     const sessionId = parsed.data.sessionId ?? randomUUID();
+    const existingSession=db.prepare('SELECT agent_id FROM sessions WHERE id=?').get(sessionId) as {agent_id:string|null}|undefined;
+    if(existingSession&&(existingSession.agent_id??null)!==(parsed.data.agentId??null))return reply.code(409).send({error:'This conversation belongs to a different agent. Start a new session.'});
     try {
       const now = new Date().toISOString();
-      db.prepare('INSERT INTO sessions(id,title,created_at,updated_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET updated_at=excluded.updated_at')
-        .run(sessionId, parsed.data.message.slice(0, 100), now, now);
+      db.prepare('INSERT INTO sessions(id,title,agent_id,created_at,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET updated_at=excluded.updated_at')
+        .run(sessionId, parsed.data.message.slice(0, 100), parsed.data.agentId??null, now, now);
+      db.prepare('INSERT INTO chat_messages(id,session_id,role,content,created_at) VALUES(?,?,?,?,?)').run(randomUUID(),sessionId,'user',maskSecrets(parsed.data.message),now);
       if (!effectiveApiKey() && settings.modelMode !== 'local' && (process.env.NAAZ_PROVIDER ?? 'openai-compatible') !== 'ollama') {
         return reply.code(503).send({ sessionId, error: 'API key is missing. Open Settings in Naaz and add your OpenRouter API key.', statusCode: 503 });
       }
       const memories = await recallMemories(parsed.data.message,6);
-      const memoryContext = memories.map((item,index)=>'['+(index+1)+'] '+item.content).join('\n').slice(0,6000);
-      const agent=parsed.data.agentId?db.prepare('SELECT id,name,instructions,mode FROM agents WHERE id=?').get(parsed.data.agentId) as {id:string;name:string;instructions:string;mode:'chat'|'code'}|undefined:undefined;
-      if(parsed.data.agentId&&!agent)return reply.code(404).send({error:'Selected agent not found.'});
-      const existingSession=db.prepare('SELECT agent_id FROM sessions WHERE id=?').get(sessionId) as {agent_id:string|null}|undefined;
-      if(existingSession&&(existingSession.agent_id??null)!==(parsed.data.agentId??null))return reply.code(409).send({error:'This conversation belongs to a different agent. Start a new session.'});
+      const memoryContext = memories.map((item,index)=>'['+(index+1)+'] '+item.content).join('\\n').slice(0,6000);
       const result = await runtime.run(parsed.data.message, { sessionId, mode: agent?.mode??parsed.data.mode, approve: async () => false, ...(agent?{agentName:agent.name,agentInstructions:agent.instructions}:{}), ...(memoryContext ? {context:memoryContext} : {}) });
+      const assistantMessages=result.messages.filter(m=>m.role==='assistant').map(m=>maskSecrets(m.content));
+      const savedAt=new Date().toISOString();for(const content of assistantMessages)db.prepare('INSERT INTO chat_messages(id,session_id,role,content,created_at) VALUES(?,?,?,?,?)').run(randomUUID(),sessionId,'assistant',content,savedAt);
       if(result.status==='completed')learnMemoryInBackground(parsed.data.message);
-      return { sessionId, status: result.status, messages: result.messages.filter(m => m.role === 'assistant').map(m => maskSecrets(m.content)) };
+      return { sessionId, status: result.status, messages: assistantMessages };
     } catch (error) {
       req.log.error({ err: error, sessionId }, 'Chat request failed');
       const detail = maskSecrets(error instanceof Error ? error.message : String(error));
