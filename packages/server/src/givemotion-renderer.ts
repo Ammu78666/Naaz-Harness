@@ -22,7 +22,12 @@ export function prepareAnimeComposition(html:string,durationSeconds:number,width
   const match=/<html\b[^>]*>/i.exec(html);
   if(!match)throw new Error('The composition is missing its html element.');
   const duration=Math.max(5,Math.min(600,Math.round(durationSeconds)));
-  const tag=match[0].replace(/\sdata-duration=(["'])[^"']*\1/i,'').replace(/>$/,' data-duration="'+duration+'">');
+  let tag=match[0];
+  for(const [name,value] of [['data-duration',duration],['data-width',width],['data-height',height],['data-fps',fps]] as const){
+    const pattern=new RegExp('\\s'+name+'=(["\'])[^"\']*\\1','i');
+    tag=tag.replace(pattern,'');
+    tag=tag.replace(/>$/,' '+name+'="'+value+'">');
+  }
   return html.slice(0,match.index)+tag+html.slice(match.index+match[0].length);
 }
 
