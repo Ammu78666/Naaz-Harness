@@ -3,6 +3,8 @@
 Updated: 2026-12-30
 
 ## Implemented
+- Persistent Agent Library in the dashboard: built-in Anime Video Agent, YouTube Channel Agent, Software Builder, Research Agent and Frontend Designer; create/edit/delete custom agents; protected built-ins; isolated agent sessions and SQLite-persisted chat history.
+- Dedicated Updates navigation page; desktop updater checks on startup and every six hours in packaged builds. A manual GitHub Actions release workflow publishes Windows NSIS and Linux AppImage update assets after validation.
 - Dedicated Anime Video Studio page and isolated conversation session: users can paste a full script, choose 720p/1080p/2K output target, and invoke the protected anime skill in Code mode. The page asks the agent to inspect connected MCP media tools and FFmpeg, then create the storyboard/character/voice/clip manifests and attempt media generation/export. This is a workflow UI, not proof that media providers are configured or that an MP4 renderer/download service is present.
 - Explicit Chat and Code modes with project-aware software-building instructions for websites, applications, desktop projects, developer tools and ML workflows.
 - Strict TypeScript pnpm workspace, developer documentation, bundled skills for frontend, software engineering, desktop packaging and CPU-first ML.
@@ -23,6 +25,8 @@ Updated: 2026-12-30
 - Fastify server can optionally serve the production web build for desktop packaging. CLI provides diagnostics and interactive chat.
 - Electron desktop shell starts the local server and loads the packaged web app. electron-builder configuration targets Windows NSIS, macOS DMG and Linux AppImage; the desktop workflow builds platform-specific artifacts. Code-signing credentials are supported through protected CI secrets.
 - Deterministic safety/runtime evaluations, model smoke tests, scored coding benchmark runner and Chromium browser E2E tests are included in the repository/CI configuration. The broader benchmark requires provider credentials and uses model-based grading.
+
+- CPU-first YouTube Channel Agent playbook for scripts, content calendars, SEO metadata, thumbnails, captions and safe authenticated uploads; upload still requires a connected authorized YouTube provider.
 
 ## Not implemented or externally dependent
 - A dedicated video-agent dashboard/job queue, integrated video preview/download UI, bundled FFmpeg/OpenToonz runtime, automated media renderer and end-to-end MP4 generation tests. The new agent skill orchestrates available workspace tools but does not itself install media engines or guarantee rendering on a machine without them.
