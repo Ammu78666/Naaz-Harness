@@ -223,7 +223,7 @@ export default function App() {
   async function removeAgent(agent:Agent){try{const response=await fetch('/api/agents/'+encodeURIComponent(agent.id),{method:'DELETE'});await readJson<{ok:boolean;error?:string}>(response);setAgentsStatus('Agent removed.');await loadAgents();}catch(e){setAgentsStatus(e instanceof Error?e.message:'Could not remove agent.');}}
   async function sendAgentMessage(){
     const prompt=agentValue.trim();if(!prompt||agentBusy||!selectedAgent)return;
-    const message=selectedAgent.id==='anime-video'?prompt+'\\n\\nRequested final output resolution: '+agentResolution+'. Prefer a 720p CPU-friendly preview first.':prompt;
+    const message=selectedAgent.id==='anime-video'?prompt+'\n\nRequested final output resolution: '+agentResolution+'. Prefer a 720p CPU-friendly preview first.':prompt;
     setAgentValue('');setAgentMessages(current=>[...current,{role:'user',content:prompt}]);setAgentBusy(true);
     let streamed='';let hasStreamedMessage=false;
     try{
@@ -373,7 +373,6 @@ export default function App() {
         <article className="settings-card update-card"><div className="settings-card-title"><Upload size={19}/><div><h2>Application update status</h2><p>Installed desktop builds check the official GitHub release feed. Web development mode cannot install desktop updates.</p></div></div>
           <div className="settings-actions"><button className="save-settings" onClick={()=>void checkForDesktopUpdates()} disabled={checkingUpdates}><RefreshCw size={15}/>{checkingUpdates?'Checking…':'Check for updates'}</button>{updateStatus.state==='downloaded'&&<button className="save-settings" onClick={()=>window.naazUpdater?.installUpdate()}><Power size={15}/> Restart & install update</button>}</div>
           <p className="settings-status" role="status">{updateStatus.message}</p>
-          {updateStatus.state==='downloading'&&<div className="update-progress"><span>Update download in progress</span></div>}
         </article>
         <div className="registry-summary"><div><span>UPDATE SOURCE</span><strong>GitHub Releases</strong><small>Official Naaz Harness repository</small></div><div><span>DOWNLOAD</span><strong>Automatic</strong><small>When a published compatible release is found</small></div><div><span>INSTALL</span><strong>On restart</strong><small>Restart after download completes</small></div></div>
         <p className="field-help">Updates require a packaged desktop app and a published release containing platform-specific installer and updater metadata. Linux distributions may require manual package replacement depending on the build target.</p>
