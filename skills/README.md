@@ -4,14 +4,14 @@ Naaz ships with a protected set of core Markdown skills. Every bundled skill is 
 
 ## Built-in skills
 
-The dedicated **Anime Video Studio** workspace provides a separate project conversation for the anime video skill. It requests connected media tools and FFmpeg-based export when available; external providers and local media executables must be configured on the user's machine.
+The protected **Anime Video Agent** uses Givemotion to render code-authored HTML/CSS/JavaScript animations to MP4. See docs/ANIME_VIDEO_TOOLCHAIN.md for the required local tools.
 
 - `software-builder.md` — software project implementation and delivery.
 - `frontend-design.md` — distinctive, accessible interface design.
 - `desktop-app-builder.md` — desktop architecture and packaging.
 - `machine-learning-builder.md` — reproducible machine-learning workflows.
 
-- `anime-video-generating-agent.md` — CPU-first anime video production workflow: complete-script breakdown, persistent character and voice bibles, scene/clip planning, source-video scene extraction, audio mixing, FFmpeg-based rendering, resumable projects, preview and MP4 verification. This is a protected agent skill; actual rendering depends on media tools installed in the workspace and does not promise GPU-free generative AI video.
+- `anime-video-generating-agent.md` — protected script-to-MP4 workflow using Givemotion HTML/CSS/JavaScript, original SVG/Canvas artwork, checked storyboards, verified MP4 export and a no-interruption production flow. This is code-generated animation, not diffusion-generated footage.
 
 These files are part of the application source and are **locked in the Skills library**. The app and its HTTP API cannot replace, override, or remove them. They remain active after restart and are restored with the application source on upgrade.
 
@@ -20,3 +20,6 @@ Add optional project-specific playbooks through the Skills library. Custom skill
 Skills are instruction text, not executable code. They are untrusted guidance and cannot override system safety rules, permission checks, or the workspace security model.
 
 - `youtube-channel-agent.md` — CPU-first YouTube content planning, production packaging, metadata and authenticated publishing workflow.
+
+
+- `givemotion-anime-video-agent.md` — supplementary production playbook for the Givemotion renderer, including composition authoring, local-only resource rules, checks, snapshots and output verification.
