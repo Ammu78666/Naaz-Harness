@@ -36,7 +36,7 @@ Open **Agents** in the left navigation.
 4. Choose **Create agent** to define a custom specialist.
 5. Duplicate a built-in agent to customize its instructions. Built-in agents cannot be edited or deleted.
 
-The Anime Video Agent is a protected, no-interruption production workflow: upload one script, then it should generate real clips through a connected video provider, show playable clip previews, assemble and verify the final MP4, and ask exactly two review questions at the end. Default timing is 30-second intro + 120-second story (150 seconds total). This is provider-orchestrated, not a bundled generative model: a usable video provider, its account/credits and any required credentials must actually be connected. Without one, the agent must report the exact blocker and never create placeholder MP4s.
+The Anime Video Agent is a protected, no-interruption workflow with a built-in procedural 2D MP4 renderer. Upload one script; the agent can create animated geometric character scenes, moving effects and a verified H.264 MP4 locally using FFmpeg, then show an in-app preview. Default timing is 30-second intro + 120-second story (150 seconds total). The renderer requires FFmpeg and ffprobe on the host (or configured executable paths). It is procedural motion graphics, not hand-drawn or AI-generated anime footage; dialogue, music and sound effects are not yet generated, and the current audio track is silent. The agent must report rendering errors honestly and never create placeholder MP4s.
 
 The YouTube Channel Agent helps with channel planning, scripts, production notes, titles, descriptions, tags, chapters, thumbnails and upload preparation. Actual YouTube uploads require an authorized YouTube integration. Google does not provide a first-party YouTube MCP server; publishing requires OAuth authorization through a supported provider or a future native integration.
 
@@ -46,8 +46,8 @@ The YouTube Channel Agent helps with channel planning, scripts, production notes
 - The local-model default is Qwen3 1.7B with an 8K context to reduce memory pressure. Ollama or LM Studio can run it on CPU; the model weights, context cache and runtime all need RAM, so speed and compatibility still depend on the machine.
 - Cloud model providers need an internet connection and a configured API key.
 - Docker is used for isolated project commands and previews; it is optional for opening the dashboard and basic chat.
-- AI image/video generation is not a baseline CPU feature. The Anime Video Agent can orchestrate connected media-provider MCP tools; provider access, credits and credentials remain account-dependent. CPU-only local 2D animation is a separate fallback and must not be mislabeled as AI-generated footage.
-- MP4 export requires FFmpeg/ffprobe to be available in the permitted execution environment. A storyboard or still-image sequence is not reported as a rendered video.
+- The Anime Video Agent includes a CPU-friendly procedural 2D renderer driven by TypeScript and FFmpeg. It animates geometric character silhouettes, scene backgrounds and motion effects; it is not generative AI or hand-drawn anime.
+- MP4 export requires FFmpeg and ffprobe on the host or configured executable paths. The current renderer outputs a silent audio track; speech, music and sound-effect generation are not yet built in.
 
 ## Requirements
 
