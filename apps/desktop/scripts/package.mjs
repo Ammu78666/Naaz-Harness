@@ -4,7 +4,7 @@ const platform=process.platform;
 const target=platform==='win32'?['--win','nsis']:platform==='darwin'?['--mac','dmg','zip']:platform==='linux'?['--linux','AppImage']:undefined;
 if(!target){process.stderr.write('Naaz desktop packaging is supported on Windows, macOS and Linux.\\n');process.exit(2);}
 const executable=process.platform==='win32'?'pnpm.cmd':'pnpm';
-// Manual runs build downloadable artifacts only. Publish updater files only for an existing published GitHub Release (which has a valid tag).
+// Manual runs build downloadable artifacts only. Release workflows upload updater files to the pre-created draft GitHub Release, then publish it after all platforms succeed.
 const publish=process.env.GITHUB_EVENT_NAME==='release'||process.env.GITHUB_REF_TYPE==='tag'||process.env.NAAZ_PUBLISH_RELEASE==='1'?'always':'never';
 const result=spawnSync(executable,['exec','electron-builder',...target,'--publish',publish],{stdio:'inherit',shell:process.platform==='win32',windowsHide:true});
 if(result.error)throw result.error;
