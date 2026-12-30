@@ -236,6 +236,17 @@ pnpm desktop:dist
 
 Build targets are Windows NSIS, macOS DMG, and Linux AppImage. Signing and notarization require platform certificates and CI secrets. See the [desktop build guide](apps/desktop/README.md).
 
+### Publish an automatic update
+
+1. Update `apps/desktop/package.json` to the new semantic version.
+2. Push the change to `main` and wait for the CI workflow to pass.
+3. Open **Actions → Publish desktop release → Run workflow**.
+4. Enter the exact desktop package version (for example `0.2.2`).
+5. The workflow creates the matching `v` tag, repeats the test suite ten times on Windows and Linux, runs build/evaluation/E2E checks, then publishes platform installers and updater metadata to GitHub Releases.
+6. Installed desktop clients check the release feed at startup and every six hours. When an update downloads, restart Naaz to install it.
+
+A release is not available to clients until this publishing workflow succeeds. macOS automatic updates additionally require signing and a native macOS release build.
+
 ## ⚙️ Configuration
 
 The complete configuration template is [`.env.example`](.env.example). Common settings:
@@ -280,13 +291,14 @@ Run from the repository root:
 
 ```bash
 pnpm typecheck
-pnpm test
+pnpm test:10
 pnpm build
 pnpm eval
 ```
 
 Optional checks:
 
+- `pnpm test:10` — run the full deterministic test suite ten consecutive times; stops on the first failure.
 - `pnpm eval:model` — live model checks; requires provider credentials and may incur API costs.
 - `pnpm eval:benchmark` — model-graded coding benchmark; not independent human certification.
 - `pnpm e2e` — Chromium dashboard end-to-end tests.
