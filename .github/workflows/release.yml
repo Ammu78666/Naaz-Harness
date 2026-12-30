@@ -60,6 +60,12 @@ jobs:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
           TAG="v${RELEASE_VERSION#v}"
+          # Draft releases may exist without a Git tag ref. Create and push the
+          # tag explicitly before platform jobs try to check it out.
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            git tag "$TAG" "$GITHUB_SHA"
+            git push origin "$TAG"
+          fi
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Reusing existing release record $TAG"
           else
