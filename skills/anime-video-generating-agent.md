@@ -209,6 +209,17 @@ Always report:
 
 Use status labels accurately: **Implemented**, **Rendered and verified**, **Partially completed**, or **Blocked**. Never describe a storyboard, still-image slideshow or preview as a fully animated AI-generated anime film.
 
+## Built-in procedural MP4 renderer
+
+The server exposes a built-in `render_anime_video` tool to Code-mode agents. Use this local renderer first; do not claim that a remote video provider is required for a basic procedural MP4.
+
+- Submit the complete script to the tool. Default duration is 150 seconds (30-second intro + 120-second story), 720p and 24 fps. Use a shorter duration only when the user asks for a test or preview.
+- The renderer creates multiple timed scene backgrounds, animated original geometric character silhouettes, moving light/particle effects and transitions, then encodes H.264 MP4 with FFmpeg.
+- The renderer requires both `ffmpeg` and `ffprobe` on PATH, or the corresponding `NAAZ_FFMPEG_PATH` and `NAAZ_FFPROBE_PATH` variables. It verifies the produced file, codec, dimensions, audio stream and measured duration before reporting success.
+- The current built-in renderer is procedural 2D motion graphics. It is not hand-drawn anime, frame-by-frame character animation, 3D animation, or generative AI footage. It does not currently generate speech, music or sound effects; the MP4 contains a silent audio track.
+- The tool returns a project-relative output path and a playable `previewUrl` served by Naaz. Present that exact preview URL as a Markdown link. Never invent a file URL.
+- If FFmpeg/ffprobe is unavailable or rendering fails, report the exact error. Do not fall back to a storyboard and describe it as a video.
+
 ## Connected media-provider integration contract
 
 At the start of every Anime Video Studio run, inspect the currently connected MCP servers and their exposed tool descriptions. Select tools by capability, not by guessed provider or tool name. A usable integration must expose a real operation for the required output.
