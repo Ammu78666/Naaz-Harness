@@ -972,7 +972,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       const now=new Date().toISOString();
       db.prepare('INSERT INTO sessions(id,title,agent_id,created_at,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET updated_at=excluded.updated_at').run(sessionId,parsed.data.message.slice(0,100),parsed.data.agentId??null,now,now);
       const priorMessages=db.prepare('SELECT role,content FROM chat_messages WHERE session_id=? ORDER BY created_at,id').all(sessionId) as Array<{role:string;content:string}>;
-      const conversationHistory=priorMessages.slice(-24).map(item=>item.role.toUpperCase()+': '+item.content).join('\\n').slice(0,20000);
+      const conversationHistory=priorMessages.slice(-24).map(item=>item.role.toUpperCase()+': '+item.content).join('\n').slice(0,20000);
       db.prepare('INSERT INTO chat_messages(id,session_id,role,content,created_at) VALUES(?,?,?,?,?)').run(randomUUID(),sessionId,'user',maskSecrets(parsed.data.message),now);
       if(!effectiveApiKey()&&settings.modelMode!=='local'&&(process.env.NAAZ_PROVIDER??'openai-compatible')!=='ollama'){send({type:'error',sessionId,error:'API key is missing. Open Settings and configure the selected model provider.'});return;}
       const memories=await recallMemories(parsed.data.message,6);
@@ -999,7 +999,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       db.prepare('INSERT INTO sessions(id,title,agent_id,created_at,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET updated_at=excluded.updated_at')
         .run(sessionId, parsed.data.message.slice(0, 100), parsed.data.agentId??null, now, now);
       const priorMessages=db.prepare('SELECT role,content FROM chat_messages WHERE session_id=? ORDER BY created_at,id').all(sessionId) as Array<{role:string;content:string}>;
-      const conversationHistory=priorMessages.slice(-24).map(item=>item.role.toUpperCase()+': '+item.content).join('\\n').slice(0,20000);
+      const conversationHistory=priorMessages.slice(-24).map(item=>item.role.toUpperCase()+': '+item.content).join('\n').slice(0,20000);
       db.prepare('INSERT INTO chat_messages(id,session_id,role,content,created_at) VALUES(?,?,?,?,?)').run(randomUUID(),sessionId,'user',maskSecrets(parsed.data.message),now);
       if (!effectiveApiKey() && settings.modelMode !== 'local' && (process.env.NAAZ_PROVIDER ?? 'openai-compatible') !== 'ollama') {
         return reply.code(503).send({ sessionId, error: 'API key is missing. Open Settings in Naaz and add your OpenRouter API key.', statusCode: 503 });
