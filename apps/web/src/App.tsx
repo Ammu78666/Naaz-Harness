@@ -96,7 +96,7 @@ export default function App() {
   }
 
   async function connectLocalModel(){setConnectingLocalModel(true);setLocalModelStatus('Starting local runtime and loading model…');try{const r=await fetch('/api/local-model/connect',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({modelName:localModelName.trim(),...(localModelPath.trim()?{modelPath:localModelPath.trim()}:{})})});const d=await readJson<{error?:string;modelName?:string;modelRuntime?:string}>(r);if(!r.ok)throw new Error(d.error??'Could not connect local model.');setModelMode('local');setLocalModelName(d.modelName??localModelName);setLocalModelStatus('Connected to '+(d.modelRuntime==='lm-studio'?'LM Studio':'Ollama')+'. The local runtime and model are running in the background; no separate terminal is needed. New Naaz chats will use this model.');await loadSettings();}catch(e){setLocalModelStatus(e instanceof Error?e.message:'Could not connect local model.');}finally{setConnectingLocalModel(false);}}
-  async function checkForDesktopUpdates(){if(!window.naazUpdater){setUpdateStatus({state:'error',message:'In-app updates are available only in the installed desktop application.'});return;}setCheckingUpdates(true);setUpdateStatus({state:'checking',message:'Checking GitHub releases…'});try{await window.naazUpdater.checkForUpdates();}catch(e){setUpdateStatus({state:'error',message:e instanceof Error?e.message:'Update check failed.'});}finally{setCheckingUpdates(false);}}
+  async function checkForDesktopUpdates(){if(!window.naazUpdater){setUpdateStatus({state:'error',message:'In-app updates are available only in the installed desktop application.'});return;}setCheckingUpdates(true);setUpdateStatus({state:'checking',message:'Checking the official GitHub release channel…'});try{await window.naazUpdater.checkForUpdates();}catch(e){setCheckingUpdates(false);setUpdateStatus({state:'error',message:e instanceof Error?e.message:'Update check failed.'});}}
 
   async function saveSettings() {
     setSavingSettings(true); setSettingsStatus('');
@@ -182,7 +182,7 @@ export default function App() {
     }
   }
 
-  useEffect(() => { void checkHealth(); void loadSettings(); if(window.naazUpdater){const unsubscribe=window.naazUpdater.onStatus(setUpdateStatus);if(window.naazUpdater.getVersion)void window.naazUpdater.getVersion().then(setAppVersion).catch(()=>undefined);return unsubscribe;} }, []);
+  useEffect(() => { void checkHealth(); void loadSettings(); if(window.naazUpdater){const unsubscribe=window.naazUpdater.onStatus(next=>{setUpdateStatus(next);setCheckingUpdates(next.state==='checking'||next.state==='downloading'||next.state==='available');});if(window.naazUpdater.getVersion)void window.naazUpdater.getVersion().then(version=>{if(version)setAppVersion(version);}).catch(()=>setAppVersion('Unknown'));return unsubscribe;} }, []);
   useEffect(() => { if(page==='agents')void loadAgents(); },[page]);
   useEffect(() => {
     if (page === 'skills') void loadSkills();
@@ -281,7 +281,7 @@ export default function App() {
     <aside className="sidebar">
       <div className="brand">
         <div className="logo"><img src="/naaz-harness-mark.png" alt="Naaz Harness logo"/></div>
-        <div className="brand-copy"><b>naaz</b><small>HARNESS / LOCAL AGENT</small></div>
+        <div className="brand-copy"><b>naaz</b><small>HARNESS / LOCAL AGENT</small><small className="brand-version" title="Installed application version">{appVersion === 'Web / development build' ? 'WEB / DEV BUILD' : 'VERSION ' + appVersion}</small></div>
         <button className="icon-button collapse-button" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed(value => !value)}><PanelLeft size={17}/></button>
       </div>
       <button className="new" onClick={newSession}><Plus size={16}/> <span>New session</span></button>
@@ -304,7 +304,7 @@ export default function App() {
       </div>
     </aside>
     <main>
-      <header><div><span className="crumb">Workspace</span><ChevronRight size={14}/><b>{title}</b></div><div className={`status ${status === 'Server offline' ? 'offline' : ''}`}><i/> {status}</div></header>
+      <header><div><span className="crumb">Workspace</span><ChevronRight size={14}/><b>{title}</b></div><div className="header-right">{window.naazUpdater&&<button className="header-update-button" onClick={()=>void checkForDesktopUpdates()} disabled={checkingUpdates||updateStatus.state==='downloading'} title="Check for a published Naaz Harness update"><RefreshCw size={13}/><span>Updates</span></button>}<div className={`status ${status === 'Server offline' ? 'offline' : ''}`}><i/> {status}</div></div></header>
       {page === 'chat' && <>
         <section className="content">
           {messages.length === 0 ? <div className="welcome">
@@ -372,7 +372,7 @@ export default function App() {
       {page === 'updates' && <section className="panel-page updates-page">
         <div className="panel-heading"><div><div className="eyebrow">OFFICIAL RELEASE CHANNEL</div><h1>Naaz updates</h1><p>Check for published releases, download available desktop updates, and restart to install them.</p></div><a className="refresh-button" href="https://github.com/Ammu78666/Naaz-Harness/releases" target="_blank" rel="noreferrer">View release history ↗</a></div>
         <article className="settings-card update-card"><div className="settings-card-title"><Upload size={19}/><div><h2>Application update status</h2><p>Installed desktop builds check the official GitHub release feed. Web development mode cannot install desktop updates.</p></div></div>
-          <div className="settings-actions"><button className="save-settings" onClick={()=>void checkForDesktopUpdates()} disabled={checkingUpdates}><RefreshCw size={15}/>{checkingUpdates?'Checking…':'Check for updates'}</button>{updateStatus.state==='downloaded'&&<button className="save-settings" onClick={()=>window.naazUpdater?.installUpdate()}><Power size={15}/> Restart & install update</button>}</div>
+          <div className="settings-actions"><button className="save-settings" onClick={()=>void checkForDesktopUpdates()} disabled={checkingUpdates}><RefreshCw size={15}/>{updateStatus.state==='downloading'?'Downloading…':updateStatus.state==='checking'?'Checking…':'Check for updates'}</button>{updateStatus.state==='downloaded'&&<button className="save-settings" onClick={()=>window.naazUpdater?.installUpdate()}><Power size={15}/> Restart & install update</button>}</div>
           <p className="settings-status" role="status">{updateStatus.message}</p>
         </article>
         <div className="registry-summary"><div><span>INSTALLED VERSION</span><strong>{appVersion}</strong><small>Current desktop build</small></div><div><span>UPDATE SOURCE</span><strong>GitHub Releases</strong><small>Official Naaz Harness repository</small></div><div><span>DOWNLOAD</span><strong>Automatic</strong><small>When a published compatible release is found</small></div><div><span>INSTALL</span><strong>On restart</strong><small>Restart after download completes</small></div></div>
