@@ -46,3 +46,7 @@ Run npx givemotion doctor in a development checkout to inspect Chrome, FFmpeg an
 - License: MIT; preserve upstream copyright and license notices when redistributing upstream code.
 - Alternative evaluated: https://github.com/remotion-dev/remotion (React-based video composition; source-available licensing differs from MIT).
 - Alternative evaluated: https://github.com/motion-canvas/motion-canvas (TypeScript animation library and editor, oriented to vector animation and voice-over sync).
+
+## End-user setup: Docker is not required
+
+The installed Naaz desktop app calls the built-in `render_anime_video` tool. Users submit a script in the Anime Video Agent; they do not need a Git checkout, terminal access, npm/pnpm, Python or Docker. The renderer provisions Chrome and checks its own FFmpeg/FFprobe dependencies. If rendering fails, the agent must report the exact error returned by the renderer rather than asking the user to run unrelated development commands.
