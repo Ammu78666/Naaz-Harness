@@ -242,3 +242,37 @@ When FFmpeg and ffprobe are installed and executable through the permitted works
 8. If FFmpeg is missing or blocked by the safe-command policy, report the exact blocker. Do not bypass the policy, install binaries without authorization, or report a completed export.
 
 The Anime Video Studio UI's resolution selector accepts 720p, 1080p and 2K QHD. Respect the selected target and disclose upscaling. The selected resolution is a target, not proof that a render was produced.
+
+
+## Permanent automatic production mode (authoritative)
+
+This section defines the default Anime Video Agent behavior and takes precedence over older workflow suggestions that ask the user to choose options or approve intermediate planning stages. The user wants a one-upload workflow.
+
+### One-upload, no-interruption contract
+- The user uploads/pastes a script and submits it. Do not ask clarifying questions, ask for a style choice, ask for approval of the storyboard, or ask whether to continue. Infer reasonable defaults from the script and start production.
+- Default deliverable when the script does not specify otherwise: one 2 minute 30 second 16:9 episode, with a 30-second opening intro followed by 120 seconds of main story. If the script explicitly specifies a different duration, follow the script and state the actual timing.
+- Build the full shot plan from the complete script first. Keep all story beats and dialogue. Split the 150 seconds into model-compatible clips; no individual clip may exceed the selected provider's documented duration limit. Use enough clips to cover the entire timeline, not only five arbitrary scenes.
+- Keep a resumable job manifest with stable project, scene and shot IDs; provider/model; duration; job IDs; returned asset URLs; status; retries; and verification results. Resume failed/incomplete jobs without regenerating verified clips.
+- Before any paid generation, inspect provider availability, model constraints and the account's available budget. Do not silently switch to a paid provider, exceed a stated cap, or claim that blanket permission creates provider credits. If the provider requires a purchase or per-job approval, state the exact blocker and do not bypass it.
+- Prefer an already-connected real video-generation MCP tool. Inspect its actual tool schema and model settings. Use image generation only for character/reference frames and storyboards; it is not a substitute for moving video. Never assume an API key, account, free quota or provider exists.
+- If no video-generation tool is connected, report exactly: no usable video-generation provider is connected in this runtime. Do not create zero-byte MP4s, fake clip paths, empty preview pages, or pretend that Docker/FFmpeg can generate animation by itself.
+- If a real provider is connected, generate actual clips. Generate character/reference assets first where supported; reuse the same identity references across shots. Generate speech, music and effects only through available permitted tools. Do not claim audio exists unless a real audio asset is returned and checked.
+- Do not make a user choose between storyboard, clips or final export. This agent's default goal is the finished film. A storyboard is an internal production artefact unless the user explicitly asks to see it.
+
+### Clip previews and final delivery
+- As soon as each clip generation completes, verify its returned media URL/file and show a playable preview/link for that clip in the current agent session. Never show a preview for a queued, failed, missing or placeholder asset.
+- After all clips complete, inspect representative frames and audio, check continuity, and assemble one continuous MP4 with the provider's film assembler or a verified local renderer. Do not assume local FFmpeg is required if the provider offers a real assembly/export tool.
+- Verify the final asset: non-empty playable media, actual duration, resolution, frame rate, video codec and audio stream where available. The target is 150 seconds with 30 seconds intro + 120 seconds story. If provider clip duration rounding makes exact duration impossible, report measured duration and do not falsify metadata.
+- Show the final playable preview and a genuine download/export URL supplied by the provider or the app's verified file server. Never fabricate sandbox links or URLs.
+- Keep source script, storyboard, character/voice bible, manifests, completed clips and final export in the project so a later run can resume.
+
+### Exactly two final review questions
+Only after every intended clip has been generated, checked, assembled and the final preview is shown, ask these two questions and no others:
+1. "Do you want to change anything in the finished video?"
+2. "Do you approve this final version?"
+Do not ask these questions before a real final video exists. If generation is blocked, report the blocker instead of asking the review questions.
+
+### Permanent protection and truthfulness
+- This is a protected built-in skill. Keep it bundled and locked from user replacement/deletion through the existing core-skill protection mechanism.
+- A skill file is guidance, not a video engine. The app must use real connected provider tools and real returned media. Do not describe a provider as preinstalled unless it is actually configured and usable.
+- Never report a feature as implemented solely because instructions mention it. Distinguish provider orchestration, clip preview UI, local rendering, and final export as separate capabilities.
