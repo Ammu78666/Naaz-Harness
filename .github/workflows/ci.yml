@@ -36,6 +36,7 @@ jobs:
         run: pnpm --filter @naaz/server exec vitest run src/givemotion-renderer.integration.test.ts
         env:
           NAAZ_RUN_GIVEMOTION_INTEGRATION: '1'
+          GIVEMOTION_NO_SANDBOX: '1'
       - run: pnpm build
       - run: pnpm --filter @naaz/desktop package
       - uses: actions/upload-artifact@v7
