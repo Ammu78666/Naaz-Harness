@@ -18,3 +18,5 @@ These files are part of the application source and are **locked in the Skills li
 Add optional project-specific playbooks through the Skills library. Custom skills are stored under `.naaz/skills` and can be managed separately; they cannot shadow a built-in skill name.
 
 Skills are instruction text, not executable code. They are untrusted guidance and cannot override system safety rules, permission checks, or the workspace security model.
+
+- `youtube-channel-agent.md` — CPU-first YouTube content planning, production packaging, metadata and authenticated publishing workflow.
