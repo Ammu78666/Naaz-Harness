@@ -1,6 +1,6 @@
 # Implementation status
 
-Updated: 2026-12-29
+Updated: 2026-12-30
 
 ## Implemented
 - Explicit Chat and Code modes with project-aware software-building instructions for websites, applications, desktop projects, developer tools and ML workflows.
@@ -18,11 +18,13 @@ Updated: 2026-12-29
 - Persistent HTTPS lifecycle webhook registry with public-address DNS validation, pinned HTTPS connections, redirect rejection and bounded dispatch.
 - React/Vite dashboard with chat, tools, runs, settings, skills, MCP, memory, checkpoint, webhook, observability and live preview views.
 - Protected core skills: software, frontend design, desktop and machine-learning playbooks are bundled, loaded into relevant agent runs, and blocked from replacement or deletion through the Skills UI/API; custom skills cannot shadow built-in names.
+- Protected Anime Video Generating Agent skill: complete-script scene breakdown, persistent character/voice bibles, clip manifests, source-video scene analysis, CPU-first 2D/cut-out animation guidance, FFmpeg assembly, audio mixing, resumable renders and MP4 verification. It is automatically loaded as a bundled skill and locked in the Skills UI/API.
 - Fastify server can optionally serve the production web build for desktop packaging. CLI provides diagnostics and interactive chat.
 - Electron desktop shell starts the local server and loads the packaged web app. electron-builder configuration targets Windows NSIS, macOS DMG and Linux AppImage; the desktop workflow builds platform-specific artifacts. Code-signing credentials are supported through protected CI secrets.
 - Deterministic safety/runtime evaluations, model smoke tests, scored coding benchmark runner and Chromium browser E2E tests are included in the repository/CI configuration. The broader benchmark requires provider credentials and uses model-based grading.
 
 ## Not implemented or externally dependent
+- A dedicated video-agent dashboard/job queue, integrated video preview/download UI, bundled FFmpeg/OpenToonz runtime, automated media renderer and end-to-end MP4 generation tests. The new agent skill orchestrates available workspace tools but does not itself install media engines or guarantee rendering on a machine without them.
 - Multi-user identity, account management, roles and per-user data isolation; interactive provider OAuth login.
 - A fully interactive browser/computer-control experience and a user-facing credential-entry flow. Encrypted browser profiles preserve existing authenticated state, but the browser tool does not expose password-field entry or bypass access controls.
 - Autonomous plan generation remains model-guided: the main agent must propose the task breakdown and dependency graph. The dependency-aware plan executor handles validation, wave scheduling, concurrency and blocked downstream tasks.
