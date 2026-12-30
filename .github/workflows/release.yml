@@ -61,9 +61,13 @@ jobs:
         run: |
           TAG="v${RELEASE_VERSION#v}"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Reusing existing draft release $TAG"
+            echo "Reusing existing release record $TAG"
           else
             gh release create "$TAG" --draft --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --title "Naaz Harness $RELEASE_VERSION" --notes "Naaz Harness $RELEASE_VERSION. See the repository changelog for details."
+          fi
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG has no Git tag ref. Configure a repository GH_TOKEN or GH_PAT secret with repo write access, then recreate the draft release."
+            exit 1
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
