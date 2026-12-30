@@ -209,16 +209,20 @@ Always report:
 
 Use status labels accurately: **Implemented**, **Rendered and verified**, **Partially completed**, or **Blocked**. Never describe a storyboard, still-image slideshow or preview as a fully animated AI-generated anime film.
 
-## Built-in procedural MP4 renderer
+## Built-in Givemotion MP4 renderer
 
-The server exposes a built-in `render_anime_video` tool to Code-mode agents. Use this local renderer first; do not claim that a remote video provider is required for a basic procedural MP4.
+The server exposes a protected render_anime_video tool. The agent must author the complete HTML composition; the tool does not invent the visuals from the script on its own.
 
-- Submit the complete script to the tool. Default duration is 150 seconds (30-second intro + 120-second story), 720p and 24 fps. Use a shorter duration only when the user asks for a test or preview.
-- The renderer creates multiple timed scene backgrounds, animated original geometric character silhouettes, moving light/particle effects and transitions, then encodes H.264 MP4 with FFmpeg.
-- The renderer requires both `ffmpeg` and `ffprobe` on PATH, or the corresponding `NAAZ_FFMPEG_PATH` and `NAAZ_FFPROBE_PATH` variables. It verifies the produced file, codec, dimensions, audio stream and measured duration before reporting success.
-- The current built-in renderer is procedural 2D motion graphics. It is not hand-drawn anime, frame-by-frame character animation, 3D animation, or generative AI footage. It does not currently generate speech, music or sound effects; the MP4 contains a silent audio track.
-- The tool returns a project-relative output path and a playable `previewUrl` served by Naaz. Present that exact preview URL as a Markdown link. Never invent a file URL.
-- If FFmpeg/ffprobe is unavailable or rendering fails, report the exact error. Do not fall back to a storyboard and describe it as a video.
+- Pass the original script and a complete compositionHtml document authored with HTML, CSS, JavaScript, SVG and Canvas/WebGL.
+- Default duration is 150 seconds (30-second intro + 120-second story), 720p and 24 fps.
+- Use layered vector character art, expressive poses, coherent character designs, backgrounds, camera movement, lighting, particles and purposeful transitions. Do not use generic geometric silhouettes as the finished output.
+- Givemotion checks the composition, creates a storyboard contact sheet, renders H.264 MP4 using headless Chrome and FFmpeg, and returns measured render details.
+- Chrome is automatically installed on first render. FFmpeg and FFprobe must be installed on PATH or configured with NAAZ_FFMPEG_PATH and NAAZ_FFPROBE_PATH.
+- The tool verifies the actual MP4 before returning a playable preview URL. Only report completion when verified=true.
+- Givemotion is a code-to-video engine, not a diffusion video model. It does not generate photorealistic footage. Audio is included only when the composition actually creates an audio stream; never claim speech, music or effects without evidence.
+- Source HTML, snapshots and final MP4 are saved under anime-video/episode-YYYY-MM-DD/.
+
+If checks fail, repair the composition using the returned error details and retry. If Chrome, FFmpeg or FFprobe is unavailable, report the exact blocker. Do not fall back to the legacy geometric filtergraph renderer or present a storyboard as a finished video.
 
 ## Connected media-provider integration contract
 
@@ -266,13 +270,13 @@ This section defines the default Anime Video Agent behavior and takes precedence
 - Keep a resumable job manifest with stable project, scene and shot IDs; provider/model; duration; job IDs; returned asset URLs; status; retries; and verification results. Resume failed/incomplete jobs without regenerating verified clips.
 - Before any paid generation, inspect provider availability, model constraints and the account's available budget. Do not silently switch to a paid provider, exceed a stated cap, or claim that blanket permission creates provider credits. If the provider requires a purchase or per-job approval, state the exact blocker and do not bypass it.
 - Prefer an already-connected real video-generation MCP tool. Inspect its actual tool schema and model settings. Use image generation only for character/reference frames and storyboards; it is not a substitute for moving video. Never assume an API key, account, free quota or provider exists.
-- If no remote video-generation tool is connected, use the built-in render_anime_video tool with a complete Givemotion HTML/CSS/JavaScript composition. Do not fall back to the legacy geometric FFmpeg renderer. FFmpeg can render the code-generated geometric motion graphics described above; it does not create generative AI or hand-drawn anime footage. If the local renderer or its required executables are unavailable, report the exact blocker. Never create zero-byte MP4s or fake clip paths.
+- If no suitable remote video-generation tool is connected, author a complete HTML/CSS/JavaScript composition and use the built-in Givemotion render_anime_video tool. Do not fall back to the legacy geometric filtergraph renderer. If the local renderer or its required executables are unavailable, report the exact blocker. Never create zero-byte MP4s or fake clip paths.
 - If a real provider is connected and suitable, it may supplement the procedural renderer. Generate speech, music and effects only through available permitted tools. Do not claim audio exists unless a real audio asset is returned and checked.
 - Do not make a user choose between storyboard, clips or final export. This agent's default goal is the finished film. A storyboard is an internal production artefact unless the user explicitly asks to see it.
 
 ### Clip previews and final delivery
 - After the built-in renderer completes, verify its returned MP4 and show the exact playable previewUrl. Never show a preview for a failed, missing or placeholder asset.
-- The built-in renderer assembles the timed procedural scenes into one MP4. Inspect the returned ffprobe verification fields and disclose that the current track is silent. Use a provider assembler only when an actual connected provider is chosen.
+- Givemotion renders the agent-authored HTML composition into MP4. Inspect the returned FFprobe verification fields and report audio only when an audio stream is actually present.
 - Verify the final asset: non-empty playable media, actual duration, resolution, frame rate, video codec and audio stream where available. The target is 150 seconds with 30 seconds intro + 120 seconds story. If provider clip duration rounding makes exact duration impossible, report measured duration and do not falsify metadata.
 - Show the final playable preview and a genuine download/export URL supplied by the provider or the app's verified file server. Never fabricate sandbox links or URLs.
 - Keep source script, storyboard, character/voice bible, manifests, completed clips and final export in the project so a later run can resume.
