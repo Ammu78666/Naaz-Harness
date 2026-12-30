@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { access, mkdir, stat, writeFile } from 'node:fs/promises';
-import { basename, delimiter, dirname, resolve, sep } from 'node:path';
+import { delimiter, dirname, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { check, ensureChrome, render, snapshot } from 'givemotion';
 
@@ -9,20 +9,20 @@ export type GivemotionAnimeResult = { status:'rendered'; engine:'givemotion'; ou
 
 export function prepareAnimeComposition(html:string,durationSeconds:number):string {
   if(html.length<100||html.length>500_000)throw new Error('Composition HTML must be between 100 bytes and 500 KB.');
-  if(!/^\\s*<!doctype\\s+html\\b/i.test(html)||!/<html\\b/i.test(html)||!/<body\\b/i.test(html))throw new Error('Provide a complete HTML document with doctype, html and body elements.');
+  if(!/^\s*<!doctype\s+html\b/i.test(html)||!/<html\b/i.test(html)||!/<body\b/i.test(html))throw new Error('Provide a complete HTML document with doctype, html and body elements.');
   const forbidden:Array<[RegExp,string]>=[
-    [/https?:\\/\\//i,'Remote network URLs are not allowed in local video compositions.'],
-    [/\\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|importScripts)\\s*\\(/i,'Network APIs are not allowed in local video compositions.'],
-    [/\\bimport\\s*\\(/i,'Dynamic module imports are not allowed in local video compositions.'],
-    [/<\\s*(?:iframe|object|embed|form)\\b/i,'Embedded frames, objects, embeds and forms are not allowed.'],
-    [/\\b(?:eval|Function)\\s*\\(/i,'Dynamic code evaluation is not allowed in video compositions.'],
-    [/navigator\\.serviceWorker|document\\.cookie|localStorage|sessionStorage/i,'Browser storage and service workers are not allowed in video compositions.']
+    [/https?:\/\//i,'Remote network URLs are not allowed in local video compositions.'],
+    [/\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|importScripts)\s*\(/i,'Network APIs are not allowed in local video compositions.'],
+    [/\bimport\s*\(/i,'Dynamic module imports are not allowed in local video compositions.'],
+    [/<\s*(?:iframe|object|embed|form)\b/i,'Embedded frames, objects, embeds and forms are not allowed.'],
+    [/\b(?:eval|Function)\s*\(/i,'Dynamic code evaluation is not allowed in video compositions.'],
+    [/navigator\.serviceWorker|document\.cookie|localStorage|sessionStorage/i,'Browser storage and service workers are not allowed in video compositions.']
   ];
   for(const [pattern,message] of forbidden)if(pattern.test(html))throw new Error(message);
-  const match=/<html\\b[^>]*>/i.exec(html);
+  const match=/<html\b[^>]*>/i.exec(html);
   if(!match)throw new Error('The composition is missing its html element.');
   const duration=Math.max(5,Math.min(600,Math.round(durationSeconds)));
-  const tag=match[0].replace(/\\sdata-duration=(["'])[^"']*\\1/i,'').replace(/>$/,' data-duration="'+duration+'">');
+  const tag=match[0].replace(/\sdata-duration=(["'])[^"']*\1/i,'').replace(/>$/,' data-duration="'+duration+'">');
   return html.slice(0,match.index)+tag+html.slice(match.index+match[0].length);
 }
 
