@@ -24,21 +24,21 @@ export function splitAnimeScenes(script: string): string[] {
   return (parts.length ? parts : [script.trim()]).slice(0, 24);
 }
 
-export function buildAnimeFilterGraph(sceneCount: number, _duration: number, _width: number, _height: number, _fps: number, _labels: string[]): string {
+export function buildAnimeFilterGraph(sceneCount: number, _duration: number, width: number, height: number, _fps: number, _labels: string[]): string {
   const filters: string[] = [];
   for (let index = 0; index < sceneCount; index++) {
-    const x = "(W-150)/2+sin(t*1.6)*W*0.22";
-    const y = "H*0.48+sin(t*3)*H*0.025";
+    const x = "(" + (width - 150) / 2 + ")+sin(t*1.6)*" + width * 0.22;
+    const y = height * 0.48 + "+sin(t*3)*" + height * 0.025;
     const parts = [
-      "drawbox=x=0:y=H*0.72:w=W:h=H*0.28:color=0x080d1b@0.88:t=fill",
+      "drawbox=x=0:y=" + Math.round(height * 0.72) + ":w=" + width + ":h=" + Math.round(height * 0.28) + ":color=0x080d1b@0.88:t=fill",
       "drawbox=x='" + x + "':y='" + y + "':w=W*0.10:h=H*0.20:color=0x111827:t=fill",
       "drawbox=x='" + x + "+W*0.012':y='" + y + "-H*0.10':w=W*0.076:h=H*0.095:color=0xf1c7ad:t=fill",
       "drawbox=x='" + x + "-W*0.006':y='" + y + "-H*0.115':w=W*0.09:h=H*0.035:color=0x101827:t=fill",
       "drawbox=x='" + x + "+W*0.018':y='" + y + "-H*0.055':w=W*0.014:h=H*0.012:color=0x111827:t=fill",
       "drawbox=x='" + x + "+W*0.065':y='" + y + "-H*0.055':w=W*0.014:h=H*0.012:color=0x111827:t=fill",
       "drawbox=x='" + x + "+W*0.08':y='" + y + "+H*0.045':w=W*0.22:h=H*0.012:color=0xb9d9ff@0.8:t=fill",
-      "drawbox=x='mod(t*160+" + (index * 41) + ",W)':y='mod(t*73+" + (index * 19) + ",H*0.7)':w=W*0.003:h=H*0.003:color=white@0.8:t=fill",
-      "drawbox=x='mod(t*97+" + (index * 67) + ",W)':y='mod(t*111+" + (index * 29) + ",H*0.7)':w=W*0.002:h=H*0.002:color=0x8bd5ff@0.8:t=fill"
+      "drawbox=x='abs(sin(t*2.7+" + index + "))*" + width + "':y='abs(sin(t*1.9+" + index + "))*" + Math.round(height * 0.7) + "':w=4:h=4:color=white@0.8:t=fill",
+      "drawbox=x='abs(sin(t*1.7+" + (index + 3) + "))*" + width + "':y='abs(sin(t*2.3+" + (index + 5) + "))*" + Math.round(height * 0.7) + "':w=3:h=3:color=0x8bd5ff@0.8:t=fill"
     ];
     filters.push("[" + index + ":v]" + parts.join(",") + ",format=yuv420p[v" + index + "]");
   }
