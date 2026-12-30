@@ -134,7 +134,7 @@ pnpm e2e
 - MCP integrations can act on external services; connect only trusted servers.
 - Naaz is currently a single-user local application, not a multi-user hosted service.
 - A configured model provider is required for agent runs.
-- Video generation, FFmpeg rendering and YouTube publishing depend on real installed tools and authorized providers. Naaz does not fabricate files or upload results.
+- Anime video rendering uses the bundled Givemotion npm engine; Chrome is downloaded on first render. FFmpeg and FFprobe must be installed on PATH (or configured with NAAZ_FFMPEG_PATH and NAAZ_FFPROBE_PATH). See the anime video toolchain guide. YouTube publishing still requires an authorized provider. Naaz does not fabricate files or upload results.
 
 ## Documentation
 
@@ -143,6 +143,7 @@ pnpm e2e
 - [Security](docs/SECURITY.md)
 - [Desktop packaging](apps/desktop/README.md)
 - [Skills catalogue](skills/README.md)
+- [Anime video toolchain and required tools](docs/ANIME_VIDEO_TOOLCHAIN.md)
 - [Evaluation guide](evals/README.md)
 
 ---
