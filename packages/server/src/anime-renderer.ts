@@ -26,17 +26,22 @@ export function splitAnimeScenes(script: string): string[] {
 
 export function buildAnimeFilterGraph(sceneCount: number, _duration: number, width: number, height: number, _fps: number, _labels: string[]): string {
   const filters: string[] = [];
+  const torsoW = Math.round(width * 0.10), torsoH = Math.round(height * 0.20);
+  const headW = Math.round(width * 0.076), headH = Math.round(height * 0.095);
+  const hairW = Math.round(width * 0.09), hairH = Math.round(height * 0.035);
+  const eyeW = Math.max(3, Math.round(width * 0.014)), eyeH = Math.max(2, Math.round(height * 0.012));
+  const swordW = Math.round(width * 0.22), swordH = Math.max(3, Math.round(height * 0.012));
   for (let index = 0; index < sceneCount; index++) {
     const x = "(" + (width - 150) / 2 + ")+sin(t*1.6)*" + width * 0.22;
     const y = height * 0.48 + "+sin(t*3)*" + height * 0.025;
     const parts = [
       "drawbox=x=0:y=" + Math.round(height * 0.72) + ":w=" + width + ":h=" + Math.round(height * 0.28) + ":color=0x080d1b@0.88:t=fill",
-      "drawbox=x='" + x + "':y='" + y + "':w=W*0.10:h=H*0.20:color=0x111827:t=fill",
-      "drawbox=x='" + x + "+W*0.012':y='" + y + "-H*0.10':w=W*0.076:h=H*0.095:color=0xf1c7ad:t=fill",
-      "drawbox=x='" + x + "-W*0.006':y='" + y + "-H*0.115':w=W*0.09:h=H*0.035:color=0x101827:t=fill",
-      "drawbox=x='" + x + "+W*0.018':y='" + y + "-H*0.055':w=W*0.014:h=H*0.012:color=0x111827:t=fill",
-      "drawbox=x='" + x + "+W*0.065':y='" + y + "-H*0.055':w=W*0.014:h=H*0.012:color=0x111827:t=fill",
-      "drawbox=x='" + x + "+W*0.08':y='" + y + "+H*0.045':w=W*0.22:h=H*0.012:color=0xb9d9ff@0.8:t=fill",
+      "drawbox=x='" + x + "':y='" + y + "':w=" + torsoW + ":h=" + torsoH + ":color=0x111827:t=fill",
+      "drawbox=x='" + x + "+" + Math.round(width * 0.012) + "':y='" + y + "-" + Math.round(height * 0.10) + "':w=" + headW + ":h=" + headH + ":color=0xf1c7ad:t=fill",
+      "drawbox=x='" + x + "-" + Math.round(width * 0.006) + "':y='" + y + "-" + Math.round(height * 0.115) + "':w=" + hairW + ":h=" + hairH + ":color=0x101827:t=fill",
+      "drawbox=x='" + x + "+" + Math.round(width * 0.018) + "':y='" + y + "-" + Math.round(height * 0.055) + "':w=" + eyeW + ":h=" + eyeH + ":color=0x111827:t=fill",
+      "drawbox=x='" + x + "+" + Math.round(width * 0.065) + "':y='" + y + "-" + Math.round(height * 0.055) + "':w=" + eyeW + ":h=" + eyeH + ":color=0x111827:t=fill",
+      "drawbox=x='" + x + "+" + Math.round(width * 0.08) + "':y='" + y + "+" + Math.round(height * 0.045) + "':w=" + swordW + ":h=" + swordH + ":color=0xb9d9ff@0.8:t=fill",
       "drawbox=x='abs(sin(t*2.7+" + index + "))*" + width + "':y='abs(sin(t*1.9+" + index + "))*" + Math.round(height * 0.7) + "':w=4:h=4:color=white@0.8:t=fill",
       "drawbox=x='abs(sin(t*1.7+" + (index + 3) + "))*" + width + "':y='abs(sin(t*2.3+" + (index + 5) + "))*" + Math.round(height * 0.7) + "':w=3:h=3:color=0x8bd5ff@0.8:t=fill"
     ];
