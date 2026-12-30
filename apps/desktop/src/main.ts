@@ -17,6 +17,7 @@ autoUpdater.on('download-progress',progress=>mainWindow?.webContents.send('naaz:
 autoUpdater.on('update-downloaded',info=>mainWindow?.webContents.send('naaz:update-status',{state:'downloaded',version:info.version,message:'Update '+info.version+' downloaded. Restart to install.'}));
 autoUpdater.on('error',error=>mainWindow?.webContents.send('naaz:update-status',{state:'error',message:'Update failed: '+error.message}));
 ipcMain.handle('naaz:check-for-updates',async()=>{await autoUpdater.checkForUpdates();});
+ipcMain.handle('naaz:get-version',()=>app.getVersion());
 ipcMain.on('naaz:install-update',()=>autoUpdater.quitAndInstall());
 
 async function createWindow(){
