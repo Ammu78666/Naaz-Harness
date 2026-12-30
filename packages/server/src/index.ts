@@ -19,7 +19,7 @@ import { compactMemoryFact, extractDurableMemoryCandidates, isSemanticallyDuplic
 import { createTextEmbedding, rankEmbeddingMatches, type EmbeddingConfig } from './memory-embeddings.js';
 import { BUILT_IN_AGENTS } from './agents.js';
 
-const LOCAL_MODEL_CONTEXT_LENGTH = 16384;
+const LOCAL_MODEL_CONTEXT_LENGTH = 8192;
 
 export function isAllowedWebSocketOrigin(origin:string|undefined,configured=process.env.NAAZ_ALLOWED_ORIGINS??''):boolean {
   if(!origin)return true;
@@ -43,7 +43,7 @@ function openDatabase(filename: string) {
 const ChatSchema = z.object({ message: z.string().min(1).max(20000), sessionId: z.string().uuid().optional(), agentId: z.string().regex(/^[a-z0-9][a-z0-9-]{1,48}$/).optional(), mode: z.enum(['chat','code']).default('chat') });
 const MemorySchema = z.object({ content: z.string().min(1).max(10000) });
 const SettingsSchema = z.object({ rules: z.string().max(30000).default(''), apiKey: z.string().max(1000).optional(), modelMode: z.enum(['cloud','local']).optional(), modelBaseUrl: z.string().url().optional(), modelName: z.string().min(1).max(300).optional(), modelRuntime: z.enum(['lm-studio','ollama']).optional() });
-const LocalModelConnectSchema = z.object({ modelName: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{1,299}$/).default('qwen3-4b-instruct-2507-heretic-Q4_K_M'), modelPath: z.string().trim().max(2048).optional() });
+const LocalModelConnectSchema = z.object({ modelName: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{1,299}$/).default('qwen3:1.7b'), modelPath: z.string().trim().max(2048).optional() });
 const SkillSchema = z.object({ name: z.string().regex(/^[a-z0-9][a-z0-9-]{1,48}$/), content: z.string().min(20).max(20000) });
 const AgentSchema = z.object({ name:z.string().trim().min(2).max(60), description:z.string().trim().max(240).default(''), instructions:z.string().trim().min(20).max(12000), mode:z.enum(['chat','code']).default('chat'), icon:z.string().regex(/^[a-z-]{2,24}$/).default('bot') });
 type StoredSettings = { rules: string; apiKey?: string; modelMode?: 'cloud'|'local'; modelBaseUrl?: string; modelName?: string; modelRuntime?: 'lm-studio'|'ollama' };
