@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version; must match apps/desktop/package.json (for example 0.2.6)"
+        description: "Release version; must match apps/desktop/package.json (for example 0.2.9)"
         required: true
         type: string
 
