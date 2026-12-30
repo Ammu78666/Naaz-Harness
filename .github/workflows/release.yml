@@ -1,6 +1,10 @@
 name: Publish desktop release
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/desktop/package.json'
   workflow_dispatch:
     inputs:
       version:
@@ -25,24 +29,33 @@ jobs:
         with:
           version: 9.15.4
       - run: pnpm install --no-frozen-lockfile
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pnpm --filter @naaz/server exec givemotion install
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm typecheck
       - run: pnpm test:10
       - run: pnpm build
       - run: pnpm eval
       - run: pnpm e2e
-      - name: Validate requested version
+      - name: Resolve release version
+        id: version
         env:
-          RELEASE_VERSION: ${{ inputs.version }}
+          REQUESTED_VERSION: ${{ inputs.version || '' }}
         run: |
-          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('apps/desktop/package.json','utf8'));const v=process.env.RELEASE_VERSION.replace(/^v/,'');if(!/^\\d+\\.\\d+\\.\\d+([-.][0-9A-Za-z.-]+)?$/.test(v))throw new Error('Invalid semantic version');if(p.version!==v)throw new Error('Requested version '+v+' does not match desktop package version '+p.version);"
+          PACKAGE_VERSION=$(node -p "require('./apps/desktop/package.json').version")
+          VERSION=${REQUESTED_VERSION#v}
+          if [ -z "$VERSION" ]; then VERSION="$PACKAGE_VERSION"; fi
+          if [ "$VERSION" != "$PACKAGE_VERSION" ]; then echo "Requested version $VERSION does not match desktop package version $PACKAGE_VERSION"; exit 1; fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]]; then echo "Invalid semantic version: $VERSION"; exit 1; fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Create release tag
         id: tag
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
           TAG="v${RELEASE_VERSION#v}"
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then echo "Tag $TAG already exists; refusing to overwrite a published release."; exit 1; fi
           gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" -f "ref=refs/tags/${TAG}" -f "sha=${GITHUB_SHA}"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
