@@ -51,7 +51,7 @@ export function buildAnimeFilterGraph(sceneCount: number, _duration: number, wid
   return filters.join(";");
 }
 
-function runFfprobe(outputPath: string): Promise<{ duration: number; videoCodec: string; audioCodec: string; width: number; height: number }> {
+function runFfprobe(outputPath: string, widthExpected: number, heightExpected: number): Promise<{ duration: number; videoCodec: string; audioCodec: string; width: number; height: number }> {
   return new Promise((resolvePromise, reject) => {
     const child = spawn(process.env.NAAZ_FFPROBE_PATH || 'ffprobe', ['-v','error','-show_entries','format=duration:stream=codec_name,codec_type,width,height','-of','json',outputPath], { stdio: ['ignore','pipe','pipe'], windowsHide: true });
     let stdout = '', stderr = '';
@@ -102,5 +102,8 @@ export async function renderAnimeVideo(options: AnimeRenderOptions): Promise<Ani
   const graph = buildAnimeFilterGraph(scenes.length, duration, width, height, fps, scenes);
   args.push('-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=48000', '-filter_complex', graph, '-map', '[outv]', '-map', scenes.length + ':a', '-t', String(duration), '-r', String(fps), '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '24', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', '-y', outputPath);
   await runFfmpeg(args);
-  return { status: 'rendered', outputPath, scenes: scenes.length, durationSeconds: duration, width, height, fps, codec: 'h264', audio: 'silent-track', style: 'procedural-2d' };
+  const info = await runFfprobe(outputPath, width, height);
+  const file = await stat(outputPath);
+  if (!file.isFile() || file.size < 1024 || Math.abs(info.duration - duration) > 1) throw new Error('Rendered MP4 failed file-size or duration verification.');
+  return { status: 'rendered', outputPath, scenes: scenes.length, durationSeconds: info.duration, width: info.width, height: info.height, fps, codec: 'h264', audio: 'silent-track', style: 'procedural-2d', fileSizeBytes: file.size, verified: true };
 }
