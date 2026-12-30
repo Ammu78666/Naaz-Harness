@@ -49,7 +49,7 @@ async function createWindow(){
   await mainWindow.loadURL(origin);
 }
 
-app.whenReady().then(createWindow).catch(error=>{
+app.whenReady().then(createWindow).then(()=>{\n  if(app.isPackaged){\n    const check=()=>{void autoUpdater.checkForUpdates().catch(error=>console.warn('Naaz update check failed:',error));};\n    const startupCheck=setTimeout(check,8000);startupCheck.unref();\n    const periodicCheck=setInterval(check,6*60*60*1000);periodicCheck.unref();\n  }\n}).catch(error=>{
   console.error('Naaz Harness desktop startup failed:',error);
   app.quit();
 });
