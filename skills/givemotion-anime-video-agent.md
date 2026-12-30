@@ -23,14 +23,17 @@ Use the protected Givemotion renderer to turn a user's script into a complete co
 7. If checks fail, fix the HTML using the returned error details and call the tool again. Do not hide errors or substitute the old geometric renderer.
 8. Inspect verified result, measured duration, resolution, file size, codec, audio status and preview URL. Only then show the final video.
 
-## Required toolchain
+## Runtime and environment policy
 
-- Node.js 22 (already required by Naaz).
-- givemotion npm dependency.
-- Chrome/Chrome for Testing (downloaded automatically by Givemotion on first render).
-- FFmpeg and FFprobe on PATH; custom paths: NAAZ_FFMPEG_PATH and NAAZ_FFPROBE_PATH.
+The user interacts with the installed Naaz application, not its development checkout. Call the registered `render_anime_video` tool directly; the Naaz server already owns the Givemotion dependency and rendering orchestration.
 
-See docs/ANIME_VIDEO_TOOLCHAIN.md for setup, licensing and troubleshooting.
+- Docker is NOT required.
+- Never ask the user to install Node.js, npm, pnpm, Python, Git, Chrome, FFmpeg or FFprobe manually as a first step.
+- Never run shell checks for Git repository status, command allowlists or package managers; those checks do not determine whether the registered renderer is available.
+- Chrome is provisioned automatically by the renderer.
+- FFmpeg/FFprobe are checked by the renderer itself. If they are missing, report the exact error returned by the tool instead of guessing or asking the user to run unrelated commands.
+
+See docs/ANIME_VIDEO_TOOLCHAIN.md for implementation and maintainer troubleshooting.
 
 ## Final response
 
