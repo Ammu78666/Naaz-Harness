@@ -226,16 +226,16 @@ export default function App() {
     const prompt=agentValue.trim();if(!prompt||agentBusy||!selectedAgent)return;
     const message=selectedAgent.id==='anime-video'?prompt+'\n\nRequested final output resolution: '+agentResolution+'. Prefer a 720p CPU-friendly preview first.':prompt;
     setAgentValue('');setAgentMessages(current=>[...current,{role:'user',content:prompt}]);setAgentBusy(true);
-    let streamed='';let hasStreamedMessage=false;
+    let streamed='';let hasStreamedMessage=false;let finalMessages:string[]=[];
     try{
       const response=await fetch('/api/chat/stream',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message,sessionId:agentSessionId,agentId:selectedAgent.id,mode:selectedAgent.mode})});
       if(!response.ok)throw new Error((await readJson<{error?:string}>(response)).error??'Agent request failed.');
       if(!response.body)throw new Error('The browser did not provide a readable response stream.');
       const reader=response.body.getReader();const decoder=new TextDecoder();let buffer='';
-      const consume=(frame:string)=>{const line=frame.split(/\r?\n/).find(value=>value.startsWith('data:'));if(!line)return;const event=JSON.parse(line.slice(5).trim()) as {type?:string;sessionId?:string;data?:{delta?:string};error?:string;messages?:string[]};if(event.sessionId)setAgentSessionId(event.sessionId);if(event.type==='assistant.delta'&&event.data?.delta){streamed+=event.data.delta;if(!hasStreamedMessage){hasStreamedMessage=true;setAgentMessages(current=>[...current,{role:'assistant',content:event.data!.delta!}]);}else setAgentMessages(current=>{const next=[...current];const last=next.at(-1);if(last?.role==='assistant')next[next.length-1]={...last,content:streamed};return next;});}else if(event.type==='error')throw new Error(event.error??'Agent run failed.');};
+      const consume=(frame:string)=>{const line=frame.split(/\r?\n/).find(value=>value.startsWith('data:'));if(!line)return;const event=JSON.parse(line.slice(5).trim()) as {type?:string;sessionId?:string;data?:{delta?:string};error?:string;messages?:string[]};if(event.sessionId)setAgentSessionId(event.sessionId);if(event.type==='assistant.delta'&&event.data?.delta){streamed+=event.data.delta;if(!hasStreamedMessage){hasStreamedMessage=true;setAgentMessages(current=>[...current,{role:'assistant',content:event.data!.delta!}]);}else setAgentMessages(current=>{const next=[...current];const last=next.at(-1);if(last?.role==='assistant')next[next.length-1]={...last,content:streamed};return next;});}else if(event.type==='done')finalMessages=event.messages??[];else if(event.type==='error')throw new Error(event.error??'Agent run failed.');};
       while(true){const {done,value}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});let boundary=buffer.indexOf('\n\n');while(boundary>=0){consume(buffer.slice(0,boundary));buffer=buffer.slice(boundary+2);boundary=buffer.indexOf('\n\n');}}
       buffer+=decoder.decode();if(buffer.trim())consume(buffer);
-      if(!hasStreamedMessage)setAgentMessages(current=>[...current,{role:'assistant',content:'The agent completed without a streamed response. Check the run events for details.'}]);
+      if(!hasStreamedMessage)setAgentMessages(current=>[...current,{role:'assistant',content:finalMessages.join('\n\n')||'The agent completed without a streamed response. Check the run events for details.'}]);
     }catch(e){const error='Error: '+(e instanceof Error?e.message:'Agent run failed.');if(hasStreamedMessage)setAgentMessages(current=>{const next=[...current];const last=next.at(-1);if(last?.role==='assistant')next[next.length-1]={...last,content:streamed+'\n\n'+error};return next;});else setAgentMessages(current=>[...current,{role:'assistant',content:error}]);}
     finally{setAgentBusy(false);if(selectedAgent)void loadAgentSessions(selectedAgent.id);}
   }
