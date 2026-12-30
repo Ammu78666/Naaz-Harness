@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version; must match apps/desktop/package.json (for example 0.2.2)"
+        description: "Release version; must match apps/desktop/package.json (for example 0.2.4)"
         required: true
         type: string
 
@@ -34,6 +34,9 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm typecheck
       - run: pnpm test:10
+      - run: pnpm --filter @naaz/server exec vitest run src/givemotion-renderer.integration.test.ts
+        env:
+          NAAZ_RUN_GIVEMOTION_INTEGRATION: '1'
       - run: pnpm build
       - run: pnpm eval
       - run: pnpm e2e
