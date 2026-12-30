@@ -1,29 +1,61 @@
 name: Publish existing draft release
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/publish-existing-draft.yml'
+  workflow_run:
+    workflows: ["Publish desktop release"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Draft release tag to publish (for example v0.2.6)"
+        description: "Draft release tag to publish after all platform assets are present"
         required: true
-        default: "v0.2.6"
         type: string
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - name: Publish draft release after assets are uploaded
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Publish only a complete cross-platform release
         env:
           GH_TOKEN: ${{ github.token }}
-          REQUESTED_TAG: ${{ inputs.tag || 'v0.2.6' }}
+          RUN_ID: ${{ github.event.workflow_run.id || '' }}
+          REQUESTED_TAG: ${{ inputs.tag || '' }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          gh release view "$REQUESTED_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null
-          gh release edit "$REQUESTED_TAG" --draft=false --repo "$GITHUB_REPOSITORY"
+          set -euo pipefail
+
+          if [[ -n "$RUN_ID" ]]; then
+            JOBS_JSON=$(gh run view "$RUN_ID" --repo "$GH_REPO" --json jobs)
+            if ! jq -e '[.jobs[] | select(.name | startswith("build-and-publish")) | .conclusion] | length == 3 and all(. == "success")' <<< "$JOBS_JSON" >/dev/null; then
+              echo "Not publishing: all three platform build jobs did not succeed."
+              exit 0
+            fi
+            VERSION=$(node -p "require('./apps/desktop/package.json').version")
+            TAG="v$VERSION"
+          else
+            TAG="$REQUESTED_TAG"
+            VERSION="${TAG#v}"
+          fi
+
+          RELEASE_JSON=$(gh release view "$TAG" --repo "$GH_REPO" --json assets)
+          for asset in \
+            "latest.yml" \
+            "Naaz-Harness-Setup-$VERSION.exe" \
+            "latest-mac.yml" \
+            "Naaz-Harness-$VERSION.dmg" \
+            "latest-linux.yml" \
+            "Naaz-Harness-$VERSION.AppImage"; do
+            if ! jq -e --arg name "$asset" 'any(.assets[]; .name == $name)' <<< "$RELEASE_JSON" >/dev/null; then
+              echo "Not publishing: required release asset is missing: $asset"
+              exit 1
+            fi
+          done
+
+          gh release edit "$TAG" --draft=false --repo "$GH_REPO"
