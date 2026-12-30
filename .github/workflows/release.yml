@@ -12,8 +12,10 @@ permissions:
   contents: write
 
 jobs:
-  validate-and-publish:
+  validate-and-tag:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -43,10 +45,34 @@ jobs:
           TAG="v${RELEASE_VERSION#v}"
           gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" -f "ref=refs/tags/${TAG}" -f "sha=${GITHUB_SHA}"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-      - name: Publish release record
+
+  build-and-publish:
+    needs: validate-and-tag
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        os: [windows-latest, macos-15-intel, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validate-and-tag.outputs.tag }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.4
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm build
+      - name: Build and publish platform installer and updater metadata
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ inputs.version }}
-        run: |
-          TAG="v${RELEASE_VERSION#v}"
-          gh release create "$TAG" --title "Naaz Harness $TAG" --notes "Validated desktop release. The Desktop installers workflow will now build and attach Windows, macOS and Linux packages with updater metadata."
+          NAAZ_PUBLISH_RELEASE: "1"
+        run: pnpm --filter @naaz/desktop package
+      - uses: actions/upload-artifact@v7
+        with:
+          name: naaz-release-${{ runner.os }}
+          path: apps/desktop/release/*
+          if-no-files-found: error

@@ -4,7 +4,7 @@ Updated: 2026-12-30
 
 ## Implemented
 - Persistent Agent Library in the dashboard: built-in Anime Video Agent, YouTube Channel Agent, Software Builder, Research Agent and Frontend Designer; create/edit/delete custom agents; protected built-ins; isolated agent sessions and SQLite-persisted chat history.
-- Dedicated Updates navigation page; desktop updater checks on startup and every six hours in packaged builds. A manual GitHub Actions release workflow validates and publishes a release record; the existing Desktop installers workflow builds Windows NSIS, macOS DMG/ZIP and Linux AppImage packages and attaches updater metadata.
+- Dedicated Updates navigation page; desktop updater checks on startup and every six hours in packaged builds. A manual GitHub Actions release workflow validates the version, runs ten test cycles plus build/evaluation/E2E checks, creates a tag, and builds/publishes Windows NSIS, macOS DMG/ZIP and Linux AppImage packages with updater metadata.
 - Anime Video Agent is available inside the Agent Library with isolated, persistent sessions. It asks the agent to inspect connected MCP media tools and FFmpeg, then create storyboard/character/voice/clip manifests and attempt media generation/export. Media providers and an end-to-end renderer/download service are still external or not implemented. This is a workflow UI, not proof that media providers are configured or that an MP4 renderer/download service is present.
 - Explicit Chat and Code modes with project-aware software-building instructions for websites, applications, desktop projects, developer tools and ML workflows.
 - Strict TypeScript pnpm workspace, developer documentation, bundled skills for frontend, software engineering, desktop packaging and CPU-first ML.
