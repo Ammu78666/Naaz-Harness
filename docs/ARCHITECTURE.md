@@ -33,3 +33,7 @@ The Electron desktop shell starts the same Fastify server in-process, configures
 ## Implementation plan scheduler
 
 The main agent may provide a task DAG to `plan_implementation_tasks`. The runtime validates task identifiers, dependencies and project-relative scopes, then groups ready tasks into waves. Up to three tasks with non-overlapping scopes can run concurrently. Overlapping scopes are sequenced, downstream tasks are blocked when dependencies fail, and each implementation worker still uses an isolated workspace copy and checkpointed in-scope merge. The model proposes the plan; the runtime validates and schedules it.
+
+## Hermes-inspired operator
+
+The protected Naaz Autonomous Operator is a built-in specialist that reuses the existing bounded AgentRuntime, dependency-aware implementation planner, scoped delegates, skills, durable memory, browser tools and MCP integrations. Its reusable playbook is bundled as a protected skill. It adds operating guidance, not a second Python runtime. Missing upstream Hermes subsystems are tracked explicitly in docs/HERMES_INSPIRED_INTEGRATION.md and must not be advertised as implemented until they have independent runtime code and tests.
