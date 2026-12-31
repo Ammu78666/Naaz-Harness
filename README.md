@@ -20,8 +20,8 @@
 
 - **Agent Library:** open built-in agents or create your own with a name, description, instructions and Chat/Code mode.
 - **Separate conversations:** each agent has its own saved sessions and chat history.
-- **Built-in specialists:** Anime Video Agent, YouTube Channel Agent, Software Builder, Research Agent and Frontend Designer.
-- **Skills library:** reusable playbooks. Built-in skills are protected; custom skills can be added separately.
+- **Built-in specialists:** Anime Video Agent, YouTube Channel Agent, Software Builder, Research Agent, Frontend Designer and Naaz Autonomous Operator.
+- **Skills library:** reusable playbooks, including the Hermes-inspired Autonomous Agent Operations workflow. Built-in skills are protected; custom skills can be added separately.
 - **Project tools:** bounded file access, controlled commands, checkpoints, previews and MCP integrations.
 - **Local-first storage:** settings, agent definitions, sessions and memory are stored on the machine.
 - **Updates:** packaged desktop clients can check, download and install published releases.
@@ -134,6 +134,7 @@ pnpm e2e
 
 - [Implementation status](PROGRESS.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Hermes-inspired integration and feature gaps](docs/HERMES_INSPIRED_INTEGRATION.md)
 - [Security](docs/SECURITY.md)
 - [Desktop packaging](apps/desktop/README.md)
 - [Skills catalogue](skills/README.md)
