@@ -280,8 +280,8 @@ export default function App() {
   return <div className={`shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
     <aside className="sidebar">
       <div className="brand">
-        <div className="logo"><img src="/naaz-harness-mark.png" alt="Naaz Harness logo"/></div>
-        <div className="brand-copy"><b>naaz</b><small>HARNESS / LOCAL AGENT</small><small className="brand-version" title="Installed application version">{appVersion === 'Web / development build' ? 'WEB / DEV BUILD' : 'VERSION ' + appVersion}</small></div>
+        <div className="logo"><span className="logo-aura"/><img src="/naaz-harness-mark.png" alt="Naaz Harness emblem"/></div>
+        <div className="brand-copy"><b>Naaz <em>Harness</em></b><small>YOUR PERSONAL AI WORKSPACE</small><small className="brand-version" title="Installed application version">{appVersion === 'Web / development build' ? 'WEB / DEV BUILD' : 'VERSION ' + appVersion}</small></div>
         <button className="icon-button collapse-button" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed(value => !value)}><PanelLeft size={17}/></button>
       </div>
       <button className="new" onClick={newSession}><Plus size={16}/> <span>New session</span></button>
@@ -308,8 +308,8 @@ export default function App() {
       {page === 'chat' && <>
         <section className="content">
           {messages.length === 0 ? <div className="welcome">
-            <div className="hero-icon"><Bot size={34}/></div>
-            <div className="eyebrow">{mode === 'code' ? 'NAAZ CODE WORKSPACE' : 'PROJECT WORKSPACE'}</div>
+            <div className="hero-brand"><div className="hero-brand-orbit"/><img src="/naaz-harness-mark.png" alt="Naaz Harness emblem"/></div>
+            <div className="eyebrow">{mode === 'code' ? 'NA AZ / BUILD STUDIO' : 'NA AZ / INTELLIGENT WORKSPACE'}</div>
             <h1>{mode === 'code' ? <>What should we<br/><em>build today?</em></> : <>What are we<br/><em>working on?</em></>}</h1>
             <p>{mode === 'code' ? 'Build websites, apps, desktop software, developer tools and machine-learning projects from a blank folder or an existing codebase.' : 'Ask questions, explore your project, research ideas and work through technical problems.'}</p>
             <div className="suggestions">
