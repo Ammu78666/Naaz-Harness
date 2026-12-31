@@ -21,7 +21,8 @@ import { createTextEmbedding, rankEmbeddingMatches, type EmbeddingConfig } from 
 import { BUILT_IN_AGENTS } from './agents.js';
 import { renderAnimeVideo } from './givemotion-renderer.js';
 
-const LOCAL_MODEL_CONTEXT_LENGTH = 8192;
+const LOCAL_MODEL_CONTEXT_LENGTH = Math.max(4096, Math.min(131072, Number(process.env.NAAZ_LOCAL_MODEL_CONTEXT_LENGTH) || 32768));
+const LOCAL_MODEL_CONTEXT_SUFFIX = '-ctx' + Math.round(LOCAL_MODEL_CONTEXT_LENGTH / 1024) + 'k';
 
 export function isAllowedWebSocketOrigin(origin:string|undefined,configured=process.env.NAAZ_ALLOWED_ORIGINS??''):boolean {
   if(!origin)return true;
@@ -680,7 +681,7 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
     }
     let ollamaMatch=ollama?.models?.find(item=>item.name&&(normalized(item.name).includes(wanted)||wanted.includes(normalized(item.name))));
     if(ollama&&!ollamaMatch&&modelFile){
-      const ollamaName='naaz-'+parsed.data.modelName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,56)+'-ctx16k';
+      const ollamaName='naaz-'+parsed.data.modelName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,56)+LOCAL_MODEL_CONTEXT_SUFFIX;
       const modelfile=resolve(root,'.naaz','local-model-'+randomUUID()+'.Modelfile');
       try{
         writeFileSync(modelfile,'FROM '+JSON.stringify(modelFile)+String.fromCharCode(10)+'PARAMETER num_ctx '+LOCAL_MODEL_CONTEXT_LENGTH+String.fromCharCode(10),{encoding:'utf8',mode:0o600});
@@ -691,8 +692,8 @@ export async function buildServer(opts: { root?: string; databasePath?: string; 
       }catch(error){diagnostics.push('Ollama GGUF import: '+(error instanceof Error?error.message:String(error)));}
       finally{try{if(existsSync(modelfile))unlinkSync(modelfile);}catch{/* Best-effort temporary file cleanup. */}}
     }
-    if(ollama&&ollamaMatch?.name&&!ollamaMatch.name.endsWith('-ctx16k')){
-      const contextModelName='naaz-'+parsed.data.modelName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,56)+'-ctx16k';
+    if(ollama&&ollamaMatch?.name&&!ollamaMatch.name.endsWith(LOCAL_MODEL_CONTEXT_SUFFIX)){
+      const contextModelName='naaz-'+parsed.data.modelName.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,56)+LOCAL_MODEL_CONTEXT_SUFFIX;
       const modelfile=resolve(root,'.naaz','local-model-context-'+randomUUID()+'.Modelfile');
       try{
         writeFileSync(modelfile,'FROM '+JSON.stringify(ollamaMatch.name)+String.fromCharCode(10)+'PARAMETER num_ctx '+LOCAL_MODEL_CONTEXT_LENGTH+String.fromCharCode(10),{encoding:'utf8',mode:0o600});
