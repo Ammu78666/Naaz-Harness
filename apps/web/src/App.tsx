@@ -309,7 +309,7 @@ export default function App() {
         <section className="content">
           {messages.length === 0 ? <div className="welcome">
             <div className="hero-brand"><div className="hero-brand-orbit"/><img src="/naaz-harness-mark.png" alt="Naaz Harness emblem"/></div>
-            <div className="eyebrow">{mode === 'code' ? 'NA AZ / BUILD STUDIO' : 'NA AZ / INTELLIGENT WORKSPACE'}</div>
+            <div className="eyebrow">{mode === 'code' ? 'NAAZ / BUILD STUDIO' : 'NAAZ / INTELLIGENT WORKSPACE'}</div>
             <h1>{mode === 'code' ? <>What should we<br/><em>build today?</em></> : <>What are we<br/><em>working on?</em></>}</h1>
             <p>{mode === 'code' ? 'Build websites, apps, desktop software, developer tools and machine-learning projects from a blank folder or an existing codebase.' : 'Ask questions, explore your project, research ideas and work through technical problems.'}</p>
             <div className="suggestions">
