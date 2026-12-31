@@ -1,8 +1,9 @@
 # Implementation status
 
-Updated: 2026-12-31
+Updated: 2026-12-31 (0.2.15 integration pass)
 
 ## Implemented
+- Hermes-inspired Naaz Autonomous Operator built-in agent and protected autonomous-agent-operations skill: task inspection, dependency-aware planning, scoped delegation guidance, durable-memory hygiene, safe connected-tool use, recovery, repeated verification and evidence-based completion reporting. This reuses Naaz's existing runtime and tools; it is not a vendored Hermes runtime.
 - Persistent Agent Library in the dashboard: built-in Anime Video Agent, YouTube Channel Agent, Software Builder, Research Agent and Frontend Designer; create/edit/delete custom agents; protected built-ins; isolated agent sessions and SQLite-persisted chat history.
 - Dedicated Updates navigation page; desktop updater checks on startup and every six hours in packaged builds. A manual GitHub Actions release workflow validates the version, runs ten test cycles plus build/evaluation/E2E checks, creates a tag, and builds/publishes Windows NSIS, macOS DMG/ZIP and Linux AppImage packages with updater metadata.
 - Anime Video Agent has a built-in TypeScript/FFmpeg procedural 2D renderer exposed as a Code-mode tool. It creates moving geometric character scenes, scene-specific backgrounds and effects, writes H.264 MP4, adds a silent audio stream, verifies output with ffprobe and exposes an in-app preview route. Default target is 150 seconds (30-second intro + 120-second story).
@@ -31,6 +32,7 @@ Updated: 2026-12-31
 - CPU-first local model default: Qwen3 1.7B with an 8K context to reduce memory requirements; performance still depends on system RAM and CPU.
 
 ## Not implemented or externally dependent
+- Hermes feature parity is not complete: durable cron/background scheduling, messaging-platform gateways (Telegram/Discord/Slack/WhatsApp/Signal), native OAuth account linking, full computer-use/browser control, complete upstream provider/tool backends and automatic self-improving skill generation remain separate work. See docs/HERMES_INSPIRED_INTEGRATION.md.
 - High-fidelity anime production is not implemented: the built-in renderer is procedural geometric 2D motion graphics, not hand-drawn frame animation, rigged character animation, or 3D/Three.js scenes. Character identity/pose continuity is not yet production-grade. Dialogue, voice synthesis, music and sound-effect generation/mixing are not implemented; generated MP4s contain a silent audio stream. FFmpeg/ffprobe executables are required on the host and are not bundled in the desktop installer. There is no persistent background render queue; a long render runs inside the agent tool call.
 - Multi-user identity, account management, roles and per-user data isolation; interactive provider OAuth login.
 - A fully interactive browser/computer-control experience and a user-facing credential-entry flow. Encrypted browser profiles preserve existing authenticated state, but the browser tool does not expose password-field entry or bypass access controls.
