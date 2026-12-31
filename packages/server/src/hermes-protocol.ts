@@ -76,7 +76,10 @@ export const RuntimeMessageSchema = z.discriminatedUnion('type', [
   RuntimeShutdownSchema,
 ]);
 
+/** Parsed protocol message, with all schema defaults materialized. */
 export type RuntimeMessage = z.infer<typeof RuntimeMessageSchema>;
+/** Input accepted on the wire, before schema defaults are materialized. */
+export type RuntimeMessageInput = z.input<typeof RuntimeMessageSchema>;
 export type RuntimeRunStart = z.infer<typeof RuntimeRunStartSchema>;
 
 export function parseRuntimeMessage(line: string, maxBytes = DEFAULT_RUNTIME_MAX_MESSAGE_BYTES): RuntimeMessage {
@@ -96,7 +99,11 @@ export function parseRuntimeMessage(line: string, maxBytes = DEFAULT_RUNTIME_MAX
   return parsed.data;
 }
 
-export function encodeRuntimeMessage(message: RuntimeMessage, maxBytes = DEFAULT_RUNTIME_MAX_MESSAGE_BYTES): string {
+/**
+ * Encode the wire/input shape rather than the parsed/output shape so callers
+ * can omit fields with protocol defaults (mode, timeoutMs, maxToolCalls).
+ */
+export function encodeRuntimeMessage(message: RuntimeMessageInput, maxBytes = DEFAULT_RUNTIME_MAX_MESSAGE_BYTES): string {
   const parsed = RuntimeMessageSchema.parse(message);
   const line = JSON.stringify(parsed);
   if (Buffer.byteLength(line, 'utf8') > maxBytes) {
