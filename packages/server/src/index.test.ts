@@ -24,6 +24,17 @@ describe('WebSocket origin policy',()=>{
   it('allows local dashboard origins, configured trusted origins and non-browser clients',()=>{expect(isAllowedWebSocketOrigin(undefined)).toBe(true);expect(isAllowedWebSocketOrigin('http://localhost:5173')).toBe(true);expect(isAllowedWebSocketOrigin('https://dashboard.example.com','https://dashboard.example.com')).toBe(true);expect(isAllowedWebSocketOrigin('https://attacker.example','https://dashboard.example.com')).toBe(false);});
 });
 
+describe('built-in autonomous operator',()=>{
+  it('seeds the Hermes-inspired autonomous operator and its code workflow',async()=>{
+    const app=await buildServer({root:process.cwd(),databasePath:':memory:',modelConfig:config});
+    try{
+      const response=await app.inject({method:'GET',url:'/api/agents'});
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual(expect.arrayContaining([expect.objectContaining({id:'autonomous-operator',name:'Naaz Autonomous Operator',builtin:1,mode:'code'})]));
+    }finally{await app.close();}
+  });
+});
+
 describe('HTTP server',()=>{
   it('loads bundled project skills and exposes them through the skills API',async()=>{
     const root=mkdtempSync(join(tmpdir(),'naaz-bundled-skills-'));
