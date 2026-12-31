@@ -134,6 +134,8 @@ pnpm e2e
 
 - [Implementation status](PROGRESS.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Naaz Harness 2.0 rebuild plan](docs/NAZ_HARNESS_2.0_PLAN.md)
+- [Hermes upstream audit and feature-gap matrix](docs/HERMES_UPSTREAM_AUDIT.md)
 - [Hermes-inspired integration and feature gaps](docs/HERMES_INSPIRED_INTEGRATION.md)
 - [Security](docs/SECURITY.md)
 - [Desktop packaging](apps/desktop/README.md)
