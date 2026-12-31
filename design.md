@@ -1,24 +1,24 @@
 ---
-version: "alpha"
-name: "Cassette Futurism"
-description: "Cassette futurism design system for the Naaz Harness web workspace."
+version: "2.0"
+name: "Naaz Modern Workspace"
+description: "Premium, calm and accessible AI workspace design system for Naaz Harness 2.0."
 colors:
-  primary: "#33FF00"
-  secondary: "#D2B48C"
-  tertiary: "#333333"
-  neutral: "#FFB000"
-  surface: "#CC0000"
-  accent: "#999999"
-  background: "#1B2838"
-  offWhite: "#E8E0D0"
+  primary: "#75E5D0"
+  secondary: "#A9BAFF"
+  tertiary: "#151F30"
+  neutral: "#8C9BB3"
+  surface: "#101827"
+  accent: "#75E5D0"
+  background: "#090D16"
+  offWhite: "#EDF3FF"
 typography:
   display:
-    fontFamily: VT323
-    fontSize: "clamp(2.5rem, 5vw, 4rem)"
+    fontFamily: Space Grotesk
+    fontSize: "clamp(2.25rem, 5vw, 3.875rem)"
     fontWeight: 700
   body:
-    fontFamily: VT323
-    fontSize: "1rem"
+    fontFamily: DM Sans
+    fontSize: "0.875rem"
     fontWeight: 400
   technical:
     fontFamily: JetBrains Mono
@@ -29,51 +29,59 @@ spacing:
   md: 8px
   lg: 16px
 layout:
-  maxWidth: 1280px
-  mobileBreakpoint: 768px
-  radius: 8px
+  maxWidth: 1440px
+  mobileBreakpoint: 680px
+  radius: 15px
 ---
-# Naaz Harness — Cassette Futurism
+# Naaz Harness 2.0 — Modern Workspace
 
 ## Visual direction
-A professional, instrument-panel-inspired AI engineering workspace drawing on 1970s–1980s analog computing. The interface should feel engineered, tactile, legible and dependable—not like a novelty terminal.
+A premium, calm AI workspace: deep graphite/navy surfaces, warm high-contrast typography, soft teal and periwinkle accents, subtle glass layers and deliberate spacing. The product should feel focused, trustworthy and fast rather than retro or terminal-themed.
+
+## Brand and logo
+- Use the existing Naaz Harness emblem from `apps/web/public/naaz-harness-mark.png`; do not substitute a third-party logo.
+- Present the emblem in a refined rounded-square frame with a soft teal aura, thin inner ring and restrained shadow.
+- Pair it with a custom "Naaz Harness" wordmark using Space Grotesk; accent "Harness" with the teal brand color.
+- Use the same emblem and clearspace in the sidebar and welcome hero.
+- Keep the original source artwork intact; visual enhancement is done through framing, sizing, contrast and lighting so the recognizable mark is preserved.
+- Use Naaz naming in the interface and keep third-party attributions in About/Credits.
 
 ## Color tokens
-- CRT green (#33FF00): primary actions, active indicators and focused states.
-- Warm beige (#D2B48C): primary text and secondary surfaces.
-- Charcoal (#333333): panels and structural surfaces.
-- Phosphor amber (#FFB000): status, metadata and attention.
-- Tape red (#CC0000): destructive/error states only.
-- Static grey (#999999): muted labels and borders.
-- Deep navy (#1B2838): application background.
-- Off-white (#E8E0D0): high-contrast text and surfaces.
+- Background: #090D16.
+- Primary surface: #101827.
+- Raised surface: #151F30.
+- Main text: #EDF3FF.
+- Muted text: #8C9BB3.
+- Teal accent: #75E5D0.
+- Periwinkle secondary accent: #A9BAFF.
+- Error/destructive: #FF7189.
 
 ## Typography
-- VT323 for display, headings, navigation, labels and readable interface copy.
-- JetBrains Mono for code, IDs, timestamps, technical metadata and terminal output.
-- Body copy uses generous line-height and readable measure; avoid tiny retro text.
+- Space Grotesk for product wordmark and headings.
+- DM Sans for body copy, navigation, labels and controls.
+- JetBrains Mono for code and technical output only.
+- Avoid tiny text and all-caps paragraphs; use uppercase only for short metadata labels.
 
 ## Layout
-- Center content within 1280px with responsive side padding.
-- Persistent left workspace navigation and compact top status bar.
-- Asymmetric dashboard compositions; avoid three equal feature columns.
-- Below 768px, collapse the sidebar and stack multi-column panels without horizontal overflow.
-- Use a 100dvh minimum, not a fixed viewport-height layout.
+- Persistent workspace sidebar with clear active navigation and a compact top status bar.
+- Main canvas centered at 1440px, responsive with generous spacing.
+- Chat uses a wide, readable message column and a distinct composer surface.
+- Feature pages use responsive cards with consistent 15px radii and subtle borders.
+- Below 680px, stack multi-column content and keep all controls reachable without horizontal overflow.
 
-## Surfaces and controls
-- 8px corner radius, chunky 1px/2px borders, layered charcoal panels.
-- Primary buttons use CRT green with dark text; secondary buttons use outlined beige/grey.
-- Inputs have labels above them, clear focus rings and semantic error text.
-- Use clear disabled, loading, connected and disconnected states.
-- Preserve all existing Harness workflows and API behavior.
+## Surfaces and motion
+- Use low-contrast borders, layered navy surfaces and restrained backdrop blur.
+- Teal gradient is reserved for primary actions and active status.
+- Prefer subtle hover lift and short opacity/transform transitions.
+- Respect `prefers-reduced-motion`; no scanlines, VHS tracking or noisy textures.
 
-## Analog details
-- Very subtle CRT scanlines and phosphor edge highlights.
-- Restrained VHS tracking band, tape-reel details and command-line accents.
-- Motion uses opacity and transforms only; respect reduced-motion preferences.
-- Keep decorative effects low-contrast so they never interfere with reading.
+## Accessibility
+- Keep keyboard focus visible and semantic controls labeled.
+- Preserve sufficient contrast and readable font sizes.
+- Never use color alone to communicate status.
+- Keep reduced-motion behavior and responsive layouts in the shared design system.
 
-## Accessibility and responsive behavior
-- Keyboard-visible focus states, semantic controls and sufficient contrast.
-- No emoji in interface controls; use Lucide icons.
-- No pure black, no horizontal page overflow and no layout-jumping animation.
+## Implementation notes
+- `apps/web/src/redesign.css` is loaded after the legacy stylesheet so the 2.0 tokens and components take precedence.
+- `apps/web/public/naaz-harness-mark.png` remains the single source for the Naaz emblem.
+- Existing API calls, page state and desktop updater interactions remain in the existing React application; this redesign changes presentation, not backend contracts.
